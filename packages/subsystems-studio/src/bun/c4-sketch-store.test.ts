@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { C4Model } from "@principal-ai/subsystems-react";
 import {
+	c4SketchFilePath,
 	createC4Sketch,
 	deleteC4Sketch,
 	getC4Sketch,
@@ -75,6 +76,13 @@ describe("c4 sketch store", () => {
 		if (previous === undefined) delete process.env["PRINCIPAL_C4_SKETCHES_HOME"];
 		else process.env["PRINCIPAL_C4_SKETCHES_HOME"] = previous;
 		rmSync(root, { recursive: true, force: true });
+	});
+
+	test("c4SketchFilePath points at the store root with a sanitized id", () => {
+		expect(c4SketchFilePath("c4s-abc-123")).toBe(
+			join(root, "c4s-abc-123.json"),
+		);
+		expect(c4SketchFilePath("c4s/bad:id")).toBe(join(root, "c4s_bad_id.json"));
 	});
 
 	test("notifies the host when sketches are created, updated, or deleted", async () => {

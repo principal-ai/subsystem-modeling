@@ -140,6 +140,11 @@ function sketchPath(id: string, root?: string): string {
 	return join(storeRoot(root), safeFileName(id));
 }
 
+/** Absolute path of a sketch's JSON file on disk (for copy-location flows). */
+export function c4SketchFilePath(id: string): string {
+	return sketchPath(id);
+}
+
 /**
  * Structural validation for an authored model. Deliberately permissive on the
  * fields a top-down sketch may not know yet (technology, description); strict

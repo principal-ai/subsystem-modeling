@@ -2253,6 +2253,8 @@ export type StudioRequests = {
 			ok: boolean;
 			error?: string;
 			sketch?: C4Sketch;
+			/** Absolute path of the sketch's JSON file on disk, for copy-location flows. */
+			path?: string;
 		};
 	};
 	/** Open (or focus) a sketch tab. */

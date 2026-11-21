@@ -55,6 +55,7 @@ import {
 import { deleteSubsystemModel, getSubsystemModel, linkSubsystemModelPullRequests, listSubsystemModels, purlRepoKey, resolveRepoRootForComponent, setSubsystemModelChangeListener, stampVerifiedCommits, startSubsystemModelDirWatcher, subsystemModelFilePath, touchSubsystemModelOpened, updateSubsystemModel } from "./subsystem-model-store";
 import { buildC4ProjectionForModel } from "./c4-projection";
 import {
+	c4SketchFilePath,
 	deleteC4Sketch,
 	getC4Sketch,
 	listC4Sketches,
@@ -2650,7 +2651,7 @@ const requests: RequestHandlers = {
 			getC4Sketch: async ({ sketchId }) => {
 				const sketch = await getC4Sketch(sketchId);
 				if (!sketch) return { ok: false, error: `unknown sketch: ${sketchId}` };
-				return { ok: true, sketch };
+				return { ok: true, sketch, path: c4SketchFilePath(sketchId) };
 			},
 			openC4Sketch: async ({ sketchId }) => {
 				const tabId = await openC4SketchTab(sketchId);
