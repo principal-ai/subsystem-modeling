@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronRight, Route, X } from 'lucide-react';
 import { useTheme } from '@principal-ade/industry-theme';
-import type { SubsystemTrail } from './model';
+import { HOST_PROPOSAL_COLOR, type SubsystemTrail } from './model';
 import {
   trailStepDisplay,
   type TrailComponentLabels,
@@ -56,6 +56,8 @@ export interface TrailStepsNavProps {
   renderSteps?: (trail: SubsystemTrail) => ReactNode;
   /** Replace the step body without replacing the selected trail's header. */
   detailContent?: ReactNode;
+  /** Host-local trails awaiting confirmation; their header icon uses proposal color. */
+  proposedTrailIds?: Set<string>;
 }
 
 const PANE: CSSProperties = {
@@ -83,6 +85,7 @@ export function TrailStepsNav({
   listContent,
   renderSteps,
   detailContent,
+  proposedTrailIds,
 }: TrailStepsNavProps) {
   const { theme } = useTheme();
   const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
@@ -113,6 +116,9 @@ export function TrailStepsNav({
     const timer = setTimeout(() => setDisplayedTrail(null), transitionMs);
     return () => clearTimeout(timer);
   }, [focused, transitionMs]);
+  const proposed = displayedTrail
+    ? (proposedTrailIds?.has(displayedTrail.id) ?? false)
+    : false;
 
   // A focused trail (from the graph side) always lands on the step pane.
   const leaveList = useCallback(() => {
@@ -234,9 +240,15 @@ export function TrailStepsNav({
                 size={14}
                 strokeWidth={2}
                 aria-hidden
-                // The focused trail: the icon stays primary, matching the row's
-                // hover colour in the list it came from.
-                style={{ flexShrink: 0, marginTop: 3, color: theme.colors.primary }}
+                // A proposed trail keeps the proposal colour here too, matching
+                // its row icon in the list it came from.
+                style={{
+                  flexShrink: 0,
+                  marginTop: 3,
+                  color: proposed
+                    ? HOST_PROPOSAL_COLOR
+                    : theme.colors.primary,
+                }}
               />
               {/* The title is the back affordance too: clicking it goes back to
                   the list, like the trailing close. */}

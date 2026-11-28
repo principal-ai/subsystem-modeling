@@ -35,6 +35,7 @@ import {
   moduleBadgeHoverLabel,
   moduleBadgeWidth,
   packageColor,
+  HOST_PROPOSAL_COLOR,
   FOLDER_FRAME_COLOR,
   isFolderFrame,
   isCardFrame,
@@ -58,7 +59,7 @@ import {
 } from './containerCard';
 import { MORPH_MS } from './graphMorph';
 import { technologyBrand } from './techIcons';
-import { AppWindow, Component, Database, Maximize2, Minimize2, Package, Search } from 'lucide-react';
+import { AppWindow, Component, Database, Maximize2, Minimize2, Package, Search, WandSparkles } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 export const CONSTRUCT_LABEL: Record<string, string> = {
@@ -225,6 +226,19 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
   // shows as the hover badge, not as color — for now; a role glyph/accent may
   // come later. A component-authored `color` override wins over the construct.
   const color = componentColor(c, resolvePierreSyntaxThemeName(mode));
+  // Host-local proposals use the same warning color as the Trails panel. The
+  // box keeps its construct badge, but its border/name/badge mark it as not yet
+  // part of the portable model.
+  const proposed = data.proposed === true;
+  const proposalColor = HOST_PROPOSAL_COLOR;
+  // Host-local working indicator: a static ring plus a compact icon on the
+  // component the agent is currently working on.
+  const working = data.working === true;
+  const workingColor = theme.colors.accent ?? theme.colors.primary ?? '#a78bfa';
+  // Host-local removal ghost: the box stays in its slot, dimmed and badged,
+  // so the user can see what disappeared instead of only the surviving graph.
+  const removed = data.removed === true;
+  const removedColor = DEPRECATED_COLOR;
   // Left badge: framework brand (e.g. React cyan) when the label is a
   // framework stereotype; otherwise the same construct color as the border.
   const badgeColor = constructBadgeColor(c) ?? color;
@@ -234,6 +248,10 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
   const displayName = deriveNameFromSymbol(c.symbol, c.construct, c.name, c.file, c.stereotype);
   // Top badges are absolutely positioned — widen the node so they nowrap
   // instead of wrapping, including when construct + role share the top.
+  // Host-local badges must not feed back into geometry: proposal/working flags
+  // are stamped after ELK has sized the frames and after the camera has fit
+  // those rects. Growing the box here would overflow the container and leave
+  // the newly proposed node clipped. They use stacked vertical slots instead.
   const badgeMinWidth = nodeMinWidthForBadges(c);
   const topRightLabel = rightBadgeLabel(c);
   const topRightColor = rightBadgeColor(c);
@@ -258,11 +276,15 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
   // Border: deprecated uses the slate accent (dotted, same family as issue)
   // since it means "not a live claim"; construct color stays on the left
   // badge. File-open spotlight still wins with primary.
-  const borderColor = fileMatch
-    ? theme.colors.primary
-    : c.deprecated
-      ? DEPRECATED_COLOR
-      : color;
+  const borderColor = removed
+    ? removedColor
+    : proposed
+      ? proposalColor
+      : fileMatch
+        ? theme.colors.primary
+        : c.deprecated
+          ? DEPRECATED_COLOR
+          : color;
   // Selection is stamped into data by the graph component — React Flow's own
   // `selected` never updates because the node stops click propagation.
   const isSelected = selected || (data.isSelected as boolean | undefined) === true;
@@ -275,7 +297,7 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
   // `top` / `left` would slide with the border. Anchor them to the border box
   // instead, offsetting by the border width. Side badges sit flush with the
   // node's left / right edge (`-borderW`); the top reference stays at -9.
-  const borderW = isSelected || fileMatch ? 4 : 2;
+  const borderW = proposed ? 3 : isSelected || fileMatch ? 4 : 2;
   const badgeTop = -9 - borderW;
   const badgeEdge = -borderW;
   // A node with diagnostics turns its border dotted — an "something's off"
@@ -286,11 +308,15 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
   // Deprecated is dotted like issue but slate rather than construct-colored:
   // "this claim was retired" is closer to a diagnostic than to a placeholder,
   // and verification skips deprecated nodes so the two never stack in practice.
-  const borderStyle = hasIssue
-    ? 'dotted'
-    : c.deprecated
-      ? 'dotted'
-      : 'solid';
+  const borderStyle = removed
+    ? 'dashed'
+    : proposed
+      ? 'dashed'
+      : hasIssue
+        ? 'dotted'
+        : c.deprecated
+          ? 'dotted'
+          : 'solid';
 
   return (
     <div
@@ -324,10 +350,16 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
         // use a dashed goldenrod border, issue nodes a dotted construct-colored
         // one; the left construct badge keeps construct color either way.
         border: `${borderW}px ${borderStyle} ${borderColor}`,
-        boxShadow: fileMatch
-          ? `0 1px 4px rgba(0,0,0,0.25), 0 0 12px ${theme.colors.primary}55`
-          : '0 1px 4px rgba(0,0,0,0.25)',
-        opacity: fileMatch === false || data.dimmed === true ? 0.18 : 1,
+        boxShadow: working
+          ? `0 0 0 3px ${workingColor}55, 0 0 18px ${workingColor}44`
+          : fileMatch
+            ? `0 1px 4px rgba(0,0,0,0.25), 0 0 12px ${theme.colors.primary}55`
+            : '0 1px 4px rgba(0,0,0,0.25)',
+        opacity: removed
+          ? 0.45
+          : working || (fileMatch !== false && data.dimmed !== true)
+            ? 1
+            : 0.18,
         transition: 'opacity 150ms ease, background-color 120ms ease',
         cursor: 'pointer',
         fontFamily: theme.fonts.body,
@@ -358,6 +390,98 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
       >
         {constructBadgeLabel(c)}
       </div>
+
+      {/* Host-local removal flag. Same fixed, width-neutral slot as PROPOSED:
+          the box stays measurable while the rest of the graph moves on. */}
+      {removed && (
+        <div
+          aria-label="removed"
+          style={{
+            position: 'absolute',
+            top: 18,
+            right: badgeEdge,
+            zIndex: 1,
+            fontFamily: theme.fonts.monospace,
+            fontSize: theme.fontSizes[1],
+            letterSpacing: 0.5,
+            textTransform: 'uppercase',
+            lineHeight: '17px',
+            whiteSpace: 'nowrap',
+            color: removedColor,
+            background: nodeBg,
+            border: `2px solid ${removedColor}`,
+            borderRadius: badgeRadius,
+            padding: '2px 8px',
+            pointerEvents: 'none',
+          }}
+        >
+          removed
+        </div>
+      )}
+
+      {/* Host-local proposal flag — mirrors the proposal colour used by the
+          Trails panel, so a box awaiting confirmation reads as uncommitted.
+          It sits in the first right-hand slot below the persistent top badge:
+          host-local flags never change the node's measured width, or the
+          camera would frame the pre-proposal rect and clip the box. */}
+      {proposed && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 18,
+            right: badgeEdge,
+            zIndex: 1,
+            fontFamily: theme.fonts.monospace,
+            fontSize: theme.fontSizes[1],
+            letterSpacing: 0.5,
+            textTransform: 'uppercase',
+            lineHeight: '17px',
+            whiteSpace: 'nowrap',
+            color: proposalColor,
+            background: nodeBg,
+            border: `2px solid ${proposalColor}`,
+            borderRadius: badgeRadius,
+            padding: '2px 8px',
+            pointerEvents: 'none',
+          }}
+        >
+          proposed
+        </div>
+      )}
+
+      {/* Host-local working icon. Sits astride the top-right corner, mirroring
+          the construct badge on the left, so it reads as a node-level state.
+          An icon instead of a word keeps the marker compact and geometry-neutral;
+          the label is exposed to assistive tech only. */}
+      {working && (
+        <div
+          aria-label="working"
+          title="working"
+          style={{
+            position: 'absolute',
+            top: badgeTop,
+            right: badgeEdge,
+            zIndex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 24,
+            height: 24,
+            color: workingColor,
+            background: nodeBg,
+            border: `1px solid ${workingColor}66`,
+            borderRadius: badgeRadius,
+            pointerEvents: 'none',
+          }}
+        >
+          <WandSparkles
+            className="agent-working-icon"
+            size={14}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </div>
+      )}
 
       {/* Secondary badge cluster — the role badge, with store storage
           (retention backing) beside it since it is orthogonal to topology.
@@ -519,7 +643,8 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
         style={{
           fontSize: theme.fontSizes[2],
           fontWeight: 600,
-          color: theme.colors.text,
+          color: proposed ? proposalColor : theme.colors.text,
+          textDecoration: removed ? 'line-through' : undefined,
           lineHeight: 1.2,
           textAlign: 'center',
           // Let long names wrap within the node's capped width (instead of
@@ -545,7 +670,8 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           style={{
             fontSize: theme.fontSizes[0],
             fontFamily: theme.fonts.monospace,
-            color: color,
+            color: proposed ? proposalColor : color,
+            textDecoration: removed ? 'line-through' : undefined,
             marginTop: 1,
             textAlign: 'center',
             whiteSpace: 'nowrap',
@@ -971,15 +1097,26 @@ export function SubsystemEdge({
   // MECHANISM_* tables, graphify-native relations use the separate
   // GRAPHIFY_RELATION_* palette (see edgeColor / edgeStrokeStyle).
   const edgeRef = { mechanism, provenance: data?.provenance };
-  const color = edgeColor(edgeRef);
+  const ghost = data?.ghost === true;
+  const proposed = data?.proposed === true;
+  const color = proposed
+    ? HOST_PROPOSAL_COLOR
+    : edgeColor(edgeRef);
   // Dash style encodes provenance (graphify) and relationship kind (dashed =
   // inverted-control or observational: hierarchy, registration, watches).
-  const isDashed = edgeStrokeStyle(edgeRef) === 'dashed';
+  // Host-local proposal/previous-state edges are dashed too.
+  const isDashed = proposed || ghost || edgeStrokeStyle(edgeRef) === 'dashed';
   const dimmed = data?.dimmed === true;
   // Dim the stroke by color, never via path `opacity`. SVG markers are shared
   // by id; opacity on the referencing path paints every arrowhead that uses
   // the same marker — including the focused edge's target.
-  const stroke = dimmed ? hexWithAlpha(color, EDGE_DIM_ALPHA) : color;
+  const stroke = proposed
+    ? color
+    : ghost
+      ? hexWithAlpha(color, 0.45)
+      : dimmed
+        ? hexWithAlpha(color, EDGE_DIM_ALPHA)
+        : color;
 
   return (
     <>
@@ -999,7 +1136,7 @@ export function SubsystemEdge({
         d={path}
         fill="none"
         stroke={stroke}
-        strokeWidth={1.5}
+        strokeWidth={ghost || proposed ? 1 : 1.5}
         strokeDasharray={isDashed ? '6 4' : undefined}
         markerEnd={markerEnd}
         style={{ pointerEvents: 'none' }}

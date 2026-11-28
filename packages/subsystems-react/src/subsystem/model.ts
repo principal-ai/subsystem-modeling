@@ -1241,6 +1241,12 @@ export interface SubsystemGraphNodeData extends Record<string, unknown> {
   fileMatch?: boolean;
   /** True while this node is on an opened-but-unselected flow. */
   dimmed?: boolean;
+  /** Host-local proposal: the component box is awaiting confirmation. */
+  proposed?: boolean;
+  /** Host-local working indicator: the agent is working on this component. */
+  working?: boolean;
+  /** Host-local removal ghost: the component was removed but stays dimmed in place. */
+  removed?: boolean;
   /** Diagnostics badge — see `SubsystemNodeIssue`. Absent when no findings. */
   issue?: SubsystemNodeIssue;
   /**
@@ -1340,6 +1346,12 @@ export interface SubsystemGraphEdgeData extends Record<string, unknown> {
   /** True while another edge is selected — render this edge (and its label)
    *  dimmed to focus the selected relationship. */
   dimmed?: boolean;
+  /** Host-local previous state of a changed/removed step. Still laid out and
+   *  focused with its replacement, but rendered as a dim dashed ghost. */
+  ghost?: boolean;
+  /** Host-local step change awaiting confirmation. Laid out and focused with
+   *  the existing step, but rendered as a proposal-colored dashed edge. */
+  proposed?: boolean;
   /**
    * How many edges this line stands for, when a collapsed frame rolled them up
    * (one line per source/target/mechanism). Absent on an ordinary edge.
@@ -1399,6 +1411,14 @@ export const MECHANISM_COLOR: Record<SubsystemEdgeMechanism, string> = {
   watches: '#9ca3af', // gray — observes, owns nothing
   'registers-into': '#ff6b35', // orange
 };
+
+/**
+ * Host-local proposal chrome. A proposal is agent/UI state, not a mechanism,
+ * so it must not borrow a mechanism or warning hue. This is a deeper standard
+ * purple: clear of `writes` orange (the old collision), and darker than the
+ * light `produces` violet so the two still separate at a glance.
+ */
+export const HOST_PROPOSAL_COLOR = '#9333ea';
 
 export const MECHANISM_STYLE: Record<SubsystemEdgeMechanism, 'solid' | 'dashed' | 'dotted'> = {
   calls: 'solid',

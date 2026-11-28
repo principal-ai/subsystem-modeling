@@ -106,6 +106,14 @@ export function emphasisKey(
   return `${trailId}:${stepClaimKey(step)}`;
 }
 
+/**
+ * PROTOTYPE: a staged replacement is a variation of the step it would replace,
+ * not the next sequential step (`2` becomes `2a`).
+ */
+export function variationStepNumber(stepNumber: number, suffix = 'a'): string {
+  return `${stepNumber}${suffix}`;
+}
+
 export function buildStepEmphasisMap(
   records: readonly StepEmphasisRecord[],
 ): StepEmphasisMap {

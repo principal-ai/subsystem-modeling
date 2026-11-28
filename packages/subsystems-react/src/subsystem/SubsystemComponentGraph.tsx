@@ -21,7 +21,9 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useStore,
   useViewport,
+  getViewportForBounds,
   type NodeTypes,
   type EdgeTypes,
   type Node,
@@ -47,6 +49,7 @@ import {
   processGroupNodeId,
   isTrailMechanism,
   edgeColor,
+  HOST_PROPOSAL_COLOR,
   MECHANISM_DESCRIPTIONS,
   subsystemGraphLayoutKey,
   trailStepGraphEdgeId,
@@ -63,6 +66,7 @@ import {
   type SubsystemRegionDetails,
   type SubsystemRegionIssue,
   type SubsystemTrail,
+  type SubsystemTrailStep,
 } from './model';
 import { ConstructsCatalog } from './ConstructsCatalog';
 import { ContainersPanel, type ContainerListItem } from './ContainersPanel';
@@ -103,8 +107,13 @@ import { ShareButton } from './ShareButton';
 import { DescriptionOverlay } from './DescriptionOverlay';
 import { DescriptionPreview } from './DescriptionPreview';
 import type { GraphSidebarTab } from './GraphSidebar';
-import { TrailsPanel, TRAIL_PLAY_PAUSE_MS, TRAIL_HOVER_PREVIEW_MS } from './TrailsPanel';
-import type { StepEmphasisMap } from './stepEmphasis';
+import {
+  TrailsPanel,
+  TRAIL_PLAY_PAUSE_MS,
+  TRAIL_HOVER_PREVIEW_MS,
+  type TrailsStepChange,
+} from './TrailsPanel';
+import { emphasisKey, variationStepNumber, type StepEmphasisMap } from './stepEmphasis';
 import {
   EDGE_LABEL_WIDTH,
   EDGE_LABEL_HEIGHT,
@@ -259,6 +268,34 @@ export interface SubsystemNodeRect {
   height: number;
 }
 
+/**
+ * PROTOTYPE: host-local link between a step and its unchanged state. The
+ * previous step is laid out and framed with its replacement (or with the
+ * flow it was removed from), but never written back to the portable model.
+ */
+export interface SubsystemTrailStepHistory {
+  trailId: string;
+  /** Index in the current trail; for a removed step, its original index. */
+  stepIndex: number;
+  /** The step as it was before the host-local change. */
+  previous: SubsystemTrailStep;
+  /** `changed` keeps a replacement at `stepIndex`; `removed` drops the step. */
+  kind: 'changed' | 'removed';
+}
+
+/**
+ * PROTOTYPE: a step change staged by the host but not yet committed. The
+ * proposed step is laid out and framed beside the existing step so the before
+ * and after are visible together while the agent is working.
+ */
+export interface SubsystemTrailStepProposal {
+  trailId: string;
+  /** Index of the step being replaced. */
+  stepIndex: number;
+  /** The staged replacement. */
+  step: SubsystemTrailStep;
+}
+
 export interface SubsystemComponentGraphProps {
   components: SubsystemComponent[];
   /**
@@ -336,6 +373,72 @@ export interface SubsystemComponentGraphProps {
    */
   onTrailSelect?: (ref: { trailId: string; stepIndices?: number[] } | null) => void;
   /**
+   * PROTOTYPE: host-controlled trail focus. Changing this expands the trail
+   * and drives the camera. With a `stepIndex`, it focuses that step's edge;
+   * without one, it frames the whole trail. `showFile` controls whether the
+   * step's file/trail drawer opens — omit it for whole-trail focus, or set it
+   * to `false` to select a step without showing its file.
+   *
+   * `undefined` leaves in-graph focus untouched; `null` clears host control.
+   */
+  focusedTrailStep?: {
+    trailId: string;
+    stepIndex?: number;
+    showFile?: boolean;
+  } | null;
+  /**
+   * PROTOTYPE: host-local ids of trails awaiting confirmation. Their Trails
+   * panel icon uses the proposal color instead of labelling the title.
+   */
+  proposedTrailIds?: Set<string>;
+  /**
+   * PROTOTYPE: host-local ids of steps awaiting confirmation, keyed by
+   * `emphasisKey(trailId, step)`. Their Trails panel text uses proposal color.
+   */
+  proposedStepKeys?: Set<string>;
+  /**
+   * PROTOTYPE: host-local before/after view for an accepted step replacement.
+   * The previous step keeps its row and its annotation is greyed; the accepted
+   * variation stays beside it with its `2a` label.
+   */
+  stepChange?: TrailsStepChange | null;
+  /** PROTOTYPE: host-local panel step-number overrides keyed by `emphasisKey`. */
+  stepNumberLabels?: ReadonlyMap<string, string>;
+  /**
+   * PROTOTYPE: unchanged steps associated with accepted host-local changes.
+   * They stay in layout/camera bounds with their replacements so before and
+   * after are visible together, but do not appear as live steps in the panel.
+   */
+  stepHistory?: readonly SubsystemTrailStepHistory[];
+  /**
+   * PROTOTYPE: staged step replacement awaiting confirmation. It is included
+   * in layout and focus beside the existing step, but never committed to the
+   * portable `trails` array by the graph.
+   */
+  proposedStep?: SubsystemTrailStepProposal | null;
+  /**
+   * PROTOTYPE: host-local step indexes that belong to one variation group.
+   * Every index in a group is focused/framed together, even though the host
+   * still names one `focusedTrailStep` as the active guide step.
+   */
+  focusedVariationStepIndexes?: ReadonlyMap<string, ReadonlySet<number>>;
+  /**
+   * PROTOTYPE: host-local component aliases awaiting confirmation. Their boxes
+   * use the proposal border, name colour and `PROPOSED` badge.
+   */
+  proposedComponentAliases?: Set<string>;
+  /**
+   * PROTOTYPE: host-local component aliases the agent is currently working on.
+   * Their boxes get a static ring and a sparkling WandSparkles icon.
+   */
+  workingComponentAliases?: Set<string>;
+  /**
+   * PROTOTYPE: host-local component aliases removed from the model. Their
+   * nodes stay in the layout, dimmed and `REMOVED`-badged, so the change is
+   * legible instead of silently disappearing.
+   */
+  removedComponentAliases?: Set<string>;
+  /**
    * Reports which trail step is currently hovered in the Trails panel —
    * the transient preview mirror of `onTrailSelect`. `null` when nothing is
    * hovered (or a whole flow row is). Hosts rendering a summary (e.g. a C4
@@ -405,6 +508,11 @@ export interface SubsystemComponentGraphProps {
    */
   hideSidebar?: boolean;
   /**
+   * Suppress only the standard full-width header (title + sidebar-view switch)
+   * while keeping the sidebar and canvas. Hosts can render their own header.
+   */
+  hideHeader?: boolean;
+  /**
    * How trail step highlighting behaves on the canvas.
    * - `focus` (default): zoom to the step, hide non-participants, open drawer
    * - `dim`: keep the full graph, dim non-participants (same as hovering a step)
@@ -435,6 +543,12 @@ export interface SubsystemComponentGraphProps {
    * @default 300
    */
   trailFocusDurationMs?: number;
+  /**
+   * Downward screen-pixel offset applied when the camera frames the graph or
+   * a focused trail step. Useful for hosts with chrome over the canvas top.
+   * @default 0
+   */
+  focusVerticalBiasPx?: number;
   /**
    * Subsystem title rendered as a non-interactive overlay chip on the graph
    * canvas (top-center). Does not trigger the sidebar — for graph-only
@@ -749,9 +863,13 @@ interface InnerProps extends SubsystemComponentGraphProps {
   onSidebarTrailChange: (trailId: string | null) => void;
 }
 
-function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, onTrailStepHover, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, persistKey, liveEvents, agentsPanel }: InnerProps) {
+function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, persistKey, liveEvents, agentsPanel }: InnerProps) {
   const { theme } = useTheme();
-  const { fitView, fitBounds } = useReactFlow();
+  const { fitView, fitBounds, setViewport } = useReactFlow();
+  const flowWidth = useStore((state) => state.width);
+  const flowHeight = useStore((state) => state.height);
+  const minZoom = useStore((state) => state.minZoom);
+  const maxZoom = useStore((state) => state.maxZoom);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const rawDescription = description?.trim();
   // The host caps the authored description; trim defensively for other hosts.
@@ -768,9 +886,129 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
   // Restored once per mount from `localStorage` (see `readViewState`). Each
   // graph is its own tab/mount, so `persistKey` is stable for a mount.
   const persisted = useMemo(() => readViewState(persistKey), [persistKey]);
+  // Host-local before/after links. The graph keeps the unchanged step in its
+  // layout and camera bounds, while the sidebar still renders only live steps.
+  const ghostLinksByTrail = useMemo(() => {
+    const map = new Map<string, SubsystemTrailStepHistory[]>();
+    for (const link of stepHistory ?? []) {
+      const list = map.get(link.trailId) ?? [];
+      list.push(link);
+      map.set(link.trailId, list);
+    }
+    return map;
+  }, [stepHistory]);
+  const proposedEdgeId = proposedStep
+    ? trailStepGraphEdgeId(proposedStep.step)
+    : null;
+  const proposedEdgeIds = useMemo(
+    () => new Set(proposedEdgeId ? [proposedEdgeId] : []),
+    [proposedEdgeId],
+  );
+  // The staged step is a variation of the step it would replace, not the next
+  // sequential step. Share that label with the panel and the canvas edge.
+  const proposedStepLabel = proposedStep
+    ? variationStepNumber(proposedStep.stepIndex + 1)
+    : null;
+  const proposedStepNumberLabels = useMemo(
+    () =>
+      proposedStep && proposedStepLabel
+        ? new Map<string, string>([
+            [emphasisKey(proposedStep.trailId, proposedStep.step), proposedStepLabel],
+          ])
+        : undefined,
+    [proposedStep, proposedStepLabel],
+  );
+  const panelStepNumberLabels = useMemo(() => {
+    if (!hostStepNumberLabels) return proposedStepNumberLabels;
+    if (!proposedStepNumberLabels) return hostStepNumberLabels;
+    return new Map([...proposedStepNumberLabels, ...hostStepNumberLabels]);
+  }, [hostStepNumberLabels, proposedStepNumberLabels]);
+  const ghostEdgeIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const links of ghostLinksByTrail.values()) {
+      for (const link of links) ids.add(trailStepGraphEdgeId(link.previous));
+    }
+    return ids;
+  }, [ghostLinksByTrail]);
+  // Both accepted history and a staged proposal join the layout and the camera
+  // bounds. The sidebar still renders only the live `trails` prop.
+  const linkedEdgeIdsByTrail = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    const add = (trailId: string, id: string) => {
+      const ids = map.get(trailId) ?? new Set<string>();
+      ids.add(id);
+      map.set(trailId, ids);
+    };
+    for (const [trailId, links] of ghostLinksByTrail) {
+      for (const link of links) add(trailId, trailStepGraphEdgeId(link.previous));
+    }
+    if (proposedStep) {
+      if (proposedEdgeId) add(proposedStep.trailId, proposedEdgeId);
+      // The step being varied stays in focus beside its staged replacement,
+      // whichever of the two the guide currently points at.
+      const sourceStep = trails
+        ?.find((t) => t.id === proposedStep.trailId)
+        ?.steps[proposedStep.stepIndex];
+      if (sourceStep) add(proposedStep.trailId, trailStepGraphEdgeId(sourceStep));
+    }
+    return map;
+  }, [ghostLinksByTrail, proposedStep, proposedEdgeId, trails]);
+  const layoutTrails = useMemo(() => {
+    let merged = trails ?? [];
+    if (stepHistory?.length) {
+      merged = merged.map((tl) => {
+        const links = ghostLinksByTrail.get(tl.id);
+        if (!links?.length) return tl;
+        const steps = [...tl.steps];
+        // Descending order keeps earlier original indices stable when several
+        // steps of one trail were changed or removed in the same proposal.
+        for (const link of [...links].sort((a, b) => b.stepIndex - a.stepIndex)) {
+          // The accepted variation can already be a live row beside its
+          // original; never duplicate the previous step in the layout.
+          const previousKey = trailStepGraphEdgeId(link.previous);
+          if (steps.some((step) => trailStepGraphEdgeId(step) === previousKey)) {
+            continue;
+          }
+          const at =
+            link.kind === 'changed'
+              ? Math.min(link.stepIndex + 1, steps.length)
+              : Math.min(link.stepIndex, steps.length);
+          steps.splice(at, 0, link.previous);
+        }
+        return { ...tl, steps };
+      });
+    }
+    if (proposedStep) {
+      merged = merged.map((tl) => {
+        if (tl.id !== proposedStep.trailId) return tl;
+        const steps = [...tl.steps];
+        steps.splice(Math.min(proposedStep.stepIndex + 1, steps.length), 0, proposedStep.step);
+        return { ...tl, steps };
+      });
+    }
+    return merged;
+  }, [trails, stepHistory, ghostLinksByTrail, proposedStep]);
+  // Every step in a host-declared variation group stays in the focused set,
+  // even though the guide only names one of them as its active step. Indexes
+  // are resolved against `layoutTrails`, which also carries the staged step.
+  const variationEdgeIdsByTrail = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    if (!focusedVariationStepIndexes) return map;
+    for (const [trailId, indexes] of focusedVariationStepIndexes) {
+      const tl = layoutTrails.find((t) => t.id === trailId);
+      if (!tl) continue;
+      const ids = new Set<string>();
+      for (const index of indexes) {
+        const step = tl.steps[index];
+        if (step) ids.add(trailStepGraphEdgeId(step));
+      }
+      if (ids.size > 0) map.set(trailId, ids);
+    }
+    return map;
+  }, [focusedVariationStepIndexes, layoutTrails]);
   const graphEdges = useMemo(
-    () => deriveGraphEdges({ trails }),
-    [trails],
+    () => deriveGraphEdges({ trails: layoutTrails }),
+    [layoutTrails],
   );
   const [built, setBuilt] = useState<{
     nodes: Node[];
@@ -781,6 +1019,47 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     edges: [],
     absoluteRects: new Map(),
   });
+
+  // React Flow's `fitBounds` always centres the bounds. A host may need the
+  // diagram deliberately lower (e.g. to leave room for status chrome over the
+  // canvas), so recompute the same viewport and shift only its screen-space y.
+  const fitBoundsWithBias = useCallback(
+    (
+      bounds: { x: number; y: number; width: number; height: number },
+      options: { padding: number; duration?: number },
+    ) => {
+      if (
+        !focusVerticalBiasPx ||
+        flowWidth <= 0 ||
+        flowHeight <= 0
+      ) {
+        void fitBounds(bounds, options);
+        return;
+      }
+      const viewport = getViewportForBounds(
+        bounds,
+        flowWidth,
+        flowHeight,
+        minZoom,
+        maxZoom,
+        options.padding,
+      );
+      void setViewport(
+        { ...viewport, y: viewport.y + focusVerticalBiasPx },
+        { duration: options.duration },
+      );
+    },
+    [
+      fitBounds,
+      setViewport,
+      flowWidth,
+      flowHeight,
+      minZoom,
+      maxZoom,
+      focusVerticalBiasPx,
+    ],
+  );
+
   const fitGraphContents = useCallback(
     (duration = 300) => {
       const edges = built.edges.map((edge) => {
@@ -814,9 +1093,9 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         });
         return;
       }
-      fitBounds(bounds, { padding: 0.1, duration });
+      fitBoundsWithBias(bounds, { padding: 0.1, duration });
     },
-    [built.absoluteRects, built.edges, fitBounds, fitView],
+    [built.absoluteRects, built.edges, fitBoundsWithBias, fitView],
   );
   const [layoutReady, setLayoutReady] = useState(false);
   const transparentCanvas = canvasBackground === 'transparent';
@@ -869,6 +1148,10 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
   const flipFadeTimerRef = useRef<number | null>(null);
   /** Set when a layout flip starts; the camera refits once layout lands. */
   const refitAfterLayoutRef = useRef(false);
+  /** A host-driven step focus owns the camera across frame-layout flips. */
+  const stepFocusActiveRef = useRef(false);
+  const focusEdgeIdsRef = useRef<ReadonlySet<string> | null>(null);
+  const fitFocusBoundsRef = useRef<(ids: ReadonlySet<string>) => void>(() => {});
 
   /** Solo layout: only this trail's components and edges are laid out. */
   const [layoutTrailId, setLayoutTrailId] = useState<string | null>(null);
@@ -1045,10 +1328,22 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
   // Keyed on `built` as well as `layoutReady`: whichever of the two passes
   // lands last is the one that has the final positions.
   useEffect(() => {
-    if (!layoutReady || !refitAfterLayoutRef.current) return;
+    if (!layoutReady) return;
+    // A staged proposal changes the graph's content without changing the
+    // layout flip keys, so the camera must re-fit whenever the new layout
+    // lands — not only for an animated direction/frame flip. While a step is
+    // focused, its edge group owns the camera; never fall back to a
+    // whole-graph fit here.
+    const shouldRefitFocus = focusEdgeIdsRef.current != null;
+    const shouldRefitGraph = refitAfterLayoutRef.current;
     refitAfterLayoutRef.current = false;
+    if (!shouldRefitFocus && !shouldRefitGraph) return;
     requestAnimationFrame(() => {
-      fitGraphContents(LAYOUT_FLIP_NODE_MS);
+      if (shouldRefitFocus && focusEdgeIdsRef.current) {
+        fitFocusBoundsRef.current(focusEdgeIdsRef.current);
+      } else {
+        fitGraphContents(LAYOUT_FLIP_NODE_MS);
+      }
     });
   }, [built, layoutReady, fitGraphContents]);
 
@@ -1316,10 +1611,13 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
   // COMMITTED trail, not the requested one, so the swap happens behind the
   // edge fade like every other layout flip.
   const layoutDoc = useMemo(() => {
-    if (!committedTrailId) return { components, trails };
-    const trail = (trails ?? []).find((t) => t.id === committedTrailId);
+    if (!committedTrailId) return { components, trails: layoutTrails };
+    const trail = (layoutTrails ?? []).find((t) => t.id === committedTrailId);
     if (!trail) return { components, trails };
-    const aliases = new Set<string>();
+    // Host-local removal ghosts stay in the layout even when their steps are
+    // gone; otherwise accepting a removal would make the node vanish from a
+    // solo-focused flow instead of leaving the dim record the user asked for.
+    const aliases = new Set<string>(removedComponentAliases);
     for (const step of trail.steps) {
       aliases.add(step.from);
       aliases.add(step.to);
@@ -1328,7 +1626,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       components: components.filter((c) => aliases.has(c.alias)),
       trails: [trail],
     };
-  }, [components, trails, committedTrailId]);
+  }, [components, layoutTrails, committedTrailId, removedComponentAliases]);
   const layoutRelations = committedTrailId ? undefined : graphifyRelations;
 
   const layoutKey = useMemo(
@@ -1824,20 +2122,46 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
 
   // Edge ids in trail focus (an active flow's edge set, or a single
   // step's edge). Used to frame the camera. `null` = no trail focus.
-  const focusEdgeIds = useMemo(() => {    if (autoPlayFocus) {
+  const focusEdgeIds = useMemo(() => {
+    const withLinked = (trailId: string, ids: Set<string>) => {
+      for (const id of linkedEdgeIdsByTrail.get(trailId) ?? []) ids.add(id);
+      // All variations of the focused step are one focus group: the camera and
+      // dimming must treat them as a single set, not just the active step.
+      for (const id of variationEdgeIdsByTrail.get(trailId) ?? []) ids.add(id);
+      return ids;
+    };
+    if (autoPlayFocus) {
       const tl = trails?.find((t) => t.id === autoPlayFocus.trailId);
       const step = tl?.steps[autoPlayFocus.stepIndex];
-      return step ? new Set([trailStepGraphEdgeId(step)]) : null;
+      return step
+        ? withLinked(autoPlayFocus.trailId, new Set([trailStepGraphEdgeId(step)]))
+        : null;
     }
-    if (focusedTrailId == null || !trails) return null;
-    const tl = trails.find((t) => t.id === focusedTrailId);
+    if (focusedTrailId == null) return null;
+    // Host focus indexes can point at a staged step that exists only in the
+    // layout trails, so resolve them there rather than in the live `trails`.
+    const tl = layoutTrails.find((t) => t.id === focusedTrailId);
     if (!tl) return null;
     if (focusedStepIndex != null) {
       const step = tl.steps[focusedStepIndex];
-      return step ? new Set([trailStepGraphEdgeId(step)]) : null;
+      return step
+        ? withLinked(focusedTrailId, new Set([trailStepGraphEdgeId(step)]))
+        : null;
     }
-    return new Set(tl.steps.map((s) => trailStepGraphEdgeId(s)));
-  }, [trails, focusedTrailId, focusedStepIndex, autoPlayFocus]);
+    return withLinked(
+      focusedTrailId,
+      new Set(tl.steps.map((s) => trailStepGraphEdgeId(s))),
+    );
+  }, [trails, layoutTrails, focusedTrailId, focusedStepIndex, autoPlayFocus, linkedEdgeIdsByTrail, variationEdgeIdsByTrail]);
+
+  // Keep these refs current during render, not in a later effect: the
+  // post-layout refit effect is declared above and must see the focus that
+  // triggered this layout swap, or it falls back to a whole-graph fit.
+  stepFocusActiveRef.current =
+    autoPlayFocus == null &&
+    focusedTrailId != null &&
+    focusedStepIndex != null;
+  focusEdgeIdsRef.current = focusEdgeIds;
 
   // 1-based step numbers per edge of the active flow (focused or
   // hover/autoplay-highlighted). An edge can appear in more than one step.
@@ -1862,9 +2186,10 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     for (const tl of trails) {
       if (!expandedTrails.has(tl.id)) continue;
       for (const s of tl.steps) ids.add(trailStepGraphEdgeId(s));
+      for (const id of linkedEdgeIdsByTrail.get(tl.id) ?? []) ids.add(id);
     }
     return ids.size > 0 ? ids : null;
-  }, [trails, expandedTrails]);
+  }, [trails, expandedTrails, linkedEdgeIdsByTrail]);
 
   const endpointsOf = (edgeIds: ReadonlySet<string> | null): Set<string> | null => {
     if (!edgeIds) return null;
@@ -1881,12 +2206,18 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     if (!hoveredTrailStep || !trails) return null;
     const tl = trails.find((t) => t.id === hoveredTrailStep.trailId);
     if (!tl) return null;
+    const ghosts = linkedEdgeIdsByTrail.get(hoveredTrailStep.trailId) ?? [];
     if (hoveredTrailStep.stepIndex == null) {
-      return new Set(tl.steps.map((s) => trailStepGraphEdgeId(s)));
+      return new Set([
+        ...tl.steps.map((s) => trailStepGraphEdgeId(s)),
+        ...ghosts,
+      ]);
     }
     const step = tl.steps[hoveredTrailStep.stepIndex];
-    return step ? new Set([trailStepGraphEdgeId(step)]) : null;
-  }, [trails, hoveredTrailStep]);
+    return step
+      ? new Set([trailStepGraphEdgeId(step), ...ghosts])
+      : null;
+  }, [trails, hoveredTrailStep, linkedEdgeIdsByTrail]);
   // While hovering with a *step* already selected, brighten the union of
   // selected + hovered participants. Whole-flow focus (or no focus) keeps
   // the old hover-replace preview so a step hover still dims the rest.
@@ -2019,6 +2350,15 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         };
       }
       const comp = (n.data as { component?: SubsystemComponent } | undefined)?.component;
+      const proposed =
+        comp?.alias != null &&
+        proposedComponentAliases?.has(comp.alias) === true;
+      const working =
+        comp?.alias != null &&
+        workingComponentAliases?.has(comp.alias) === true;
+      const removed =
+        comp?.alias != null &&
+        removedComponentAliases?.has(comp.alias) === true;
       const fileMatch = fileMatchForNode(comp?.file, openFile, focusNodeIds?.has(n.id) === true);
       // Bases selection on the focused step, not the hover preview, so
       // hovering doesn't strip the frame's `isSelected`.
@@ -2026,7 +2366,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       // `brightNodeIds` (the focused step's endpoints) is a spotlight member as
       // well as a bright set — see the group branch above.
       const dimSource = previewNodeIds ?? brightNodeIds ?? issueFocusNodeIds;
-      const { hidden, dimmed } = flowNodeVisibility({
+      const flowVisibility = flowNodeVisibility({
         inOpened: openedNodeIds?.has(n.id) === true,
         inSelected: brightNodeIds?.has(n.id) === true,
         inSpotlight: dimSource?.has(n.id) === true || (hoverTrailAliases?.has(n.id) === true),
@@ -2034,13 +2374,25 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         anySelected: brightNodeIds != null,
         anySpotlight: dimSource != null || hoverTrailAliases != null,
       });
+      // A removed ghost is never hidden by flow focus — the whole point is to
+      // keep it visible as a dim record of what the agent took out.
+      const hidden = removed ? false : flowVisibility.hidden;
+      const dimmed = removed ? true : flowVisibility.dimmed;
       // Component findings key by alias, boundary findings by region node id.
       // The two id spaces are disjoint (`module:` / `process:` are prefixed), so
       // one lookup covers both node kinds.
       const issueBadge =
         issueBadgeByAlias.get(n.id) ?? regionIssueByNodeId.get(n.id);
-      if (fileMatch === undefined && !isSelected && !dimmed && !issueBadge) {
-        const { fileMatch: _f, isSelected: _s, dimmed: _d, ...rest } = n.data as Record<string, unknown>;
+      if (
+        fileMatch === undefined &&
+        !isSelected &&
+        !dimmed &&
+        !issueBadge &&
+        !proposed &&
+        !working &&
+        !removed
+      ) {
+        const { fileMatch: _f, isSelected: _s, dimmed: _d, proposed: _p, working: _w, removed: _r, ...rest } = n.data as Record<string, unknown>;
         return { ...n, hidden, data: rest };
       }
       return {
@@ -2051,11 +2403,14 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           ...(fileMatch !== undefined && { fileMatch }),
           ...(isSelected && { isSelected }),
           ...(dimmed && { dimmed: true }),
+          ...(proposed && { proposed: true }),
+          ...(working && { working: true }),
+          ...(removed && { removed: true }),
           ...(issueBadge && { issue: issueBadge }),
         },
       };
     });
-  }, [xyflowNodesBase, openFile, selected, focusNodeIds, openedNodeIds, brightNodeIds, previewNodeIds, hoverTrailAliases, aliasToComponent, issueFocusNodeIds, issueBadgeByAlias, regionIssueByNodeId, boundaryColors, toggleCollapsed]);
+  }, [xyflowNodesBase, openFile, selected, focusNodeIds, openedNodeIds, brightNodeIds, previewNodeIds, hoverTrailAliases, aliasToComponent, issueFocusNodeIds, issueBadgeByAlias, regionIssueByNodeId, boundaryColors, proposedComponentAliases, workingComponentAliases, removedComponentAliases, toggleCollapsed]);
 
   const baseNodesKey = useMemo(() => nodes.map((n) => n.id).sort().join(','), [nodes]);
   const baseEdgesKey = useMemo(
@@ -2064,15 +2419,22 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
   );
 
   const dispEdges = useMemo(() => {
-    const paint = (e: Edge, dimmed: boolean): Edge => {
+    const paint = (e: Edge, dimmed: boolean, proposed: boolean): Edge => {
       const markerEnd = e.markerEnd;
       const nextMarker =
-        dimmed && markerEnd && typeof markerEnd === 'object' && typeof markerEnd.color === 'string'
-          ? { ...markerEnd, color: hexWithAlpha(markerEnd.color, EDGE_DIM_ALPHA) }
+        markerEnd && typeof markerEnd === 'object' && typeof markerEnd.color === 'string'
+          ? {
+              ...markerEnd,
+              color: proposed
+                ? HOST_PROPOSAL_COLOR
+                : dimmed
+                  ? hexWithAlpha(markerEnd.color, EDGE_DIM_ALPHA)
+                  : markerEnd.color,
+            }
           : markerEnd;
       return {
         ...e,
-        data: { ...(e.data as object), dimmed },
+        data: { ...(e.data as object), dimmed, proposed },
         markerEnd: nextMarker,
       };
     };
@@ -2093,6 +2455,8 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       set != null && edgeMatches(set, e);
     if (openedEdgeIds || focusEdgeIds || previewEdgeIds || issueFocusEdgeIds) {
       return baseEdges.map((e) => {
+        const ghost = ghostEdgeIds.has(e.id);
+        const proposed = !ghost && proposedEdgeIds.has(e.id);
         const vis = flowElementVisibility({
           inOpened: inSet(openedEdgeIds, e),
           inSelected: inSet(focusEdgeIds, e),
@@ -2100,19 +2464,39 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           anySelected: focusEdgeIds != null,
         });
         const dimSource = previewEdgeIds ?? issueFocusEdgeIds;
-        const dimmed = dimSource ? vis.hidden || !inSet(dimSource, e) : vis.dimmed;
+        const dimmed = dimSource
+          ? vis.hidden || !inSet(dimSource, e)
+          : vis.dimmed || ghost;
         const hidden = vis.hidden || !edgeInView(e);
-        return { ...paint(e, dimmed), hidden };
+        return {
+          ...paint(e, dimmed, proposed),
+          data: { ...(e.data as object), dimmed, ghost, proposed },
+          hidden,
+        };
       });
     }
     if (selectedEdgeId) {
-      return baseEdges.map((e) => ({
-        ...paint(e, e.id !== selectedEdgeId),
-        hidden: !edgeInView(e),
-      }));
+      return baseEdges.map((e) => {
+        const ghost = ghostEdgeIds.has(e.id);
+        const proposed = !ghost && proposedEdgeIds.has(e.id);
+        const dimmed = e.id !== selectedEdgeId || ghost;
+        return {
+          ...paint(e, dimmed, proposed),
+          data: { ...(e.data as object), dimmed, ghost, proposed },
+          hidden: !edgeInView(e),
+        };
+      });
     }
-    return baseEdges.map((e) => ({ ...e, hidden: !edgeInView(e) }));
-  }, [baseEdges, selectedEdgeId, openedEdgeIds, focusEdgeIds, previewEdgeIds, issueFocusEdgeIds, resolvedEdgeView]);
+    return baseEdges.map((e) => {
+      const ghost = ghostEdgeIds.has(e.id);
+      const proposed = !ghost && proposedEdgeIds.has(e.id);
+      return {
+        ...paint(e, ghost, proposed),
+        data: { ...(e.data as object), dimmed: ghost, ghost, proposed },
+        hidden: !edgeInView(e),
+      };
+    });
+  }, [baseEdges, selectedEdgeId, openedEdgeIds, focusEdgeIds, previewEdgeIds, issueFocusEdgeIds, resolvedEdgeView, ghostEdgeIds, proposedEdgeIds]);
 
   // Gated on layoutReady so the pre-reveal Pass 1 swap never flashes a count.
   const unroutedIds = useMemo(
@@ -2150,8 +2534,9 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
 
   useEffect(() => {
     // A layout flip runs its own camera refit when the new layout lands. This
-    // mount/edit fit would otherwise fire mid-flip and fight it.
-    if (layoutFlipping) return;
+    // mount/edit fit would otherwise fire mid-flip and fight it. A focused
+    // step also owns the camera — a frame flip must not restore whole-graph fit.
+    if (layoutFlipping || stepFocusActiveRef.current) return;
     const t = setTimeout(() => {
       fitGraphContents(200);
     }, 200);
@@ -2390,7 +2775,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         width: Math.max(1, maxX - minX),
         height: Math.max(1, maxY - minY),
       };
-      fitBounds(bounds, {
+      fitBoundsWithBias(bounds, {
         padding: 0.15,
         duration: trailFocusDurationMs,
       });
@@ -2398,11 +2783,15 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     [
       baseEdges,
       built.absoluteRects,
-      fitBounds,
+      fitBoundsWithBias,
       zoomOnTrailFocus,
       trailFocusDurationMs,
     ],
   );
+
+  useEffect(() => {
+    fitFocusBoundsRef.current = fitFocusBounds;
+  }, [fitFocusBounds]);
 
   // A node's laid-out rect in absolute flow coords. `absoluteRects` is the
   // authority; the fallback covers an unparented group node, whose `position` is
@@ -2451,7 +2840,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         maxY = Math.max(maxY, r.y + r.height);
       }
       if (!Number.isFinite(minX) || !Number.isFinite(minY)) return;
-      fitBounds(
+      fitBoundsWithBias(
         {
           x: minX,
           y: minY,
@@ -2461,7 +2850,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         { padding, duration: trailFocusDurationMs },
       );
     },
-    [rectForNode, fitBounds, trailFocusDurationMs],
+    [rectForNode, fitBoundsWithBias, trailFocusDurationMs],
   );
 
   // The Containers list: every card frame in the laid-out graph, parents before
@@ -2538,11 +2927,12 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
   // frame the flow on the canvas. Selection state is cleared — the graph now
   // reads as the narrative. No drawer: the code view only opens on a step
   // click. A stale trail drawer (from a previously focused flow's step)
-  // closes; an explicitly opened file drawer stays.
+  // closes; an explicitly opened file drawer stays unless a host asks for
+  // file-free focus (e.g. a walkthrough step that only selects the trail).
   // In `dim` mode: clear step highlight and leave the full graph visible
   // (no zoom / hide) — matching "step away from a hovered step".
   const focusTrailEdges = useCallback(
-    (tl: SubsystemTrail) => {
+    (tl: SubsystemTrail, closeFile = false) => {
       setSelected(null);
       setSelectedEdgeId(null);
       setHoveredTrailStep(null);
@@ -2559,10 +2949,38 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       setFocusedStepIndex(null);
       setFocusedTrailId(tl.id);
       onTrailSelect?.({ trailId: tl.id });
-      fitFocusBounds(new Set(tl.steps.map((s) => trailStepGraphEdgeId(s))));
-      setDrawerTarget((prev) => (prev?.kind === 'trail' ? null : prev));
+      const edgeIds = new Set([
+        ...tl.steps.map((s) => trailStepGraphEdgeId(s)),
+        ...(linkedEdgeIdsByTrail.get(tl.id) ?? []),
+      ]);
+      const drawerWillClose =
+        drawerOpenRef.current && (closeFile || drawerTarget?.kind === 'trail');
+      setDrawerTarget((prev) =>
+        closeFile || prev?.kind === 'trail' ? null : prev,
+      );
+      if (pendingFocusFitRef.current != null) {
+        window.clearTimeout(pendingFocusFitRef.current);
+        pendingFocusFitRef.current = null;
+      }
+      if (drawerWillClose) {
+        // Wait for the canvas to reclaim the drawer's height, or the fit uses
+        // the temporarily shortened viewport and settles too far off-centre.
+        pendingFocusFitRef.current = window.setTimeout(() => {
+          pendingFocusFitRef.current = null;
+          requestAnimationFrame(() => fitFocusBounds(edgeIds));
+        }, FILE_DRAWER_HEIGHT_MS + 20);
+      } else {
+        fitFocusBounds(edgeIds);
+      }
     },
-    [fitFocusBounds, trailStepMode, onTrailSelect, onSidebarTrailChange],
+    [
+      fitFocusBounds,
+      trailStepMode,
+      onTrailSelect,
+      onSidebarTrailChange,
+      drawerTarget,
+      linkedEdgeIdsByTrail,
+    ],
   );
 
   const clearTrailFocus = useCallback(() => {
@@ -2610,11 +3028,18 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
 
   // Focus a single step's edge on the canvas and open/scroll the trail
   // drawer to that step's snippet. Clicking the already-focused step clears
-  // step focus and returns to whole-flow (high-level) framing.
+  // step focus and returns to whole-flow (high-level) framing. Host-driven
+  // re-fits pass `allowToggle: false` so a newly linked before/after edge
+  // cannot be mistaken for a second click on the same step.
   // In `dim` mode: only dim non-participants (same as hovering a step) —
   // no camera move, no drawer, no hide.
   const focusTrailStep = useCallback(
-    (tl: SubsystemTrail, stepIndex: number) => {
+    (
+      tl: SubsystemTrail,
+      stepIndex: number,
+      showFile = true,
+      options?: { allowToggle?: boolean },
+    ) => {
       const step = tl.steps[stepIndex];
       if (!step) return;
       setSelected(null);
@@ -2627,29 +3052,48 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         onTrailSelect?.(null);
         return;
       }
+      // Opening the focused step's containing frames is what makes an
+      // intra-process edge (e.g. api → store) renderable at all. Without this,
+      // host-driven step focus can only frame cross-boundary hops.
+      setExpandedTrails(new Set([tl.id]));
+      setLayoutTrailId(tl.id);
       // Toggle: clicking the selected step unselects it (back to whole flow).
       onSidebarTrailChange(tl.id);
-      if (focusedTrailId === tl.id && focusedStepIndex === stepIndex) {
+      if (
+        (options?.allowToggle ?? true) &&
+        focusedTrailId === tl.id &&
+        focusedStepIndex === stepIndex
+      ) {
         setFocusedStepIndex(null);
         // Pointer is still over the row — keep hover preview so dimming doesn't
         // flash off until mouseleave.
         setHoveredTrailStep({ trailId: tl.id, stepIndex });
-        setDrawerTarget((prev) => (prev?.kind === 'trail' ? null : prev));
+        setDrawerTarget((prev) =>
+          !showFile ? null : prev?.kind === 'trail' ? null : prev,
+        );
         if (pendingFocusFitRef.current != null) {
           window.clearTimeout(pendingFocusFitRef.current);
           pendingFocusFitRef.current = null;
         }
-        fitFocusBounds(new Set(tl.steps.map((s) => trailStepGraphEdgeId(s))));
+        fitFocusBounds(
+          new Set([
+            ...tl.steps.map((s) => trailStepGraphEdgeId(s)),
+            ...(linkedEdgeIdsByTrail.get(tl.id) ?? []),
+            ...(variationEdgeIdsByTrail.get(tl.id) ?? []),
+          ]),
+        );
         return;
       }
       setFocusedStepIndex(stepIndex);
       setFocusedTrailId(tl.id);
       setHoveredTrailStep(null);
       onTrailSelect?.({ trailId: tl.id, stepIndices: [stepIndex] });
-      // Open the drawer before fitting. If it was closed, wait for its height
-      // transition so fitView uses the reduced canvas — not full height.
+      // The drawer changes the usable canvas height, so wait for its height
+      // transition whenever we open or close it — not just when opening.
       const drawerWasOpen = drawerOpenRef.current;
-      if (renderTrailViewer) {
+      if (!showFile) {
+        setDrawerTarget(null);
+      } else if (renderTrailViewer) {
         setDrawerTarget({
           kind: 'trail',
           trailId: tl.id,
@@ -2663,12 +3107,16 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           endLine: step.span?.endLine,
         });
       }
-      const edgeIds = new Set([trailStepGraphEdgeId(step)]);
+      const edgeIds = new Set([
+        trailStepGraphEdgeId(step),
+        ...(linkedEdgeIdsByTrail.get(tl.id) ?? []),
+        ...(variationEdgeIdsByTrail.get(tl.id) ?? []),
+      ]);
       if (pendingFocusFitRef.current != null) {
         window.clearTimeout(pendingFocusFitRef.current);
         pendingFocusFitRef.current = null;
       }
-      if (drawerWasOpen) {
+      if (drawerWasOpen === showFile) {
         fitFocusBounds(edgeIds);
       } else {
         pendingFocusFitRef.current = window.setTimeout(() => {
@@ -2685,8 +3133,64 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       trailStepMode,
       onTrailSelect,
       onSidebarTrailChange,
+      linkedEdgeIdsByTrail,
+      variationEdgeIdsByTrail,
     ],
   );
+
+  // Host-controlled trail focus for agent-driven walkthroughs. Unlike
+  // `initialTrailId`, this is repeatable. A `stepIndex` focuses one step;
+  // omitting it frames the whole trail. `showFile: false` selects without
+  // opening the file/trail drawer. `undefined` leaves graph-owned focus alone;
+  // `null` hands control back to the graph.
+  const appliedFocusedTrailStepRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusedTrailStep === undefined) return;
+    if (focusedTrailStep === null) {
+      if (appliedFocusedTrailStepRef.current == null) return;
+      appliedFocusedTrailStepRef.current = null;
+      clearTrailFocus();
+      return;
+    }
+    const { trailId, stepIndex } = focusedTrailStep;
+    const showFile = focusedTrailStep.showFile ?? stepIndex != null;
+    // A step's before/after links can arrive after the step itself (an agent
+    // proposes, then commits). Include them in the key so the same focus is
+    // re-fit when the staged or previous state joins the layout.
+    const linkedKey = Array.from(linkedEdgeIdsByTrail.get(trailId) ?? [])
+      .sort()
+      .join(',');
+    const variationKey = Array.from(
+      focusedVariationStepIndexes?.get(trailId) ?? [],
+    )
+      .sort((a, b) => a - b)
+      .join(',');
+    const key = `${trailId}:${stepIndex ?? 'trail'}:${showFile ? 'file' : 'nofile'}:${linkedKey}:${variationKey}`;
+    if (appliedFocusedTrailStepRef.current === key) return;
+    if (!layoutReady || !trails?.length) return;
+    // A guide step may point at a staged variation that only exists in the
+    // layout trails; resolve focus there so it never silently falls back to
+    // the step it replaces.
+    const tl = layoutTrails.find((t) => t.id === trailId);
+    if (!tl) return;
+    if (stepIndex != null && !tl.steps[stepIndex]) return;
+    appliedFocusedTrailStepRef.current = key;
+    if (stepIndex == null) {
+      focusTrailEdges(tl, !showFile);
+    } else {
+      focusTrailStep(tl, stepIndex, showFile, { allowToggle: false });
+    }
+  }, [
+    focusedTrailStep,
+    layoutReady,
+    trails,
+    focusTrailEdges,
+    focusTrailStep,
+    clearTrailFocus,
+    linkedEdgeIdsByTrail,
+    focusedVariationStepIndexes,
+    layoutTrails,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -3084,14 +3588,18 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     const labels = dispEdges
       .filter((e) => {
         if (e.hidden) return false;
-        const d = e?.data as { dimmed?: boolean } | undefined;
-        return !d?.dimmed;
+        const d = e?.data as
+          | { dimmed?: boolean; ghost?: boolean; proposed?: boolean }
+          | undefined;
+        return !d?.dimmed || d?.ghost || d?.proposed;
       })
       .map((e) => {
         const d = e.data as {
           mechanism?: string;
           provenance?: SubsystemEdgeProvenance;
           dimmed?: boolean;
+          ghost?: boolean;
+          proposed?: boolean;
           labelX?: number;
           labelY?: number;
           pathLength?: number;
@@ -3102,6 +3610,8 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           mechanism: d?.mechanism ?? 'uses',
           provenance: d?.provenance,
           dimmed: d?.dimmed === true,
+          ghost: d?.ghost === true,
+          proposed: d?.proposed === true,
           midX: d?.labelX ?? 0,
           midY: d?.labelY ?? 0,
           pathLength: d?.pathLength ?? 0,
@@ -3210,6 +3720,24 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       }}
     />
   ) : null;
+  // The staged variation is a graph-layout row only. In the panel it has no
+  // row, so its index would highlight the next real step instead.
+  const panelFocusedVariationStepIndexes = useMemo(() => {
+    if (!focusedVariationStepIndexes || !proposedStep) {
+      return focusedVariationStepIndexes;
+    }
+    const stagedIndex = proposedStep.stepIndex + 1;
+    const map = new Map<string, ReadonlySet<number>>();
+    for (const [trailId, indexes] of focusedVariationStepIndexes) {
+      const panelIndexes = new Set(
+        [...indexes].filter(
+          (index) => trailId !== proposedStep.trailId || index !== stagedIndex,
+        ),
+      );
+      if (panelIndexes.size) map.set(trailId, panelIndexes);
+    }
+    return map;
+  }, [focusedVariationStepIndexes, proposedStep]);
   const trailNavigation = trails && trails.length > 0 ? (
     <TrailsPanel
       drilldown={trailStepMode !== 'dim'}
@@ -3217,6 +3745,11 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       expandedTrails={expandedTrails}
       focusedTrailId={sidebarTrail?.id ?? focusedTrailId}
       focusedStepIndex={!sidebarTrail || focusedTrailId === sidebarTrail.id ? focusedStepIndex : null}
+      proposedTrailIds={proposedTrailIds}
+      proposedStepKeys={proposedStepKeys}
+      focusedVariationStepIndexes={panelFocusedVariationStepIndexes}
+      stepNumberLabels={panelStepNumberLabels}
+      stepChange={stepChange}
       detailContent={sidebarPanel}
       hoveredTrailStep={hoveredTrailStep}
       onToggleCollapsed={toggleTrailCollapsed}
@@ -3355,7 +3888,9 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           {edgeLabels.map((lbl) => {
             const mechanism = lbl.mechanism;
             const isGraphify = lbl.provenance === 'graphify';
-            const color = edgeColor({ mechanism, provenance: lbl.provenance });
+            const color = lbl.proposed
+              ? HOST_PROPOSAL_COLOR
+              : edgeColor({ mechanism, provenance: lbl.provenance });
             // Label chrome stays the crisp rounded box for every edge — graphify
             // provenance is carried by hue (GRAPHIFY_RELATION_COLOR), the dashed
             // stroke, and the tooltip, NOT by the "ambiguous" cloud silhouette
@@ -3368,9 +3903,13 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
                 : undefined;
             const screenX = lbl.midX * viewport.zoom + viewport.x;
             const screenY = lbl.midY * viewport.zoom + viewport.y;
-            const text = lbl.stepNos?.length
-              ? `${lbl.stepNos.map((n) => `${n}:`).join(' ')} ${lbl.mechanism}`
-              : lbl.mechanism;
+            const text = lbl.ghost
+              ? `was ${lbl.mechanism}`
+              : lbl.proposed
+                ? `${proposedStepLabel ? `${proposedStepLabel}: ` : ''}${lbl.mechanism}`
+                : lbl.stepNos?.length
+                  ? `${lbl.stepNos.map((n) => `${n}:`).join(' ')} ${lbl.mechanism}`
+                  : lbl.mechanism;
             return (
               <div
                 key={lbl.id}
@@ -3398,7 +3937,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
                 padding: '7px 8px',
                 cursor: 'pointer',
                 pointerEvents: 'auto',
-                opacity: lbl.dimmed ? 0.15 : 1,
+                opacity: lbl.ghost ? 0.5 : lbl.proposed ? 1 : lbl.dimmed ? 0.15 : 1,
               }}
             >
               {/* Background layer. Opaque theme surface (matches the node fill)
@@ -3996,7 +4535,7 @@ export function SubsystemComponentGraph(props: SubsystemComponentGraphProps) {
         flexDirection: 'column',
       }}
     >
-      {!constructsOnly && !props.hideSidebar && (
+      {!constructsOnly && !props.hideSidebar && !props.hideHeader && (
         <header
           style={{
             flexShrink: 0,

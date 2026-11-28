@@ -19,7 +19,9 @@ import {
   reorderTargetIndex,
   reorderTrails,
   trailStepGraphEdgeId,
+  HOST_PROPOSAL_COLOR,
   type SubsystemTrail,
+  type SubsystemTrailStep,
 } from './model';
 import { buildStepBrief } from './trailBrief';
 import { emphasisKey, type StepEmphasisMap } from './stepEmphasis';
@@ -44,6 +46,13 @@ const EMPHASIS_COLOR = '#f5a524';
  * fire a reframe per step. Leaving hover clears immediately.
  */
 export const TRAIL_HOVER_PREVIEW_MS = 150;
+
+/** Host-local before/after view retained when a step replacement is accepted. */
+export interface TrailsStepChange {
+  trailId: string;
+  stepIndex: number;
+  previous: SubsystemTrailStep;
+}
 
 /** How long a step's number shows its "copied" checkmark (ms). */
 export const STEP_COPY_FEEDBACK_MS = 2000;
@@ -85,6 +94,11 @@ function TrailFlow({
   onRemoveStepEmphasis,
   componentByAlias,
   hideHeader = false,
+  proposed = false,
+  proposedStepKeys,
+  focusedVariationStepIndexes,
+  stepNumberLabels,
+  stepChange,
 }: {
   trail: SubsystemTrail;
   collapsed: boolean;
@@ -125,8 +139,19 @@ function TrailFlow({
   componentByAlias?: TrailComponentLabels;
   /** The shared drill-down navigation supplies the trail header. */
   hideHeader?: boolean;
+  /** Host-local proposal: colour the flow icon without changing the title. */
+  proposed?: boolean;
+  /** Host-local proposed steps, keyed by `emphasisKey(trailId, step)`. */
+  proposedStepKeys?: Set<string>;
+  /** Step indexes that belong to one focused variation group in this flow. */
+  focusedVariationStepIndexes?: ReadonlySet<number>;
+  /** Display labels overriding the default `i + 1`, keyed by `emphasisKey`. */
+  stepNumberLabels?: ReadonlyMap<string, string>;
+  /** Host-local before/after view for an accepted step replacement. */
+  stepChange?: TrailsStepChange | null;
 }) {
   const { theme } = useTheme();
+  const proposalColor = HOST_PROPOSAL_COLOR;
   const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
   const hoverBg = theme.colors.background;
   const wholeFlowActive = active !== null && active.stepIndex === null;
@@ -329,7 +354,11 @@ function TrailFlow({
             style={{
               flexShrink: 0,
               marginTop: 3,
-              color: headerHover || (!collapsed && wholeFlowActive) ? theme.colors.primary : muted,
+              color: proposed
+                ? proposalColor
+                : headerHover || (!collapsed && wholeFlowActive)
+                  ? theme.colors.primary
+                  : muted,
             }}
           />
           <span
@@ -508,10 +537,23 @@ function TrailFlow({
           }}
         >
           {trail.steps.map((step, i) => {
-            const stepActive = active !== null && active.stepIndex === i;
+            // A staged variation and the step it would replace are focused as
+            // one group, even though the host only names one active step.
+            const stepActive =
+              (active !== null && active.stepIndex === i) ||
+              (focusedVariationStepIndexes?.has(i) ?? false);
             const copied = copiedStep === i;
-            const record = stepEmphasis?.get(emphasisKey(trail.id, step));
+            const stepKey = emphasisKey(trail.id, step);
+            const record = stepEmphasis?.get(stepKey);
+            const stepProposed = proposed || (proposedStepKeys?.has(stepKey) ?? false);
+            const stepNumber = stepNumberLabels?.get(stepKey) ?? String(i + 1);
             const display = trailStepDisplay(step, componentByAlias);
+            // The original step keeps its row after acceptance; only its
+            // annotation is greyed. Its `2a` variation stays beside it.
+            const previousStep =
+              stepChange?.trailId === trail.id && stepChange.stepIndex === i
+                ? stepChange.previous
+                : null;
             // Calls nest; uses/data steps sit at their anchor frame's depth.
             const stackDepth = buildTrailStack(
               trail,
@@ -579,16 +621,18 @@ function TrailFlow({
                       fontSize: theme.fontSizes[0],
                       fontFamily: theme.fonts.monospace,
                       fontWeight: record ? 700 : undefined,
-                      color: copied
-                        ? theme.colors.primary
-                        : record
-                        ? EMPHASIS_COLOR
-                        : stepActive
-                          ? theme.colors.text
-                          : muted,
+                      color: stepProposed
+                        ? proposalColor
+                        : copied
+                          ? theme.colors.primary
+                          : record
+                            ? EMPHASIS_COLOR
+                            : stepActive
+                              ? theme.colors.text
+                              : muted,
                     }}
                   >
-                    {copied ? <Check size={12} strokeWidth={2} aria-hidden /> : i + 1}
+                    {copied ? <Check size={12} strokeWidth={2} aria-hidden /> : stepNumber}
                   </span>
                   <span
                     style={{
@@ -608,7 +652,11 @@ function TrailFlow({
                           overflowWrap: 'anywhere',
                           fontSize: theme.fontSizes[1],
                           fontFamily: theme.fonts.monospace,
-                          color: theme.colors.primary,
+                          color: previousStep
+                            ? muted
+                            : stepProposed
+                              ? proposalColor
+                              : theme.colors.primary,
                           lineHeight: 1.35,
                         }}
                       >
@@ -741,6 +789,16 @@ export interface TrailsPanelProps {
   drilldown?: boolean;
   /** Files or issues for the selected trail, beneath its shared header. */
   detailContent?: ReactNode;
+  /** Host-local trails awaiting confirmation; their icons use proposal color. */
+  proposedTrailIds?: Set<string>;
+  /** Host-local steps awaiting confirmation, keyed by `emphasisKey`. */
+  proposedStepKeys?: Set<string>;
+  /** Step indexes that belong to one focused variation group, by trail id. */
+  focusedVariationStepIndexes?: ReadonlyMap<string, ReadonlySet<number>>;
+  /** Display labels overriding the default `i + 1`, keyed by `emphasisKey`. */
+  stepNumberLabels?: ReadonlyMap<string, string>;
+  /** Host-local before/after view for an accepted step replacement. */
+  stepChange?: TrailsStepChange | null;
 }
 
 /**
@@ -769,6 +827,11 @@ export function TrailsPanel({
   componentByAlias,
   drilldown = false,
   detailContent,
+  proposedTrailIds,
+  proposedStepKeys,
+  focusedVariationStepIndexes,
+  stepNumberLabels,
+  stepChange,
 }: TrailsPanelProps) {
   const { theme } = useTheme();
   // Reordering is offered only while every row is collapsed: the compact list
@@ -956,6 +1019,11 @@ export function TrailsPanel({
               }
               stepEmphasis={stepEmphasis}
               onRemoveStepEmphasis={onRemoveStepEmphasis}
+              proposed={proposedTrailIds?.has(tl.id) ?? false}
+              proposedStepKeys={proposedStepKeys}
+              focusedVariationStepIndexes={focusedVariationStepIndexes?.get(tl.id)}
+              stepNumberLabels={stepNumberLabels}
+              stepChange={stepChange}
             />
           </div>
         );
@@ -980,6 +1048,7 @@ export function TrailsPanel({
       componentByAlias={componentByAlias}
       listContent={list}
       detailContent={detailContent}
+      proposedTrailIds={proposedTrailIds}
       renderSteps={(trail) => (
         <TrailFlow
           key={trail.id}
@@ -1004,6 +1073,11 @@ export function TrailsPanel({
           componentByAlias={componentByAlias}
           stepEmphasis={stepEmphasis}
           onRemoveStepEmphasis={onRemoveStepEmphasis}
+          proposed={proposedTrailIds?.has(trail.id) ?? false}
+          proposedStepKeys={proposedStepKeys}
+          focusedVariationStepIndexes={focusedVariationStepIndexes?.get(trail.id)}
+          stepNumberLabels={stepNumberLabels}
+          stepChange={stepChange}
         />
       )}
     />
