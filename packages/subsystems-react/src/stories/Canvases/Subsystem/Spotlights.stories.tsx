@@ -132,7 +132,7 @@ function RenderPane({ label, width = 380, children }: { label: string; width?: n
 
 /** Minimal NodeProps for rendering the real node component outside a pane. */
 function nodeProps(c: SubsystemComponent): NodeProps<SubsystemGraphNode> {
-  return { data: { component: c }, selected: false, width: 230, height: 84 } as unknown as NodeProps<SubsystemGraphNode>;
+  return { data: { component: c }, selected: false, width: 230, height: 96 } as unknown as NodeProps<SubsystemGraphNode>;
 }
 
 function edgeProps(mechanism: SubsystemEdgeMechanism, path: string): EdgeProps<SubsystemGraphEdge> {

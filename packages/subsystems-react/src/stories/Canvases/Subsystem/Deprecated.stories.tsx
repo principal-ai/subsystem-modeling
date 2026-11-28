@@ -38,7 +38,7 @@ function nodeProps(c: SubsystemComponent): NodeProps<SubsystemGraphNode> {
     data: { component: c },
     selected: false,
     width: 230,
-    height: 84,
+    height: 96,
   } as unknown as NodeProps<SubsystemGraphNode>;
 }
 

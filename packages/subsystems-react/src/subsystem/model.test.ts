@@ -36,7 +36,7 @@ import {
   rightBadgeLabel,
   nodeMinWidthForBadges,
   estimateBadgeLabelWidth,
-  BADGE_EDGE_INSET,
+  COMPONENT_NODE_HEIGHT,
   formatPurl,
   packageColor,
   subsystemGraphLayoutKey,
@@ -86,6 +86,7 @@ describe('subsystem graph model', () => {
     const components = nodes.filter((n) => n.type === 'subsystem-component');
     expect(components).toHaveLength(comps.length);
     expect(components.every((n) => n.type === 'subsystem-component')).toBe(true);
+    expect(components.every((n) => n.height === COMPONENT_NODE_HEIGHT)).toBe(true);
   });
 
   test('converts edges with directed markers', () => {
@@ -193,7 +194,7 @@ describe('subsystem graph model', () => {
     ).toBe('Person');
     expect(
       constructBadgeLabel({ construct: 'custom_entity' }),
-    ).toBe('custom_entity');
+    ).toBe('custom entity');
   });
 
   test('constructBadgeColor uses React brand only for framework stereotype badges', () => {
@@ -205,16 +206,16 @@ describe('subsystem graph model', () => {
     expect(constructBadgeColor({ framework: 'vue', stereotype: 'component' })).toBeNull();
   });
 
-  test('nodeMinWidthForBadges widens for long construct badges and role pairs', () => {
+  test('nodeMinWidthForBadges sizes primary and secondary rows independently', () => {
     const plain = nodeMinWidthForBadges({ construct: 'function' });
-    expect(plain).toBe(150);
+    expect(plain).toBe(200);
 
     const stereotype = nodeMinWidthForBadges({
       construct: 'function',
       framework: 'react',
       stereotype: 'component',
     });
-    expect(stereotype).toBeGreaterThan(150);
+    expect(stereotype).toBeGreaterThan(plain);
 
     const withRole = nodeMinWidthForBadges({
       construct: 'function',
@@ -222,14 +223,17 @@ describe('subsystem graph model', () => {
       stereotype: 'component',
       role: 'entry',
     });
-    expect(withRole).toBeGreaterThan(stereotype);
+    // The secondary role chip is narrower than the React primary row, so it
+    // must not widen the node merely by being present.
+    expect(withRole).toBe(stereotype);
 
-    // The pair floor must leave a real gap between the left and right badge,
-    // over and above both insets — regression: the node border was omitted from
-    // the floor, and the char width was underestimated, so the two badges met.
-    const left = estimateBadgeLabelWidth(constructBadgeLabel({ construct: 'function' }));
-    const right = estimateBadgeLabelWidth(rightBadgeLabel({ role: 'entry' })!);
-    expect(withRole).toBeGreaterThan(left + right + 2 * BADGE_EDGE_INSET);
+    const withSecondaryCluster = nodeMinWidthForBadges({
+      construct: 'store',
+      role: 'service',
+      declaration: { kind: 'store', storage: 'memory', properties: [] },
+    });
+    expect(withSecondaryCluster).toBeGreaterThan(plain);
+    expect(estimateBadgeLabelWidth('MEMORY')).toBeGreaterThan(estimateBadgeLabelWidth('DB'));
   });
 
   test('rightBadgeLabel reports the role', () => {

@@ -2,12 +2,13 @@
  * Subsystem component/group node + edge renderers.
  *
  * Lightweight, purpose-built for the subsystem component graph: a component
- * renders its name (kind-tagged, colored by package) plus its symbol/purpose.
- * Groups render as package containers. Clicking
- * a component calls `onSelect` (to open the entry point / file).
+ * renders a primary construct icon + label above its name, with secondary
+ * role/storage/deprecation badges below and host-local state markers at the
+ * corners. Groups render as package containers. Clicking a component calls
+ * `onSelect` (to open the entry point / file).
  */
 
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   Handle,
   Position,
@@ -42,11 +43,10 @@ import {
   type SubsystemGraphNodeData,
   type SubsystemGroupNodeData,
   type SubsystemGraphEdge,
-  type SubsystemNodeIssue,
 } from './model';
 import { componentColor } from '../pierre/constructColors';
 import { resolvePierreSyntaxThemeName } from '../pierre/pierreSyntaxTheme';
-import { ISSUE_KIND_ICON, ISSUE_RUNG_ICON } from './IssueList';
+import { ISSUE_KIND_ICON } from './IssueList';
 import {
   CARD_GAP,
   CARD_PAD_X,
@@ -58,8 +58,25 @@ import {
   TOGGLE_SIZE,
 } from './containerCard';
 import { MORPH_MS } from './graphMorph';
-import { technologyBrand } from './techIcons';
-import { AppWindow, Component, Database, Maximize2, Minimize2, Package, Search, WandSparkles } from 'lucide-react';
+import { TechMark, technologyBrand } from './techIcons';
+import {
+  DEPRECATED_ICON,
+  ROLE_ICON,
+  STORAGE_ICON,
+  iconForComponent,
+} from './nodeIconography';
+import {
+  AppWindow,
+  CirclePlus,
+  CircleX,
+  Component,
+  Database,
+  Maximize2,
+  Minimize2,
+  Package,
+  TriangleAlert,
+  WandSparkles,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 export const CONSTRUCT_LABEL: Record<string, string> = {
@@ -134,34 +151,61 @@ function useSubsystemCallbacks(): SubsystemGraphCallbacks {
   return useContext(SubsystemCallbacksContext) ?? SUBSYSTEM_CALLBACKS;
 }
 
-/**
- * The diagnostics overlay for a component node: the node's own border turns
- * dotted (see the node's `borderStyle`) and a severity-colored corner chip
- * carries the count. The chip's icon is the earliest-failing construct rung
- * (file → symbol → declaration → type → signature); a finding with no rung
- * (e.g. a C4 process gap) wears its kind icon instead — see
- * `SubsystemNodeIssue.kind`. The chip is purely additive and non-interactive;
- * the border stays construct-colored, so severity never has to compete with
- * the construct palette.
- */
-function NodeIssueOverlay({ issue }: { issue: SubsystemNodeIssue }) {
+/** A compact host-local state marker, anchored over a node corner. */
+function NodeStateMarker({
+  label,
+  color,
+  Icon,
+  anchor,
+  count,
+}: {
+  label: string;
+  color: string;
+  Icon: LucideIcon;
+  anchor: 'top-right' | 'bottom-right';
+  count?: number;
+}) {
   const { theme } = useTheme();
-  const isError = issue.severity === 'error';
-  const color = isError
-    ? (theme.colors.error ?? '#e5534b')
-    : (theme.colors.warning ?? '#d4a017');
-  const Icon = issue.rung
-    ? ISSUE_RUNG_ICON[issue.rung]
-    : issue.kind
-      ? (ISSUE_KIND_ICON[issue.kind] ?? Search)
-      : Search;
+  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const showCount = (count ?? 0) > 1;
   return (
-    <IssueChip
-      color={color}
-      Icon={Icon}
-      count={issue.count}
-      anchor={{ right: -9, bottom: -8 }}
-    />
+    <div
+      title={label}
+      aria-label={showCount ? `${label}: ${count}` : label}
+      style={{
+        position: 'absolute',
+        zIndex: 2,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: showCount ? 4 : 0,
+        width: showCount ? undefined : 26,
+        minWidth: 26,
+        height: 26,
+        boxSizing: 'border-box',
+        padding: showCount ? '0 5px' : 0,
+        border: `2px solid ${color}`,
+        borderRadius: 5,
+        background: nodeBg,
+        color,
+        fontFamily: theme.fonts.monospace,
+        fontSize: theme.fontSizes[1],
+        fontWeight: 700,
+        lineHeight: 1.1,
+        pointerEvents: 'none',
+        ...(anchor === 'top-right'
+          ? { top: -10, right: -8 }
+          : { bottom: -8, right: -8 }),
+      }}
+    >
+      <Icon
+        className={label === 'working' ? 'agent-working-icon' : undefined}
+        size={14}
+        strokeWidth={2}
+        aria-hidden="true"
+      />
+      {showCount ? <span>{count}</span> : null}
+    </div>
   );
 }
 
@@ -222,101 +266,79 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
   const c = data.component;
   const [hover, setHover] = useState(false);
   // Construct owns node color, derived from the active Pierre syntax theme —
-  // the same palette the declaration panel and file drawer render with. Role
-  // shows as the hover badge, not as color — for now; a role glyph/accent may
-  // come later. A component-authored `color` override wins over the construct.
+  // the same palette the declaration panel and file drawer render with. A
+  // component-authored `color` override wins over the construct.
   const color = componentColor(c, resolvePierreSyntaxThemeName(mode));
-  // Host-local proposals use the same warning color as the Trails panel. The
-  // box keeps its construct badge, but its border/name/badge mark it as not yet
-  // part of the portable model.
   const proposed = data.proposed === true;
   const proposalColor = HOST_PROPOSAL_COLOR;
-  // Host-local working indicator: a static ring plus a compact icon on the
-  // component the agent is currently working on.
   const working = data.working === true;
   const workingColor = theme.colors.accent ?? theme.colors.primary ?? '#a78bfa';
-  // Host-local removal ghost: the box stays in its slot, dimmed and badged,
-  // so the user can see what disappeared instead of only the surviving graph.
   const removed = data.removed === true;
   const removedColor = DEPRECATED_COLOR;
-  // Left badge: framework brand (e.g. React cyan) when the label is a
-  // framework stereotype; otherwise the same construct color as the border.
-  const badgeColor = constructBadgeColor(c) ?? color;
+  const issue = data.issue;
+  const issueColor =
+    issue?.severity === 'error'
+      ? (theme.colors.error ?? '#e5534b')
+      : (theme.colors.warning ?? '#d4a017');
+  // Primary identity: framework stereotypes may override the construct glyph
+  // with an official technology mark; custom entities use their authored kind.
+  const PrimaryIcon = iconForComponent(c);
+  const primaryBrand =
+    c.framework && c.stereotype ? technologyBrand(c.framework) : undefined;
+  const primaryLabel = constructBadgeLabel(c);
+  const primaryColor = constructBadgeColor(c) ?? color;
   const configuredMax = callbacks.maxNodeWidth;
   const maxWidth = configuredMax ?? 300;
-  // `symbol` is the source of truth; `name` is derived from it consistently.
   const displayName = deriveNameFromSymbol(c.symbol, c.construct, c.name, c.file, c.stereotype);
-  // Top badges are absolutely positioned — widen the node so they nowrap
-  // instead of wrapping, including when construct + role share the top.
-  // Host-local badges must not feed back into geometry: proposal/working flags
-  // are stamped after ELK has sized the frames and after the camera has fit
-  // those rects. Growing the box here would overflow the container and leave
-  // the newly proposed node clipped. They use stacked vertical slots instead.
   const badgeMinWidth = nodeMinWidthForBadges(c);
-  const topRightLabel = rightBadgeLabel(c);
-  const topRightColor = rightBadgeColor(c);
-  // Store retention backing badge — memory/disk/db, beside role (orthogonal).
+  const roleLabel = rightBadgeLabel(c);
+  const roleColor = rightBadgeColor(c);
+  const RoleIcon =
+    roleLabel === 'entry' || roleLabel === 'service' ? ROLE_ICON[roleLabel] : undefined;
   const storageLabel = storageBadgeLabel(c);
   const storageColor = storageBadgeColor(c);
-  // Deprecated badge — clickable, unlike every other badge here (they opt out
-  // of pointer events so clicks fall through to the node). Clicking opens the
-  // removal provenance, which is the whole reason the badge exists.
+  const storageIconKey = storageLabel === 'db' ? 'external' : storageLabel?.toLowerCase();
+  const StorageIcon = storageIconKey ? STORAGE_ICON[storageIconKey] : undefined;
   const deprecatedLabel = deprecatedBadgeLabel(c);
   const deprecatedColor = deprecatedBadgeColor(c);
   const removal = c.removedIn;
   const [showRemoval, setShowRemoval] = useState(false);
-  // Set while a file is open in the drawer: true → spotlight, false → dim,
-  // absent (no file open) → neutral.
   const fileMatch = data.fileMatch as boolean | undefined;
-  // Node fill lifts on hover as the clickability affordance; badges share it
-  // so they read as tabs on the same surface rather than floating patches.
   const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
   const hoverBg =
     theme.colors.backgroundHover ?? theme.colors.backgroundTertiary ?? nodeBg;
-  // Border: deprecated uses the slate accent (dotted, same family as issue)
-  // since it means "not a live claim"; construct color stays on the left
-  // badge. File-open spotlight still wins with primary.
+  // State rides on markers and the name, not on a different border hue.
   const borderColor = removed
     ? removedColor
-    : proposed
-      ? proposalColor
-      : fileMatch
-        ? theme.colors.primary
-        : c.deprecated
-          ? DEPRECATED_COLOR
-          : color;
-  // Selection is stamped into data by the graph component — React Flow's own
-  // `selected` never updates because the node stops click propagation.
+    : fileMatch
+      ? theme.colors.primary
+      : color;
   const isSelected = selected || (data.isSelected as boolean | undefined) === true;
-  // Externals are "outside" the system — square corners on the node + badges.
   const isExternal = c.construct === 'external';
   const nodeRadius = isExternal ? 0 : 8;
   const badgeRadius = isExternal ? 0 : 4;
-  // The border thickens on selection / file-match. Absolutely-positioned
-  // badges are laid out from the padding box (inside the border), so a raw
-  // `top` / `left` would slide with the border. Anchor them to the border box
-  // instead, offsetting by the border width. Side badges sit flush with the
-  // node's left / right edge (`-borderW`); the top reference stays at -9.
   const borderW = proposed ? 3 : isSelected || fileMatch ? 4 : 2;
-  const badgeTop = -9 - borderW;
-  const badgeEdge = -borderW;
-  // A node with diagnostics turns its border dotted — an "something's off"
-  // signal. The border keeps its construct color; the severity rides on the
-  // chip. Deprecated is also dotted, but slate rather than construct-colored:
-  // "this claim was retired" is closer to a diagnostic than to a placeholder.
-  const hasIssue = data.issue != null;
-  // Deprecated is dotted like issue but slate rather than construct-colored:
-  // "this claim was retired" is closer to a diagnostic than to a placeholder,
-  // and verification skips deprecated nodes so the two never stack in practice.
-  const borderStyle = removed
-    ? 'dashed'
-    : proposed
-      ? 'dashed'
-      : hasIssue
-        ? 'dotted'
-        : c.deprecated
-          ? 'dotted'
-          : 'solid';
+  const badgeBottom = -9 - borderW;
+  const borderStyle = removed || proposed ? 'dashed' : 'solid';
+  const secondaryBadgeStyle: CSSProperties = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxSizing: 'border-box',
+    gap: 5,
+    height: 26,
+    padding: '2px 8px',
+    fontFamily: theme.fonts.monospace,
+    fontSize: theme.fontSizes[1],
+    fontWeight: 700,
+    letterSpacing: 0.5,
+    lineHeight: '17px',
+    textTransform: 'uppercase',
+    whiteSpace: 'nowrap',
+    background: nodeBg,
+    border: `2px solid currentColor`,
+    borderRadius: badgeRadius,
+  };
 
   return (
     <div
@@ -336,19 +358,20 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
         position: 'relative',
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'center',
+        justifyContent: 'flex-start',
         alignItems: 'center',
         boxSizing: 'border-box',
         width: nodeWidth,
         height: nodeHeight,
         minWidth: badgeMinWidth,
         maxWidth,
-        padding: '6px 10px',
+        gap: 8,
+        padding: '14px 16px 0',
+        overflow: 'visible',
         borderRadius: nodeRadius,
         background: hover ? hoverBg : nodeBg,
-        // Selected / file-matched nodes get a thicker border. Proposed nodes
-        // use a dashed goldenrod border, issue nodes a dotted construct-colored
-        // one; the left construct badge keeps construct color either way.
+        // Selection / file-match thickens the border. Proposed and removed
+        // ghosts are dashed; all other states keep the construct-colored border.
         border: `${borderW}px ${borderStyle} ${borderColor}`,
         boxShadow: working
           ? `0 0 0 3px ${workingColor}55, 0 0 18px ${workingColor}44`
@@ -365,134 +388,89 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
         fontFamily: theme.fonts.body,
       }}
     >
-      {/* Construct / stereotype badge — prefers framework stereotype so a
-          React UI unit reads as "react · component" instead of "function".
-          Persistent; pointer-events none so clicks pass through to the node.
-          Framework badges use brand color; border stays construct-colored. */}
+      {/* Primary identity — construct / framework / entity icon and label. */}
       <div
+        title={primaryLabel}
+        aria-label={primaryLabel}
         style={{
-          position: 'absolute',
-          top: badgeTop,
-          left: badgeEdge,
-          zIndex: 1,
-          fontFamily: theme.fonts.monospace,
-          fontSize: theme.fontSizes[1],
-          letterSpacing: 0.5,
-          textTransform: 'uppercase',
-          lineHeight: '17px',
-          whiteSpace: 'nowrap',
-          color: badgeColor,
-          background: nodeBg,
-          border: `2px solid ${badgeColor}`,
-          borderRadius: badgeRadius,
-          padding: '2px 8px',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          maxWidth: '100%',
+          height: 24,
+          flex: '0 0 auto',
+          color: primaryColor,
+          lineHeight: 1,
         }}
       >
-        {constructBadgeLabel(c)}
-      </div>
-
-      {/* Host-local removal flag. Same fixed, width-neutral slot as PROPOSED:
-          the box stays measurable while the rest of the graph moves on. */}
-      {removed && (
-        <div
-          aria-label="removed"
-          style={{
-            position: 'absolute',
-            top: 18,
-            right: badgeEdge,
-            zIndex: 1,
-            fontFamily: theme.fonts.monospace,
-            fontSize: theme.fontSizes[1],
-            letterSpacing: 0.5,
-            textTransform: 'uppercase',
-            lineHeight: '17px',
-            whiteSpace: 'nowrap',
-            color: removedColor,
-            background: nodeBg,
-            border: `2px solid ${removedColor}`,
-            borderRadius: badgeRadius,
-            padding: '2px 8px',
-            pointerEvents: 'none',
-          }}
-        >
-          removed
-        </div>
-      )}
-
-      {/* Host-local proposal flag — mirrors the proposal colour used by the
-          Trails panel, so a box awaiting confirmation reads as uncommitted.
-          It sits in the first right-hand slot below the persistent top badge:
-          host-local flags never change the node's measured width, or the
-          camera would frame the pre-proposal rect and clip the box. */}
-      {proposed && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 18,
-            right: badgeEdge,
-            zIndex: 1,
-            fontFamily: theme.fonts.monospace,
-            fontSize: theme.fontSizes[1],
-            letterSpacing: 0.5,
-            textTransform: 'uppercase',
-            lineHeight: '17px',
-            whiteSpace: 'nowrap',
-            color: proposalColor,
-            background: nodeBg,
-            border: `2px solid ${proposalColor}`,
-            borderRadius: badgeRadius,
-            padding: '2px 8px',
-            pointerEvents: 'none',
-          }}
-        >
-          proposed
-        </div>
-      )}
-
-      {/* Host-local working icon. Sits astride the top-right corner, mirroring
-          the construct badge on the left, so it reads as a node-level state.
-          An icon instead of a word keeps the marker compact and geometry-neutral;
-          the label is exposed to assistive tech only. */}
-      {working && (
-        <div
-          aria-label="working"
-          title="working"
-          style={{
-            position: 'absolute',
-            top: badgeTop,
-            right: badgeEdge,
-            zIndex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 24,
-            height: 24,
-            color: workingColor,
-            background: nodeBg,
-            border: `1px solid ${workingColor}66`,
-            borderRadius: badgeRadius,
-            pointerEvents: 'none',
-          }}
-        >
-          <WandSparkles
-            className="agent-working-icon"
-            size={14}
+        {primaryBrand ? (
+          <TechMark brand={primaryBrand} size={24} showTitle={false} />
+        ) : (
+          <PrimaryIcon
+            size={c.construct === 'function' ? 34 : 24}
             strokeWidth={2}
             aria-hidden="true"
           />
-        </div>
+        )}
+        <span
+          style={{
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            fontFamily: theme.fonts.monospace,
+            fontSize: theme.fontSizes[1],
+            fontWeight: 600,
+            letterSpacing: 0.25,
+            lineHeight: '16px',
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {primaryLabel.toUpperCase()}
+        </span>
+      </div>
+
+      {working && (
+        <NodeStateMarker
+          label="working"
+          color={workingColor}
+          Icon={WandSparkles}
+          anchor="top-right"
+        />
+      )}
+      {issue && (
+        <NodeStateMarker
+          label="issue"
+          color={issueColor}
+          Icon={TriangleAlert}
+          anchor="bottom-right"
+          count={issue.count}
+        />
+      )}
+      {proposed && (
+        <NodeStateMarker
+          label="proposed"
+          color={proposalColor}
+          Icon={CirclePlus}
+          anchor="top-right"
+        />
+      )}
+      {removed && (
+        <NodeStateMarker
+          label="removed"
+          color={removedColor}
+          Icon={CircleX}
+          anchor="top-right"
+        />
       )}
 
-      {/* Secondary badge cluster — the role badge, with store storage
-          (retention backing) beside it since it is orthogonal to topology.
-          Persistent; pointer-events pass through.
-          Sits astride the bottom edge, centered (mirroring the top construct
-          badge's straddle), so the top edge stays free for the construct tag. */}
-      {(topRightLabel != null || storageLabel != null || deprecatedLabel != null) && (
+      {/* Secondary badges — orthogonal role, storage backing, and deprecation. */}
+      {(roleLabel != null || storageLabel != null || deprecatedLabel != null) && (
         <div
           style={{
             position: 'absolute',
-            bottom: badgeTop,
+            bottom: badgeBottom,
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 1,
@@ -501,46 +479,27 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
             whiteSpace: 'nowrap',
           }}
         >
-          {storageLabel != null && storageColor != null && (
+          {storageLabel != null && storageColor != null && StorageIcon && (
             <span
-              style={{
-                fontFamily: theme.fonts.monospace,
-                fontSize: theme.fontSizes[1],
-                letterSpacing: 0.5,
-                textTransform: 'uppercase',
-                lineHeight: '17px',
-                color: storageColor,
-                background: nodeBg,
-                border: `2px solid ${storageColor}`,
-                borderRadius: badgeRadius,
-                padding: '2px 8px',
-              }}
+              title={storageLabel}
+              aria-label={storageLabel}
+              style={{ ...secondaryBadgeStyle, color: storageColor }}
             >
-              {storageLabel}
+              <StorageIcon size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{storageLabel}</span>
             </span>
           )}
-          {topRightLabel != null && topRightColor != null && (
+          {roleLabel != null && roleColor != null && RoleIcon && (
             <span
-              style={{
-                fontFamily: theme.fonts.monospace,
-                fontSize: theme.fontSizes[1],
-                letterSpacing: 0.5,
-                textTransform: 'uppercase',
-                lineHeight: '17px',
-                color: topRightColor,
-                background: nodeBg,
-                border: `2px solid ${topRightColor}`,
-                borderRadius: badgeRadius,
-                padding: '2px 8px',
-              }}
+              title={roleLabel}
+              aria-label={roleLabel}
+              style={{ ...secondaryBadgeStyle, color: roleColor }}
             >
-              {topRightLabel}
+              <RoleIcon size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{roleLabel}</span>
             </span>
           )}
           {deprecatedLabel != null && deprecatedColor != null && (
-            // Its own click target: stops propagation so opening the provenance
-            // doesn't also select the node, and toggles a popover rather than
-            // leaning on a title tooltip (which truncates the commit subject).
             <span
               role="button"
               tabIndex={0}
@@ -561,22 +520,10 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
                   setShowRemoval((v) => !v);
                 }
               }}
-              style={{
-                position: 'relative',
-                fontFamily: theme.fonts.monospace,
-                fontSize: theme.fontSizes[1],
-                letterSpacing: 0.5,
-                textTransform: 'uppercase',
-                lineHeight: '17px',
-                color: deprecatedColor,
-                background: nodeBg,
-                border: `2px solid ${deprecatedColor}`,
-                borderRadius: badgeRadius,
-                padding: '2px 8px',
-                cursor: 'pointer',
-              }}
+              style={{ ...secondaryBadgeStyle, color: deprecatedColor, cursor: 'pointer' }}
             >
-              {deprecatedLabel}
+              <DEPRECATED_ICON size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{deprecatedLabel}</span>
             </span>
           )}
         </div>
@@ -684,8 +631,6 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           {c.symbol}
         </div>
       )}
-
-      {data.issue && <NodeIssueOverlay issue={data.issue} />}
 
       <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
       <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />

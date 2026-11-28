@@ -14,14 +14,10 @@ import type {
 /**
  * NodeAnatomy — a dissection of the component node's visual language.
  *
- * Section 1 lays out every channel the node already spends (border, corners,
- * left badge, right badge cluster, fill) so an added channel can be chosen
- * against it. Section 2 shows the diagnostics layer (dotted border +
- * earliest-rung corner chip) composed over real nodes — now wired into the
- * production node as `data.issue` (see `NodeIssueOverlay` in `nodes.tsx` and
- * `issueBadgeByAlias` in `SubsystemComponentGraph`); this story stays the
- * visual reference. Sections 3–4 (verification ladder, diagnostic hover) are
- * still proposals.
+ * Section 1 lays out every channel the node spends (border, corners, primary
+ * icon row, secondary badge cluster, state markers, fill). Section 2 shows the
+ * diagnostics marker composed over real nodes via `data.issue`. Sections 3–4
+ * (verification ladder, diagnostic hover) remain proposals.
  */
 const meta = {
   title: 'Canvases/Subsystem/UI Isolation/NodeAnatomy',
@@ -43,7 +39,7 @@ type Story = StoryObj<typeof meta>;
 
 const PURL = 'pkg:github/principal-ai/subsystem-modeling';
 const NODE_W = 230;
-const NODE_H = 84;
+const NODE_H = 96;
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 
 function nodeProps(
@@ -82,7 +78,7 @@ const storeDetail: GraphifyComponentDetail = {
 const CHANNELS: Channel[] = [
   {
     label: 'baseline — function',
-    note: 'border color = construct (function-indigo); left badge = construct.',
+    note: 'border color = construct (function-indigo); primary row = icon + construct.',
     component: {
       alias: 'fn',
       name: 'auditSubsystemModel',
@@ -118,7 +114,7 @@ const CHANNELS: Channel[] = [
   },
   {
     label: 'role badge',
-    note: 'top-right badge = role.',
+    note: 'bottom-center secondary badge = role.',
     component: {
       alias: 'role',
       name: 'handleRequest',
@@ -131,7 +127,7 @@ const CHANNELS: Channel[] = [
   },
   {
     label: 'store + storage badge',
-    note: 'store backs a storage badge beside the role badge.',
+    note: 'store backs a storage badge in the secondary cluster.',
     component: {
       alias: 'store',
       name: 'sessionCache',
@@ -144,7 +140,7 @@ const CHANNELS: Channel[] = [
   },
   {
     label: 'framework stereotype',
-    note: 'left badge prefers "framework · stereotype"; border stays construct.',
+    note: 'primary row prefers the framework mark + stereotype; border stays construct.',
     component: {
       alias: 'react',
       name: 'SubsystemComponentNode',
@@ -158,7 +154,7 @@ const CHANNELS: Channel[] = [
   },
   {
     label: 'custom entity',
-    note: 'left badge wears the entityKind.',
+    note: 'primary row wears the entity kind glyph + label.',
     component: {
       alias: 'entity',
       name: 'WorkRequester',
@@ -203,15 +199,15 @@ function ChannelCell({ channel }: { channel: Channel }) {
 
 const LEGEND: Array<[string, string]> = [
   ['border color', 'construct kind (Pierre palette) — or primary when a file is open (spotlight)'],
-  ['border style', 'solid normally; dotted when the node has findings'],
-  ['border width', '2px; 4px when selected or file-matched'],
+  ['border style', 'solid normally; dashed for proposed / removed ghosts'],
+  ['border width', '2px; 3px proposed; 4px when selected or file-matched'],
   ['corners', '8px rounded; square for `external`'],
-  ['left badge (top edge)', 'construct / framework stereotype / entityKind'],
-  ['right badge (top edge)', 'role; storage sits beside it'],
-  ['bottom strip (bottom edge)', 'filename — hover only, or while that file is open'],
+  ['primary row (top)', 'construct / framework / entity icon + label'],
+  ['secondary cluster (bottom)', 'role; storage; deprecation'],
+  ['state markers', 'working / proposed / removed top-right; issue bottom-right'],
   ['fill', 'backgroundSecondary; opacity 0.18 when dimmed'],
-  ['OCCUPIED', 'top-left · top-right · bottom-center · border · fill'],
-  ['FREE', 'an outer ring/halo, and the bottom-left / bottom-right corners'],
+  ['OCCUPIED', 'top-center · top-right · bottom-center · bottom-right · border · fill'],
+  ['FREE', 'an outer ring/halo, and the bottom-left corner'],
 ];
 
 /** The node's existing channels, one per cell, with a legend. */

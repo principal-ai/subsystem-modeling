@@ -1756,7 +1756,11 @@ export function constructBadgeLabel(component: {
     return component.entityKind;
   }
   const constructLabel =
-    component.construct === 'type_alias' ? 'type alias' : component.construct;
+    component.construct === 'type_alias'
+      ? 'type alias'
+      : component.construct === 'custom_entity'
+        ? 'custom entity'
+        : component.construct;
   if (component.stereotype && component.framework) {
     return `${component.framework} · ${component.stereotype}`;
   }
@@ -1778,37 +1782,33 @@ export function constructBadgeColor(component: {
 }
 
 /** Default CSS floor for component nodes (padding aside). */
-export const NODE_CSS_MIN_WIDTH = 150;
-/** Inset of each top badge from the node edge (`left` / `right` style). */
+export const NODE_CSS_MIN_WIDTH = 200;
+/** @deprecated Retained for deep-import compatibility; the new layout uses inline rows. */
 export const BADGE_EDGE_INSET = 5;
-/** Minimum gap between left construct badge and right role badge. */
-const BADGE_PAIR_GAP = 8;
-/**
- * Node border thickness reserved on each side of the badge span. Top badges are
- * positioned from the padding edge (inside the border), so a `left: 5px` badge
- * starts `border + inset` from the border-box edge. Reserve the widest border
- * (4px when selected / file-matched) so the pair gap survives selection.
- */
-const BADGE_NODE_BORDER = 4;
-/** Badge box chrome: padding 8+8 + border 2+2. */
-const BADGE_BOX_CHROME = 20;
-/**
- * Approx monospace uppercase advance incl. letter-spacing. Badge font is
- * 13.2px; Fira Code / SF Mono / Courier all sit at ~0.6em (7.9px) plus 0.5px
- * tracking ≈ 8.4px. Rounded up so estimates never undershoot — an undershoot
- * eats into BADGE_PAIR_GAP and lets the left/right badges touch.
- */
+/** Measured component-node height: primary icon row, name, and optional identity. */
+export const COMPONENT_NODE_HEIGHT = 96;
+/** Horizontal padding (16px per side) plus the widest border (4px). */
+const NODE_HORIZONTAL_CHROME = 36;
+/** Primary icon slot and the gap before its inline label. */
+const PRIMARY_ICON_SLOT = 24;
+const PRIMARY_LABEL_GAP = 6;
+/** Secondary icon, label gap, and box chrome (padding + border). */
+const SECONDARY_ICON_SIZE = 14;
+const SECONDARY_LABEL_GAP = 5;
+const SECONDARY_BOX_CHROME = 20;
+const SECONDARY_BADGE_GAP = 6;
+/** Approx monospace uppercase advance incl. letter-spacing. */
 const BADGE_CHAR_WIDTH = 8.5;
 
-/** Estimated rendered width of a top tab badge label. */
+/** Estimated rendered width of a secondary text badge, including its box. */
 export function estimateBadgeLabelWidth(label: string): number {
-  return (label?.length ?? 0) * BADGE_CHAR_WIDTH + BADGE_BOX_CHROME;
+  return (label?.length ?? 0) * BADGE_CHAR_WIDTH + SECONDARY_BOX_CHROME;
 }
 
 /**
- * Minimum node width so top badges stay on one line and (when both are
- * present) don't overlap — badges are absolutely positioned, so they don't
- * contribute to layout unless we widen the node explicitly.
+ * Minimum node width for the new icon-plus-label layout. The primary row and
+ * secondary cluster are on different edges, so their widths are independent
+ * constraints rather than one combined left/right pair.
  */
 export function nodeMinWidthForBadges(component: {
   construct: SubsystemComponentConstruct;
@@ -1819,30 +1819,28 @@ export function nodeMinWidthForBadges(component: {
   entityKind?: string;
   declaration?: AnyComponentDetail;
 }): number {
-  const left = estimateBadgeLabelWidth(constructBadgeLabel(component));
-  const rightBadges = [
+  const primaryLabel = constructBadgeLabel(component);
+  const primaryTextWidth = Math.max(0, estimateBadgeLabelWidth(primaryLabel) - SECONDARY_BOX_CHROME);
+  const primaryWidth = PRIMARY_ICON_SLOT + PRIMARY_LABEL_GAP + primaryTextWidth;
+  const secondaryLabels = [
     storageBadgeLabel(component),
     rightBadgeLabel(component),
     deprecatedBadgeLabel(component),
-  ].filter((l): l is string => l != null);
-  if (rightBadges.length === 0) {
-    return Math.max(
-      NODE_CSS_MIN_WIDTH,
-      BADGE_NODE_BORDER + BADGE_EDGE_INSET + left + BADGE_EDGE_INSET + BADGE_NODE_BORDER,
-    );
-  }
-  const right = rightBadges
-    .map(estimateBadgeLabelWidth)
-    .reduce((acc, w) => acc + BADGE_PAIR_GAP + w);
+  ].filter((label): label is string => label != null);
+  const secondaryWidth = secondaryLabels.reduce(
+    (width, label) =>
+      width +
+      SECONDARY_BADGE_GAP +
+      SECONDARY_ICON_SIZE +
+      SECONDARY_LABEL_GAP +
+      Math.max(0, estimateBadgeLabelWidth(label) - SECONDARY_BOX_CHROME) +
+      SECONDARY_BOX_CHROME,
+    0,
+  );
   return Math.max(
     NODE_CSS_MIN_WIDTH,
-    BADGE_NODE_BORDER +
-      BADGE_EDGE_INSET +
-      left +
-      BADGE_PAIR_GAP +
-      right +
-      BADGE_EDGE_INSET +
-      BADGE_NODE_BORDER,
+    primaryWidth + NODE_HORIZONTAL_CHROME,
+    secondaryWidth + NODE_HORIZONTAL_CHROME,
   );
 }
 
@@ -1892,10 +1890,10 @@ export function convertSubsystemToNodes(
         .sort((a, b) => b.length - a.length)[0];
       const cap = maxNodeWidth ?? 300;
       const textWidth = Math.min(cap, Math.max(60, (text?.length ?? 10) * 8));
-      // Account for CSS minWidth (incl. top badges) and padding/border so ELK's
-      // port positions match the actual rendered node boundaries.
+      // Account for the primary icon row, secondary badge cluster, and the
+      // node's horizontal padding/border so ELK ports match rendered bounds.
       const cssMinWidth = nodeMinWidthForBadges(c);
-      const cssPadding = 20; // horizontal padding (left + right)
+      const cssPadding = 32; // 16px horizontal padding per side
       const cssBorder = 4; // 2px border each side
       const rawWidth = Math.max(cssMinWidth, textWidth + cssPadding + cssBorder);
       const nodeWidth = Math.max(cssMinWidth, Math.min(cap, rawWidth));
@@ -1912,7 +1910,7 @@ export function convertSubsystemToNodes(
         ...(parentId ? { parentId } : {}),
         position: { x: PAD + col * COL_W, y: cursorY + row * ROW_H },
         width: nodeWidth,
-        height: 84,
+        height: COMPONENT_NODE_HEIGHT,
         data: { component: c },
       });
     });
