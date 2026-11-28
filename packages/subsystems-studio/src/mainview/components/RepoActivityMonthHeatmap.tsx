@@ -84,7 +84,10 @@ export function RepoActivityMonthHeatmap({
 			role="group"
 			aria-label={`${activityTitle} activity this month: ${total} ${total === 1 ? activityNoun : activityPlural}${peakLabel ? `, busiest ${peakLabel}` : ""}`}
 			style={{
+				width: "100%",
 				maxWidth: 960,
+				minWidth: 0,
+				boxSizing: "border-box",
 				margin: "0 auto",
 				padding: "10px 12px 9px",
 				borderBottom: `1px solid ${border}`,

@@ -698,6 +698,14 @@ interface C4SketchTabState {
 	sketchId: string;
 }
 
+/** Merged PRs for the repos declared by a C4 sketch, beside that sketch. */
+interface DeploymentPullRequestsTabState {
+	id: string;
+	kind: "deployment-prs";
+	title: string;
+	sketchId: string;
+}
+
 /**
  * A read-only, agent-authored slice of the Subsystems list: the same view and
  * rows as the permanent Subsystems tab, but scoped to an explicit, ordered set
@@ -729,6 +737,7 @@ type TabState =
 	| SubsystemModelTabState
 	| SubsystemC4TabState
 	| C4SketchTabState
+	| DeploymentPullRequestsTabState
 	| SubsystemShowcaseTabState
 	| TourTabState;
 
@@ -1418,12 +1427,44 @@ async function openC4SketchTab(sketchId: string): Promise<string | null> {
 	return id;
 }
 
+/**
+ * Open a merged-PR feed scoped to a sketch's repoKeys. The sketch is the
+ * grouping: editing its repoKeys re-scopes this tab on the renderer side.
+ */
+async function openDeploymentPullRequestsTab(sketchId: string): Promise<string | null> {
+	const requestWindow = currentRequestWindowId;
+	for (const existing of tabs.values()) {
+		if (existing.kind === "deployment-prs" && existing.sketchId === sketchId) {
+			suggestTab(existing.id);
+			broadcastTabsChanged(existing.id);
+			return existing.id;
+		}
+	}
+
+	const sketch = await getC4Sketch(sketchId);
+	if (!sketch) return null;
+	const id = String(nextTabId++);
+	tabs.set(id, {
+		id,
+		kind: "deployment-prs",
+		title: `Deployment PRs · ${sketch.title}`,
+		sketchId,
+	});
+	placeNewTab(id, requestWindow);
+	console.log(`[principal-studio] deployment-prs tab ${id} added: ${sketchId}`);
+	broadcastTabsChanged(id);
+	return id;
+}
+
 /** Delete a sketch and close any tab rendering it. */
 async function deleteC4SketchAndCloseTabs(
 	sketchId: string,
 ): Promise<{ ok: boolean; error?: string }> {
 	for (const tab of Array.from(tabs.values())) {
-		if (tab.kind === "c4-sketch" && tab.sketchId === sketchId) {
+		if (
+			(tab.kind === "c4-sketch" || tab.kind === "deployment-prs") &&
+			tab.sketchId === sketchId
+		) {
 			closeTabById(tab.id);
 		}
 	}
@@ -1735,6 +1776,9 @@ function summarize(tab: TabState): TabSummary {
 	if (tab.kind === "c4-sketch") {
 		return { id: tab.id, kind: "c4-sketch", title: tab.title };
 	}
+	if (tab.kind === "deployment-prs") {
+		return { id: tab.id, kind: "deployment-prs", title: tab.title };
+	}
 	if (tab.kind === "subsystem-showcase") {
 		return { id: tab.id, kind: "subsystem-showcase", title: tab.title };
 	}
@@ -1803,6 +1847,15 @@ function fullState(tab: TabState): TabFullState {
 			ok: true,
 			id: tab.id,
 			kind: "c4-sketch",
+			title: tab.title,
+			sketchId: tab.sketchId,
+		};
+	}
+	if (tab.kind === "deployment-prs") {
+		return {
+			ok: true,
+			id: tab.id,
+			kind: "deployment-prs",
 			title: tab.title,
 			sketchId: tab.sketchId,
 		};
@@ -2655,6 +2708,11 @@ const requests: RequestHandlers = {
 			},
 			openC4Sketch: async ({ sketchId }) => {
 				const tabId = await openC4SketchTab(sketchId);
+				if (!tabId) return { ok: false, error: `unknown sketch: ${sketchId}` };
+				return { ok: true, tabId };
+			},
+			openDeploymentPullRequestsTab: async ({ sketchId }) => {
+				const tabId = await openDeploymentPullRequestsTab(sketchId);
 				if (!tabId) return { ok: false, error: `unknown sketch: ${sketchId}` };
 				return { ok: true, tabId };
 			},

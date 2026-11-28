@@ -53,6 +53,11 @@ export type TabState =
 			id: string;
 			sketchId: string;
 	  }
+	| {
+			kind: "deployment-prs";
+			id: string;
+			sketchId: string;
+	  }
 	| { kind: "error"; message: string }
 	| {
 			kind: "ready-tour";

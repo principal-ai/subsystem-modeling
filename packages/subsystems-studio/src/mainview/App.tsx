@@ -41,6 +41,7 @@ import { SessionEventsView } from "./views/SessionEventsView";
 import { SubsystemModelView } from "./views/SubsystemModelView";
 import { SubsystemC4View } from "./views/SubsystemC4View";
 import { C4SketchView } from "./views/C4SketchView";
+import { DeploymentPullRequestsView } from "./views/DeploymentPullRequestsView";
 import { TourViewer } from "./views/TourViewer";
 
 interface BoundaryState {
@@ -223,6 +224,14 @@ function ActiveTab({
 					});
 					return;
 				}
+				if (tab.kind === "deployment-prs") {
+					setState({
+						kind: "deployment-prs",
+						id: tab.id,
+						sketchId: tab.sketchId ?? "",
+					});
+					return;
+				}
 				if (tab.kind === "subsystem-showcase") {
 					setState({
 						kind: "subsystem-showcase",
@@ -342,6 +351,9 @@ function ActiveTab({
 	}
 	if (state.kind === "c4-sketch") {
 		return <C4SketchView tabId={state.id} sketchId={state.sketchId} />;
+	}
+	if (state.kind === "deployment-prs") {
+		return <DeploymentPullRequestsView tabId={state.id} sketchId={state.sketchId} />;
 	}
 	if (state.kind === "subsystem-showcase") {
 		return (

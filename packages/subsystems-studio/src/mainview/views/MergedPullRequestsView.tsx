@@ -61,10 +61,45 @@ const AUTO_LOAD_DIFF_LIMIT = 200;
 /** Parallel files-API requests while progressively filling the repo map. */
 const DIFF_LOAD_CONCURRENCY = 4;
 
-export function MergedPullRequestsView({ active = true }: { active?: boolean } = {}) {
+/**
+ * Row height for the sketch-scoped header. The C4 sketch header beside it is
+ * 12px padding × 2 + a 20px title line + a 1px border = 45px; the row is 44px
+ * so the shared 1px bottom border lands both headers at the same height.
+ */
+const SCOPED_HEADER_ROW_HEIGHT = 44;
+
+/**
+ * A PR feed scoped to the repos declared by a subsystem/C4 sketch.
+ *
+ * The sketch's top-level `repoKeys` are authoritative: they decide which repos
+ * are grouped into this view. Repos with a local checkout are queried; declared
+ * repos without one are surfaced but never silently dropped. Unlike the org
+ * view, a scope may span several GitHub owners.
+ */
+export interface MergedPullRequestsScope {
+	title: string;
+	/** Sketch repo keys (`pkg:github/owner/name`), including uncloned ones. */
+	declaredRepoKeys: string[];
+	/** Declared repos that have a local checkout — the ones we query. */
+	repos: MergedPullRequestRepo[];
+	/** Human-readable declared repos with no local checkout. */
+	unclonedRepos: string[];
+}
+
+export function MergedPullRequestsView({
+	active = true,
+	scope,
+}: { active?: boolean; scope?: MergedPullRequestsScope } = {}) {
 	const { theme } = useTheme();
-	const [repos, setRepos] = useState<MergedPullRequestRepo[] | null>(null);
-	const [owner, setOwner] = useState("");
+	const [repos, setRepos] = useState<MergedPullRequestRepo[] | null>(
+		scope ? scope.repos : null,
+	);
+	const [owner, setOwner] = useState(scope?.repos[0]?.owner ?? "");
+
+	// The parent re-scopes this view when the sketch's repoKeys change.
+	useEffect(() => {
+		if (scope) setRepos(scope.repos);
+	}, [scope]);
 	const [githubLogin, setGithubLogin] = useState<string | null>(null);
 	const [identityReady, setIdentityReady] = useState(false);
 	const [window, setWindow] = useState<MergedWindow>("today");
@@ -136,6 +171,8 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 	}, [updateFileDiff]);
 
 	const refreshRepos = useCallback(async () => {
+		// A sketch-scoped feed owns its repo set; the org's local clones are irrelevant.
+		if (scope) return;
 		try {
 			const result = await electrobun.rpc!.request.listMergedPullRequestRepos({});
 			setRepos(result.repos);
@@ -148,7 +185,7 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 			setError(err instanceof Error ? err.message : String(err));
 			setRepos([]);
 		}
-	}, []);
+	}, [scope]);
 
 	useEffect(() => {
 		let settingsChanged = false;
@@ -225,8 +262,9 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 		return counts;
 	}, [repos]);
 	const orgRepos = useMemo(
-		() => (repos ?? []).filter((repo) => repo.owner === owner),
-		[repos, owner],
+		// A deployment scope can span owners; the org view is single-owner.
+		() => (scope ? (repos ?? []) : (repos ?? []).filter((repo) => repo.owner === owner)),
+		[repos, owner, scope],
 	);
 	const orgRepoKeys = useMemo(
 		() => new Set(orgRepos.map((repo) => `pkg:github/${repo.owner}/${repo.name}`)),
@@ -251,7 +289,7 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 	}, []);
 
 	const loadPullRequests = useCallback(() => {
-		if (!active || !owner || repos === null || !identityReady) return undefined;
+		if (!active || (!scope && !owner) || repos === null || !identityReady) return undefined;
 		const id = ++requestId.current;
 		const sinceStart = windowStart(window);
 		// Query a day wider than the local window; GitHub indexes merge dates in UTC.
@@ -265,7 +303,7 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 		// Keep the previous search's results visible while the next pass runs;
 		// per-repo results below replace their own slice as each search lands.
 		setQueryProgress({ queried: 0, total: orgRepos.length });
-		setQueryStage(githubLogin ? "priority" : "repos");
+		setQueryStage(githubLogin && !scope ? "priority" : "repos");
 		void (async () => {
 			// Seed from the previous search so the tab never blanks: keep PRs
 			// for the current org that still fall inside the new query range.
@@ -282,7 +320,9 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 			const truncated = new Set<string>();
 			try {
 				const priorityRepoKeys = new Set<string>();
-				if (githubLogin) {
+				// The author search is org-keyed; a sketch scope may span owners,
+				// so skip it there and query each declared repo directly.
+				if (githubLogin && !scope) {
 					try {
 						const priority = await electrobun.rpc!.request.searchMergedPullRequestsByAuthor({
 							owner,
@@ -336,7 +376,7 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 					if (id !== requestId.current) return;
 					try {
 						const result = await electrobun.rpc!.request.listMergedPullRequests({
-							owner,
+							owner: repo.owner,
 							since,
 							repo: repo.name,
 						});
@@ -356,7 +396,7 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 						// slice instead of blanking it.
 						if (result.ok) {
 							for (const key of [...accumulated.keys()]) {
-								if (key.startsWith(`${owner}/${repo.name}#`)) accumulated.delete(key);
+								if (key.startsWith(`${repo.owner}/${repo.name}#`)) accumulated.delete(key);
 							}
 							for (const pr of result.pullRequests) {
 								accumulated.set(`${pr.owner}/${pr.repo}#${pr.number}`, pr);
@@ -389,7 +429,7 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 			}
 		})();
 		return id;
-	}, [active, githubLogin, identityReady, orgRepoKeys, owner, orgRepos, repos, window]);
+	}, [active, githubLogin, identityReady, orgRepoKeys, owner, orgRepos, repos, scope, window]);
 
 	useEffect(() => {
 		const id = loadPullRequests();
@@ -727,7 +767,12 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 		<div
 			style={{
 				flex: 1,
+				// Without minWidth:0 a flex item defaults to its min-content width;
+				// the dense header then pushes past a narrow deployment pane.
+				minWidth: 0,
 				minHeight: 0,
+				width: "100%",
+				overflow: "hidden",
 				display: "flex",
 				flexDirection: "column",
 				background: theme.colors.background,
@@ -748,33 +793,43 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 					background: theme.colors.backgroundSecondary ?? theme.colors.background,
 				}}
 			>
-			<div style={{ display: "flex", alignItems: "stretch", minHeight: 36 }}>
-				<div
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: 10,
-						padding: "0 14px",
-						borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
-					}}
-				>
-					<span
+			<div
+				style={{
+					display: "flex",
+					alignItems: "stretch",
+					minHeight: 36,
+					height: scope ? SCOPED_HEADER_ROW_HEIGHT : undefined,
+					flexWrap: scope ? "nowrap" : "wrap",
+				}}
+			>
+				{!scope && (
+					<div
 						style={{
-							fontSize: theme.fontSizes[0],
-							color: muted,
-							textTransform: "uppercase",
-							letterSpacing: 0.3,
+							display: "flex",
+							alignItems: "center",
+							gap: 10,
+							padding: "0 14px",
+							borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
 						}}
 					>
-						Organization
-					</span>
-					<OrganizationSelector
-						owners={owners}
-						owner={owner}
-						repoCounts={repoCounts}
-						onChange={setOwner}
-					/>
-				</div>
+						<span
+							style={{
+								fontSize: theme.fontSizes[0],
+								color: muted,
+								textTransform: "uppercase",
+								letterSpacing: 0.3,
+							}}
+						>
+							Organization
+						</span>
+						<OrganizationSelector
+							owners={owners}
+							owner={owner}
+							repoCounts={repoCounts}
+							onChange={setOwner}
+						/>
+					</div>
+				)}
 				<div style={{ flex: 1, minWidth: 0, display: "flex" }}>
 					{WINDOWS.map(({ key, label }, index) => {
 						const active = window === key;
@@ -997,32 +1052,34 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 			</header>
 
 			<div style={{ flex: 1, minHeight: 0, display: "flex", overflow: "hidden" }}>
-				<div
-					style={{
-						width: "42%",
-						minWidth: 300,
-						minHeight: 0,
-						display: "flex",
-						flexDirection: "column",
-						overflow: "hidden",
-						borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
-					}}
-				>
-					<MergedPullRequestRepoMap
-						repos={mapRepos}
-						pullRequests={mappedVisiblePullRequests}
-						contributorsByRepo={contributorsByRepo}
-						lineStatsByRepo={lineStatsByRepo}
-						authorColors={authorColors}
-						showFailedRepos={showFailedRepos}
-						selectedRepoKeys={selectedRepos}
-						onToggleRepo={toggleRepo}
-						onHoverRepo={setHoveredRepoKey}
-						hoveredPullRequestId={hoveredPullRequestId}
-						onRepoFastForwarded={handleRepoFastForwarded}
-						onOpenRepoDetails={handleOpenRepoInsights}
-					/>
-				</div>
+				{!scope && (
+					<div
+						style={{
+							width: "42%",
+							minWidth: 300,
+							minHeight: 0,
+							display: "flex",
+							flexDirection: "column",
+							overflow: "hidden",
+							borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
+						}}
+					>
+						<MergedPullRequestRepoMap
+							repos={mapRepos}
+							pullRequests={mappedVisiblePullRequests}
+							contributorsByRepo={contributorsByRepo}
+							lineStatsByRepo={lineStatsByRepo}
+							authorColors={authorColors}
+							showFailedRepos={showFailedRepos}
+							selectedRepoKeys={selectedRepos}
+							onToggleRepo={toggleRepo}
+							onHoverRepo={setHoveredRepoKey}
+							hoveredPullRequestId={hoveredPullRequestId}
+							onRepoFastForwarded={handleRepoFastForwarded}
+							onOpenRepoDetails={handleOpenRepoInsights}
+						/>
+					</div>
+				)}
 				<div
 					style={{
 						flex: 1,
@@ -1032,7 +1089,7 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 						flexDirection: "column",
 					}}
 				>
-					<div style={{ flexShrink: 0 }}>
+					<div style={{ flexShrink: 0, width: "100%", minWidth: 0, overflow: "hidden" }}>
 						{window === "week" ? (
 							<RepoActivityWeekHeatmap
 								timestamps={heatmapPullRequests.map((pr) => pr.mergedAt)}
@@ -1062,6 +1119,11 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 					</div>
 					<main style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto" }}>
 					{error && <Notice theme={theme} danger>{error}</Notice>}
+					{scope && scope.unclonedRepos.length > 0 && (
+						<Notice theme={theme}>
+							Sketch also declares {scope.unclonedRepos.join(", ")} — no local checkout, so no PRs are queried for {scope.unclonedRepos.length === 1 ? "it" : "them"}.
+						</Notice>
+					)}
 					{repoErrors.map((item) => <Notice key={item} theme={theme} danger>{item}</Notice>)}
 					{truncatedRepos.length > 0 && (
 						<Notice theme={theme}>
@@ -1077,10 +1139,10 @@ export function MergedPullRequestsView({ active = true }: { active?: boolean } =
 								error
 									? undefined
 									: mergedInWindow.length === 0
-										? `No merged PRs for ${owner} in this window. Showing the local checkout cities instead.`
+										? `No merged PRs for ${scope?.title ?? owner} in this window.${scope ? "" : " Showing the local checkout cities instead."}`
 										: selectedRepos.size
 											? "No merges for the selected repos in this window."
-											: `No merges for ${owner} in this window.`
+											: `No merges for ${scope?.title ?? owner} in this window.`
 							}
 						/>
 					) : groupByModel ? (

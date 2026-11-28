@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, GitPullRequest } from "lucide-react";
 import { useTheme } from "@principal-ade/industry-theme";
 import { C4SketchView as SketchView } from "@principal-ai/subsystems-react";
 import { electrobun } from "../rpc";
@@ -65,6 +65,14 @@ export function C4SketchView({
 		[],
 	);
 
+	const openDeploymentPrs = useCallback(async () => {
+		try {
+			await electrobun.rpc!.request.openDeploymentPullRequestsTab({ sketchId });
+		} catch {
+			// Opening a tab is best-effort; the sketch view stays usable.
+		}
+	}, [sketchId]);
+
 	const copyPath = useCallback(async () => {
 		if (!path) return;
 		try {
@@ -98,14 +106,12 @@ export function C4SketchView({
 				sketch={sketch}
 				persistKey={`c4-sketch-notes-${sketch.id}`}
 				headerActions={
-					path ? (
+					<>
 						<button
 							type="button"
-							onClick={() => void copyPath()}
-							title={
-								copied ? "Copied to clipboard" : `Copy path: ${path}`
-							}
-							aria-label={copied ? "Path copied" : "Copy sketch path"}
+							title="Merged PRs for this sketch's repos"
+							aria-label="Open deployment PRs"
+							onClick={() => void openDeploymentPrs()}
 							style={{
 								display: "inline-flex",
 								alignItems: "center",
@@ -114,24 +120,52 @@ export function C4SketchView({
 								height: 34,
 								padding: "0 10px",
 								borderRadius: 6,
-								border: `1px solid ${theme.colors.border}`,
-								background: "transparent",
-								color: copied
-									? (theme.colors.success ?? theme.colors.text)
-									: theme.colors.textSecondary,
+								border: `1px solid ${theme.colors.primary}66`,
+								background: `${theme.colors.primary}18`,
+								color: theme.colors.primary,
 								font: "inherit",
 								fontSize: theme.fontSizes[1],
 								cursor: "pointer",
 							}}
 						>
-							{copied ? (
-								<Check size={14} aria-hidden="true" />
-							) : (
-								<Copy size={14} aria-hidden="true" />
-							)}
-							{copied ? "Copied" : "Copy path"}
+							<GitPullRequest size={14} aria-hidden="true" />
+							Deployment PRs
 						</button>
-					) : undefined
+						{path ? (
+							<button
+								type="button"
+								onClick={() => void copyPath()}
+								title={
+									copied ? "Copied to clipboard" : `Copy path: ${path}`
+								}
+								aria-label={copied ? "Path copied" : "Copy sketch path"}
+								style={{
+									display: "inline-flex",
+									alignItems: "center",
+									justifyContent: "center",
+									gap: 6,
+									height: 34,
+									padding: "0 10px",
+									borderRadius: 6,
+									border: `1px solid ${theme.colors.border}`,
+									background: "transparent",
+									color: copied
+										? (theme.colors.success ?? theme.colors.text)
+										: theme.colors.textSecondary,
+									font: "inherit",
+									fontSize: theme.fontSizes[1],
+									cursor: "pointer",
+								}}
+							>
+								{copied ? (
+									<Check size={14} aria-hidden="true" />
+								) : (
+									<Copy size={14} aria-hidden="true" />
+								)}
+								{copied ? "Copied" : "Copy path"}
+							</button>
+						) : null}
+					</>
 				}
 			/>
 		</div>

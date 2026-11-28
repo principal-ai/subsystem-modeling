@@ -1722,7 +1722,7 @@ export interface ConstructInventoryRepo extends Omit<VerifiedConstructRepo, "pac
 
 export interface TabSummary {
 	id: string;
-	kind: "library" | "tour" | "agent-sessions" | "maintenance-sessions" | "session-events" | "repo-insights" | "subsystem-model" | "subsystem-c4" | "c4-sketch" | "subsystem-showcase" | "subsystems" | "shared-subsystems" | "remote-subsystem-model" | "constructs" | "maintenance" | "graphify" | "package-layers" | "opencode-v2" | "merged-pull-requests" | "recent-commits";
+	kind: "library" | "tour" | "agent-sessions" | "maintenance-sessions" | "session-events" | "repo-insights" | "subsystem-model" | "subsystem-c4" | "c4-sketch" | "deployment-prs" | "subsystem-showcase" | "subsystems" | "shared-subsystems" | "remote-subsystem-model" | "constructs" | "maintenance" | "graphify" | "package-layers" | "opencode-v2" | "merged-pull-requests" | "recent-commits";
 	title: string;
 	mode?: ViewerMode;
 	/** For `subsystem-model` tabs — absolute path to the persisted JSON. */
@@ -1750,7 +1750,7 @@ export interface TabFullState {
 	graphId?: string;
 	/** For `subsystem-c4` tabs — which C4 source to request. */
 	c4Source?: SubsystemC4Source;
-	/** For `c4-sketch` tabs — the sketch id the tab renders. */
+	/** For `c4-sketch` and `deployment-prs` tabs — the sketch the tab renders/scopes to. */
 	sketchId?: string;
 	/** For `subsystem-model` tabs opened from a trail row — the
 	 *  trail to select when the view mounts. */
@@ -2044,6 +2044,11 @@ export type StudioRequests = {
 	};
 	openRepoInsightsTab: {
 		params: { owner: string; repo: string };
+		response: { ok: boolean; error?: string; tabId?: string };
+	};
+	/** Open a merged-PR feed scoped to the repos declared by a C4 sketch. */
+	openDeploymentPullRequestsTab: {
+		params: { sketchId: string };
 		response: { ok: boolean; error?: string; tabId?: string };
 	};
 	getSubsystemModel: {

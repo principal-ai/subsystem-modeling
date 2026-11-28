@@ -93,7 +93,10 @@ export function RepoActivityDayHeatmap({
 			role="group"
 			aria-label={`${activityNoun === "merge" ? "Merge" : "Commit"} activity for ${dayLabel}: ${activityCount}${peakLabel ? `, busiest ${peakLabel}` : ""}`}
 			style={{
+				width: "100%",
 				maxWidth: 960,
+				minWidth: 0,
+				boxSizing: "border-box",
 				margin: "0 auto",
 				padding: "10px 12px 9px",
 				borderBottom: `1px solid ${border}`,

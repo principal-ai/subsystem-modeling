@@ -42,6 +42,7 @@ const KIND_ICONS: Partial<Record<TabSummary["kind"], LucideIcon>> = {
 	"subsystem-model": LayoutDashboard,
 	"subsystem-c4": Boxes,
 	"c4-sketch": PencilRuler,
+	"deployment-prs": GitPullRequest,
 	"subsystem-showcase": LayoutGrid,
 	subsystems: LayoutDashboard,
 	"shared-subsystems": Share2,
