@@ -1456,130 +1456,94 @@ function Prototype({
     : "Awaiting agent decision";
 
   const guidePanel =
+    state.walkthrough && activeGuideStep && hasProposalStep ? (
+      <div style={{ fontFamily: mono, color: theme.colors.text }}>
+        <span
+          style={{
+            fontSize: small,
+            letterSpacing: "0.04em",
+            fontWeight: 600,
+            color: proposal,
+            whiteSpace: "nowrap",
+          }}
+        >
+          PROPOSAL ADDED
+          {state.lastDecision === "accepted"
+            ? " · ACCEPTED"
+            : state.lastDecision === "rejected"
+              ? " · DECLINED"
+              : ""}
+        </span>
+      </div>
+    ) : null;
+
+  // Navigation sits on the canvas, directly above the active step card.
+  const stepNavigation =
     state.walkthrough && activeGuideStep ? (
       <div
         style={{
-          fontFamily: mono,
-          color: theme.colors.text,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          pointerEvents: "auto",
         }}
       >
-        <div
+        <button
+          type="button"
+          onClick={() => moveWalkthroughStep(-1)}
+          disabled={activeGuideIndex === 0}
           style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
+            padding: "4px 10px",
+            borderRadius: 4,
+            border: `1px solid ${border}`,
+            background: "transparent",
+            color: muted,
+            fontFamily: mono,
+            fontSize: small,
+            cursor: activeGuideIndex === 0 ? "default" : "pointer",
+            opacity: activeGuideIndex === 0 ? 0.5 : 1,
           }}
         >
-          {hasProposalStep ? (
-            <span
-              style={{
-                fontSize: small,
-                letterSpacing: "0.04em",
-                fontWeight: 600,
-                color: proposal,
-                whiteSpace: "nowrap",
-              }}
-            >
-              PROPOSAL ADDED
-              {state.lastDecision === "accepted"
-                ? " · ACCEPTED"
-                : state.lastDecision === "rejected"
-                  ? " · DECLINED"
-                  : ""}
-            </span>
-          ) : (
-            <span />
-          )}
-          <span style={{ display: "flex", gap: 4 }} aria-hidden="true">
-            {state.walkthrough.steps.map((s, i) => (
-              <span
-                key={s.id}
-                style={{
-                  width: 5,
-                  height: 5,
-                  borderRadius: "50%",
-                  background: s.proposal
-                    ? state.lastDecision === "accepted"
-                      ? accent
-                      : state.lastDecision === "rejected"
-                        ? border
-                        : proposal
-                    : i === activeGuideIndex
-                      ? accent
-                      : border,
-                }}
-              />
-            ))}
-          </span>
-        </div>
-        <div
+          Previous
+        </button>
+        <span
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            marginTop: 12,
+            textAlign: "center",
+            fontSize: small,
+            color: muted,
+            whiteSpace: "nowrap",
           }}
         >
-          <button
-            type="button"
-            onClick={() => moveWalkthroughStep(-1)}
-            disabled={activeGuideIndex === 0}
-            style={{
-              padding: "4px 10px",
-              borderRadius: 4,
-              border: `1px solid ${border}`,
-              background: "transparent",
-              color: muted,
-              fontFamily: mono,
-              fontSize: small,
-              cursor: activeGuideIndex === 0 ? "default" : "pointer",
-              opacity: activeGuideIndex === 0 ? 0.5 : 1,
-            }}
-          >
-            Previous
-          </button>
-          <span
-            style={{
-              flex: 1,
-              textAlign: "center",
-              fontSize: small,
-              color: muted,
-              whiteSpace: "nowrap",
-            }}
-          >
-            STEP {activeGuideLabel} OF {state.walkthrough.steps.length}
-          </span>
-          <button
-            type="button"
-            onClick={() => moveWalkthroughStep(1)}
-            disabled={activeGuideIndex === state.walkthrough.steps.length - 1}
-            style={{
-              padding: "4px 10px",
-              borderRadius: 4,
-              border: `1px solid ${accent}`,
-              background: `${accent}18`,
-              color: accent,
-              fontFamily: mono,
-              fontSize: small,
-              fontWeight: 600,
-              cursor:
-                activeGuideIndex === state.walkthrough.steps.length - 1
-                  ? "default"
-                  : "pointer",
-              opacity:
-                activeGuideIndex === state.walkthrough.steps.length - 1
-                  ? 0.5
-                  : 1,
-            }}
-          >
-            Next step
-          </button>
-        </div>
+          STEP {activeGuideLabel} OF {state.walkthrough.steps.length}
+        </span>
+        <button
+          type="button"
+          onClick={() => moveWalkthroughStep(1)}
+          disabled={activeGuideIndex === state.walkthrough.steps.length - 1}
+          style={{
+            padding: "4px 10px",
+            borderRadius: 4,
+            border: `1px solid ${accent}`,
+            background: `${accent}18`,
+            color: accent,
+            fontFamily: mono,
+            fontSize: small,
+            fontWeight: 600,
+            cursor:
+              activeGuideIndex === state.walkthrough.steps.length - 1
+                ? "default"
+                : "pointer",
+            opacity:
+              activeGuideIndex === state.walkthrough.steps.length - 1 ? 0.5 : 1,
+          }}
+        >
+          Next step
+        </button>
       </div>
     ) : null;
 
   // The active step sits above the map so the instruction is read where the
-  // camera is moving. The question and step navigation stay in the left rail.
+  // camera is moving. The question stays in the left rail.
   const guideStepCard =
     state.walkthrough && activeGuideStep ? (
       <div
@@ -1676,10 +1640,10 @@ function Prototype({
       </div>
     ) : null;
 
-  // The step card and agent status float as one stack over the map, so the
-  // status lands directly beneath the card instead of above it.
+  // Navigation, the step card and agent status float as one stack over the
+  // map: buttons on top, status directly beneath the card.
   const graphCardStack =
-    guideStepCard || agentStatusOverlay ? (
+    stepNavigation || guideStepCard || agentStatusOverlay ? (
       <div
         style={{
           position: "absolute",
@@ -1696,6 +1660,7 @@ function Prototype({
           maxWidth: "calc(100% - 32px)",
         }}
       >
+        {stepNavigation}
         {guideStepCard}
         {agentStatusOverlay}
       </div>
