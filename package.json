@@ -20,6 +20,9 @@
     "dev:react": "cd packages/subsystems-react && bun run dev",
     "dev:cli": "cd packages/principal-studio-cli && bun run dev",
     "dev:studio": "cd packages/subsystems-studio && bun run dev",
+    "dev:mcp": "cd packages/studio-mcp && bun run dev",
+    "test:mcp": "cd packages/studio-mcp && bun test",
+    "typecheck:mcp": "cd packages/studio-mcp && bun run typecheck",
     "storybook": "cd packages/subsystems-react && bun run storybook",
     "site": "cd site && bun run dev"
   },
