@@ -1,4 +1,5 @@
 import type { StorybookConfig } from '@storybook/react-vite';
+import { fileURLToPath } from 'node:url';
 
 const config: StorybookConfig = {
   stories: ['../src/**/*.mdx', '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)'],
@@ -21,11 +22,35 @@ const config: StorybookConfig = {
   },
   async viteFinal(config) {
     if (config.resolve) {
-      config.resolve.alias = {
-        ...config.resolve.alias,
-        '@storybook/blocks': '@storybook/addon-docs/blocks',
-        'handlebars': 'handlebars/dist/handlebars.js',
-      };
+      const existingAliases = config.resolve.alias;
+      const coreSource = fileURLToPath(
+        new URL('../../subsystems-core/src', import.meta.url),
+      );
+      const aliases = Array.isArray(existingAliases)
+        ? existingAliases
+        : Object.entries(existingAliases ?? {}).map(([find, replacement]) => ({
+            find,
+            replacement,
+          }));
+      config.resolve.alias = [
+        {
+          find: /^@principal-ai\/subsystems-core$/,
+          replacement: `${coreSource}/index.ts`,
+        },
+        {
+          find: /^@principal-ai\/subsystems-core\/(.+)$/,
+          replacement: `${coreSource}/$1.ts`,
+        },
+        ...aliases,
+        {
+          find: '@storybook/blocks',
+          replacement: '@storybook/addon-docs/blocks',
+        },
+        {
+          find: 'handlebars',
+          replacement: 'handlebars/dist/handlebars.js',
+        },
+      ];
     }
 
     // Include packages that need to be pre-bundled by Vite
