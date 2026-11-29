@@ -716,6 +716,13 @@ export const TRAIL_MECHANICAL_CASES: AuditCase[] = [
     outcome: 'issue',
     remediation: 'none',
   },
+  {
+    example: 'component unconnected',
+    meaning:
+      'A component appears in no trail step, as either from or to (component_unconnected, info). Add a trail if it takes part in this subsystem, or remove it if it is out of scope.',
+    outcome: 'neutral',
+    remediation: 'none',
+  },
 ]
 
 /**

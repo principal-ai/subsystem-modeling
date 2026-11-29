@@ -29,8 +29,10 @@ export function MaintainerReference() {
             <span>
               Four layers: construct → static topology → dynamic topology →
               trail. Construct, module, process-membership, container-verification,
-              and trail step call-site checks run in Studio audit today;
-              package-layer soft checks are next.
+              and trail step call-site checks run today in the shared audit
+              engine in <em>@principal-ai/subsystems-core</em>, which both Studio
+              and <em>subsystem-model audit</em> use. Package-layer soft checks
+              are next.
             </span>
           </li>
           <li>

@@ -20,7 +20,7 @@ export function MaintainerTrail() {
           <em>file:line</em> seams? Each step carries its own <em>mechanism</em>;
           the graph edge for that step is derived. Not process membership — a
           chosen narrative. Cross-step evidence is weaker than construct checks.
-          Studio <em>audit</em> runs two passes: mechanical site integrity, and
+          The <em>audit</em> runs two passes: mechanical site integrity, and
           step call-site verification against accepted augmentations.
         </p>
 
@@ -76,8 +76,11 @@ export function MaintainerTrail() {
           How to inspect
         </h2>
         <p className="maintainer-lede">
-          Read findings with <em>subsystem-model audit &lt;id&gt;</em> (or the
-          Studio audit via the HTTP bridge). Step findings carry{' '}
+          Read findings with <em>subsystem-model audit &lt;id&gt;</em>, which
+          runs the shared audit engine against your local checkout and Graphify
+          cache, with no Studio needed (Studio's audit uses the same engine).
+          A missing checkout or cache shows up as a finding in the report
+          instead of stopping the command. Step findings carry{' '}
           <em>trailId</em> and <em>step</em>; mechanical site checks also run on
           create/update and write <em>verification</em> on the stored model.
         </p>
