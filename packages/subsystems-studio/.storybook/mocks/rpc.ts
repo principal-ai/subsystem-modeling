@@ -24,6 +24,7 @@ import type {
   PullRequestModelLink,
   RepoCommit,
 } from "../../src/shared/contract";
+import type { AgentWalkthroughEvent } from "../../src/shared/agentWalkthroughEvents";
 import type { ConstructTimelineMeta, ConstructTimelineSummary, ConstructTimelineFileSnapshot, ConstructTimelineCommit } from "../../src/shared/construct-timeline";
 
 type RpcRequest = Record<string, (params?: unknown) => Promise<unknown>>;
@@ -71,6 +72,9 @@ export const opencodeLiveFeedSubscribers = new Set<unknown>();
 export const maintainLivePanelSubscribers = new Set<unknown>();
 export const subsystemModelChangeSubscribers = new Set<unknown>();
 export const subsystemModelProposalsChangeSubscribers = new Set<unknown>();
+export const agentWalkthroughEventSubscribers = new Set<
+  (payload: { graphId: string; event: AgentWalkthroughEvent }) => void
+>();
 export const subsystemModelMaintainChangeSubscribers = new Set<unknown>();
 export const subsystemModelRunsChangeSubscribers = new Set<unknown>();
 export const regularAuditChangeSubscribers = new Set<unknown>();
@@ -126,6 +130,11 @@ let viewerSettings: ViewerSettings = {
   maintenanceRepoKey: "principal-ai/subsystem-modeling",
   lastActiveTabId: null,
 };
+
+/** Models returned by `getSubsystemModel` for a given graph id (see `mockSubsystemModels`). */
+const seededModels = new Map<string, unknown>();
+/** The host's per-model walkthrough event buffer (see `mockAgentWalkthroughBuffer`). */
+const walkthroughBuffers = new Map<string, AgentWalkthroughEvent[]>();
 
 const request: RpcRequest = {
   getRepoFileTree: async (params) => {
@@ -284,10 +293,16 @@ const request: RpcRequest = {
     const target = store.find((p) => p.id === id);
     return { ok: true, proposal: target };
   },
-  getSubsystemModel: async () => ({
-    ok: true,
-    graph: { components: MODEL_COMPONENTS },
-  }),
+  getSubsystemModel: async (params) => {
+    const graphId = (params as { graphId?: string } | undefined)?.graphId;
+    const seeded = graphId ? seededModels.get(graphId) : undefined;
+    if (seeded) return { ok: true, graph: seeded };
+    return { ok: true, graph: { components: MODEL_COMPONENTS } };
+  },
+  getAgentWalkthroughEvents: async (params) => {
+    const graphId = (params as { graphId?: string } | undefined)?.graphId ?? "";
+    return { ok: true, events: [...(walkthroughBuffers.get(graphId) ?? [])] };
+  },
   // Settings — ViewerSettings shape the modal reads.
   getSettings: async () => viewerSettings,
   setSettings: async (params) => {
@@ -617,6 +632,34 @@ export function mockMaintenanceOverview(
 }
 
 export const electrobun = { rpc: { request } };
+
+/** Make `getSubsystemModel({ graphId })` return these models, keyed by id. */
+export function mockSubsystemModels(models: Record<string, unknown>): void {
+  seededModels.clear();
+  for (const [id, model] of Object.entries(models)) seededModels.set(id, model);
+}
+
+/** Replace the host's buffered walkthrough events for a model (what a tab opened mid-run replays). */
+export function mockAgentWalkthroughBuffer(
+  graphId: string,
+  events: AgentWalkthroughEvent[],
+): void {
+  walkthroughBuffers.set(graphId, [...events]);
+}
+
+/**
+ * Behave like the host: buffer the event, then push it to every subscribed
+ * view (the real daemon does this for `POST .../walkthrough-events`).
+ */
+export function pushAgentWalkthroughEvent(
+  graphId: string,
+  event: AgentWalkthroughEvent,
+): void {
+  const buffer = walkthroughBuffers.get(graphId) ?? [];
+  buffer.push(event);
+  walkthroughBuffers.set(graphId, buffer);
+  for (const fn of agentWalkthroughEventSubscribers) fn({ graphId, event });
+}
 
 /** Seed the story RPC store with a fresh copy of `list`. */
 export function mockProposals(list: SubsystemModelProposal[]): void {

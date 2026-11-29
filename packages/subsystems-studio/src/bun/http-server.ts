@@ -53,6 +53,10 @@ import {
 } from "./proposal-store";
 import { autoAcceptProposalIfConfident } from "./jev-maintenance";
 import { buildProposalSourceContext } from "./proposal-source-context";
+import {
+	parseAgentWalkthroughEvent,
+	type AgentWalkthroughEvent,
+} from "../shared/agentWalkthroughEvents";
 import { loadViewerSettings } from "./viewer-settings";
 import { getMaintainerProbeRegistry } from "./maintainer-probe";
 import { listSubsystemModelRuns } from "./subsystem-model-runs";
@@ -137,6 +141,28 @@ export type MaintainHttpHandlers = {
 
 let server: ReturnType<typeof Bun.serve> | null = null;
 let onProposalsChanged: ProposalsChangedHandler | null = null;
+
+/** Push an agent walkthrough event to the renderer (bridged by the host). */
+export type AgentWalkthroughEventHandler = (
+	graphId: string,
+	event: AgentWalkthroughEvent,
+) => void;
+let onAgentWalkthroughEvent: AgentWalkthroughEventHandler | null = null;
+export function setAgentWalkthroughEventHandler(
+	handler: AgentWalkthroughEventHandler | null,
+): void {
+	onAgentWalkthroughEvent = handler;
+}
+
+/**
+ * Per-model replay buffer so a tab opened mid-walkthrough (or a curl GET) can
+ * see what was sent. In-memory only; cleared on DELETE or daemon restart.
+ */
+const WALKTHROUGH_BUFFER_MAX = 500;
+const walkthroughBuffers = new Map<string, AgentWalkthroughEvent[]>();
+export function getAgentWalkthroughEvents(graphId: string): AgentWalkthroughEvent[] {
+	return walkthroughBuffers.get(graphId) ?? [];
+}
 
 function json(data: unknown, status = 200): Response {
 	return new Response(JSON.stringify(data), {
@@ -713,6 +739,32 @@ export async function handleSubsystemModelRequest(
 			const pendingCount = await pendingProposalCount(id);
 			onProposalsChanged?.(id, pendingCount);
 			return json({ ok: true, proposal, autoAccepted }, 201);
+		}
+	}
+
+	// Agent walkthrough events: ephemeral, view-local; never touches proposal-store.
+	const walkthroughMatch = path.match(
+		/^\/api\/subsystem-model\/([^/]+)\/walkthrough-events$/,
+	);
+	if (walkthroughMatch) {
+		const id = walkthroughMatch[1]!;
+		if (method === "GET") {
+			return json({ ok: true, events: getAgentWalkthroughEvents(id) });
+		}
+		if (method === "DELETE") {
+			walkthroughBuffers.delete(id);
+			return json({ ok: true });
+		}
+		if (method === "POST") {
+			const body = await parseBody(req);
+			const event = parseAgentWalkthroughEvent(body);
+			if (!event) return error("body must be an event with a known `kind` and a string `id`");
+			const buffer = walkthroughBuffers.get(id) ?? [];
+			buffer.push(event);
+			if (buffer.length > WALKTHROUGH_BUFFER_MAX) buffer.shift();
+			walkthroughBuffers.set(id, buffer);
+			onAgentWalkthroughEvent?.(id, event);
+			return json({ ok: true, delivered: onAgentWalkthroughEvent !== null }, 202);
 		}
 	}
 

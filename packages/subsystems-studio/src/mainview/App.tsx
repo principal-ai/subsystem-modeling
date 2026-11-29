@@ -41,6 +41,7 @@ import { SessionEventsView } from "./views/SessionEventsView";
 import { SubsystemModelView } from "./views/SubsystemModelView";
 import { SubsystemC4View } from "./views/SubsystemC4View";
 import { C4SketchView } from "./views/C4SketchView";
+import { AgentWalkthroughView } from "./agentWalkthrough/AgentWalkthroughView";
 import { DeploymentPullRequestsView } from "./views/DeploymentPullRequestsView";
 import { TourViewer } from "./views/TourViewer";
 
@@ -216,6 +217,14 @@ function ActiveTab({
 					});
 					return;
 				}
+				if (tab.kind === "agent-walkthrough") {
+					setState({
+						kind: "agent-walkthrough",
+						id: tab.id,
+						graphId: tab.graphId ?? "",
+					});
+					return;
+				}
 				if (tab.kind === "c4-sketch") {
 					setState({
 						kind: "c4-sketch",
@@ -348,6 +357,9 @@ function ActiveTab({
 				source={state.source}
 			/>
 		);
+	}
+	if (state.kind === "agent-walkthrough") {
+		return <AgentWalkthroughView graphId={state.graphId} />;
 	}
 	if (state.kind === "c4-sketch") {
 		return <C4SketchView tabId={state.id} sketchId={state.sketchId} />;

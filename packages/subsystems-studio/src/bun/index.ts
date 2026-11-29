@@ -43,7 +43,11 @@ import {
 } from "@principal-ai/alexandria-core-library";
 import { parseTourOrThrow } from "@principal-ai/file-city-builder";
 import { handoffToRunning, startIpcServer, type LoadTourMessage } from "./ipc";
-import { startHttpServer } from "./http-server";
+import {
+	getAgentWalkthroughEvents,
+	setAgentWalkthroughEventHandler,
+	startHttpServer,
+} from "./http-server";
 import { remoteModelSources, remoteSourceErrorMessage } from "./remote-model-sources";
 import { resolveSandboxed } from "./sandboxed-path";
 import {
@@ -690,6 +694,14 @@ interface SubsystemC4TabState {
 	c4Source?: SubsystemC4Source;
 }
 
+/** An agent-driven walkthrough of one subsystem model. */
+interface AgentWalkthroughTabState {
+	id: string;
+	kind: "agent-walkthrough";
+	title: string;
+	graphId: string;
+}
+
 /** A read-only authored C4 hypothesis. */
 interface C4SketchTabState {
 	id: string;
@@ -736,6 +748,7 @@ type TabState =
 	| RepoInsightsTabState
 	| SubsystemModelTabState
 	| SubsystemC4TabState
+	| AgentWalkthroughTabState
 	| C4SketchTabState
 	| DeploymentPullRequestsTabState
 	| SubsystemShowcaseTabState
@@ -1402,6 +1415,31 @@ async function openSubsystemC4Tab(
  * Open an authored C4 sketch in its own tab. A sketch can exist without a
  * model; `modelId` optionally pins the model to ground it against.
  */
+/** Open (or focus) the agent-walkthrough tab for a model. */
+async function openAgentWalkthroughTab(graphId: string): Promise<string | null> {
+	const requestWindow = currentRequestWindowId;
+	for (const existing of tabs.values()) {
+		if (existing.kind === "agent-walkthrough" && existing.graphId === graphId) {
+			suggestTab(existing.id);
+			broadcastTabsChanged(existing.id);
+			return existing.id;
+		}
+	}
+	const graph = await getSubsystemModel(graphId);
+	if (!graph) return null;
+	const id = String(nextTabId++);
+	tabs.set(id, {
+		id,
+		kind: "agent-walkthrough",
+		title: `Agent walkthrough · ${graph.title}`,
+		graphId,
+	});
+	placeNewTab(id, requestWindow);
+	console.log(`[principal-studio] agent-walkthrough tab ${id} added: ${graphId}`);
+	broadcastTabsChanged(id);
+	return id;
+}
+
 async function openC4SketchTab(sketchId: string): Promise<string | null> {
 	const requestWindow = currentRequestWindowId;
 	for (const existing of tabs.values()) {
@@ -1773,6 +1811,9 @@ function summarize(tab: TabState): TabSummary {
 			path: subsystemModelFilePath(tab.graphId),
 		};
 	}
+	if (tab.kind === "agent-walkthrough") {
+		return { id: tab.id, kind: "agent-walkthrough", title: tab.title };
+	}
 	if (tab.kind === "c4-sketch") {
 		return { id: tab.id, kind: "c4-sketch", title: tab.title };
 	}
@@ -1840,6 +1881,15 @@ function fullState(tab: TabState): TabFullState {
 			title: tab.title,
 			graphId: tab.graphId,
 			c4Source: tab.c4Source,
+		};
+	}
+	if (tab.kind === "agent-walkthrough") {
+		return {
+			ok: true,
+			id: tab.id,
+			kind: "agent-walkthrough",
+			title: tab.title,
+			graphId: tab.graphId,
 		};
 	}
 	if (tab.kind === "c4-sketch") {
@@ -3095,6 +3145,10 @@ const requests: RequestHandlers = {
 				});
 			},
 			stopOpencodeV2Probe: async () => stopOpencodeV2Probe(),
+			getAgentWalkthroughEvents: async ({ graphId }) => ({
+				ok: true,
+				events: getAgentWalkthroughEvents(graphId),
+			}),
 			getOpencodeLiveFeed: async ({ sessionId }) => {
 				const feed = getOpencodeLiveFeed(sessionId);
 				if (!feed) return { ok: false };
@@ -3501,6 +3555,12 @@ function broadcastC4SketchChanged(
 	payload: StudioMessages["c4SketchChanged"],
 ): void {
 	sendToAllWindows("c4SketchChanged", payload);
+}
+
+function broadcastAgentWalkthroughEvent(
+	payload: StudioMessages["agentWalkthroughEvent"],
+): void {
+	sendToAllWindows("agentWalkthroughEvent", payload);
 }
 
 function broadcastSubsystemModelProposalsChanged(
@@ -4657,6 +4717,12 @@ void startSubsystemModelDirWatcher().then(() => {
 });
 void startC4SketchDirWatcher().then(() => {
 	console.log("[principal-studio] watching ~/.principal/c4-sketches for changes");
+});
+setAgentWalkthroughEventHandler((graphId, event) => {
+	// `open-model` opens the tab. The view replays the buffered events on mount,
+	// so a push that lands before it subscribes is not lost.
+	if (event.kind === "open-model") void openAgentWalkthroughTab(graphId);
+	broadcastAgentWalkthroughEvent({ graphId, event });
 });
 startHttpServer(
 	async (graphId) => {

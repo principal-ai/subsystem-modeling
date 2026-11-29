@@ -108,6 +108,11 @@ export const c4SketchChangeSubscribers = new Set<
 	(payload: StudioMessages["c4SketchChanged"]) => void
 >();
 
+/** Agent walkthrough events push `agentWalkthroughEvent`. */
+export const agentWalkthroughEventSubscribers = new Set<
+	(payload: StudioMessages["agentWalkthroughEvent"]) => void
+>();
+
 /** Agent correction proposals push `subsystemModelProposalsChanged`. */
 export const subsystemModelProposalsChangeSubscribers = new Set<
 	(payload: StudioMessages["subsystemModelProposalsChanged"]) => void
@@ -183,6 +188,9 @@ const rpc = Electroview.defineRPC<StudioRPC>({
 			},
 			c4SketchChanged: (payload) => {
 				for (const fn of c4SketchChangeSubscribers) fn(payload);
+			},
+			agentWalkthroughEvent: (payload) => {
+				for (const fn of agentWalkthroughEventSubscribers) fn(payload);
 			},
 			subsystemModelProposalsChanged: (payload) => {
 				for (const fn of subsystemModelProposalsChangeSubscribers) fn(payload);

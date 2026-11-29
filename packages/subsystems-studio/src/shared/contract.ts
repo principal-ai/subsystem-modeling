@@ -13,6 +13,7 @@
  */
 
 import type { AgentSessionEvent } from "@principal-ai/agent-monitoring";
+import type { AgentWalkthroughEvent } from "./agentWalkthroughEvents";
 // Type-only: the composed-graph sidecar crosses the host/renderer boundary,
 // so the contract names it here. Erased at compile — no runtime coupling to
 // bun-side modules.
@@ -1722,7 +1723,7 @@ export interface ConstructInventoryRepo extends Omit<VerifiedConstructRepo, "pac
 
 export interface TabSummary {
 	id: string;
-	kind: "library" | "tour" | "agent-sessions" | "maintenance-sessions" | "session-events" | "repo-insights" | "subsystem-model" | "subsystem-c4" | "c4-sketch" | "deployment-prs" | "subsystem-showcase" | "subsystems" | "shared-subsystems" | "remote-subsystem-model" | "constructs" | "maintenance" | "graphify" | "package-layers" | "opencode-v2" | "merged-pull-requests" | "recent-commits";
+	kind: "library" | "tour" | "agent-sessions" | "maintenance-sessions" | "session-events" | "repo-insights" | "subsystem-model" | "agent-walkthrough" | "subsystem-c4" | "c4-sketch" | "deployment-prs" | "subsystem-showcase" | "subsystems" | "shared-subsystems" | "remote-subsystem-model" | "constructs" | "maintenance" | "graphify" | "package-layers" | "opencode-v2" | "merged-pull-requests" | "recent-commits";
 	title: string;
 	mode?: ViewerMode;
 	/** For `subsystem-model` tabs — absolute path to the persisted JSON. */
@@ -2691,6 +2692,11 @@ export type StudioRequests = {
 		params: Record<string, never>;
 		response: { ok: boolean };
 	};
+	/** Buffered agent walkthrough events for a model, so a tab opened after the first event can replay them. */
+	getAgentWalkthroughEvents: {
+		params: { graphId: string };
+		response: { ok: boolean; events: AgentWalkthroughEvent[] };
+	};
 	/** Snapshot of a live OpenCode V2 session event feed (Maintain tab). */
 	getOpencodeLiveFeed: {
 		params: { sessionId: string };
@@ -3112,6 +3118,11 @@ export type StudioMessages = {
 	subsystemModelChanged: {
 		graphId: string;
 		reason: "created" | "updated" | "deleted" | "external";
+	};
+	/** An agent drove a subsystem model view (guide, working, host-local proposals). */
+	agentWalkthroughEvent: {
+		graphId: string;
+		event: AgentWalkthroughEvent;
 	};
 	/** Agent proposals created / accepted / rejected for a model. */
 	subsystemModelProposalsChanged: {

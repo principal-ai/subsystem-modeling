@@ -420,6 +420,40 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 		],
 	},
 	{
+		name: "walkthrough-events",
+		description:
+			"Drive an open model view with agent walkthrough events (guide, working indicator, host-local proposals). Ephemeral: never persisted or applied to the model.",
+		routes: [
+			{
+				method: "POST",
+				path: "/api/subsystem-model/:id/walkthrough-events",
+				summary:
+					"Send one walkthrough event to the view. Returns 202 once pushed and buffered.",
+				parameters: { id: "Stored model id." },
+				body: {
+					kind: "string (required): open-model | prompt | agent | agent-working | agent-decision | guide | walk-steps | propose-trail | propose-step | propose-component | propose-component-removal | open-proposal-context | activate-proposal | open-source-model | return-to-proposal.",
+					id: "string (required): unique event id.",
+				},
+				response: "{ ok: true, delivered: boolean }",
+				errors: { "400": "Unknown kind or missing id." },
+			},
+			{
+				method: "GET",
+				path: "/api/subsystem-model/:id/walkthrough-events",
+				summary: "List buffered events for a model (last 500, in memory).",
+				parameters: { id: "Stored model id." },
+				response: "{ ok: true, events }",
+			},
+			{
+				method: "DELETE",
+				path: "/api/subsystem-model/:id/walkthrough-events",
+				summary: "Clear the buffered events for a model.",
+				parameters: { id: "Stored model id." },
+				response: "{ ok: true }",
+			},
+		],
+	},
+	{
 		name: "proposals",
 		description:
 			"List, create, accept, and reject agent-authored model corrections.",

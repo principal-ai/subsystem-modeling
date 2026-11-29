@@ -48,6 +48,7 @@ export type TabState =
 			graphId: string;
 			source?: SubsystemC4Source;
 	  }
+	| { kind: "agent-walkthrough"; id: string; graphId: string }
 	| {
 			kind: "c4-sketch";
 			id: string;
