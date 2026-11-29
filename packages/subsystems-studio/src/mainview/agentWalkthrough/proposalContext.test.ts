@@ -205,4 +205,36 @@ describe("projectProposal", () => {
 			expect(projectProposal(proposal("p-cancel-trail", "rejected"), sources).trailChanges.size).toBe(0);
 		});
 	});
+
+	describe("stepChanges: which steps are the edit", () => {
+		const steps = (p: ReturnType<typeof projectProposal>) =>
+			Object.fromEntries([...p.stepChanges].map(([id, marks]) => [id, Object.fromEntries(marks)]));
+
+		test("staged replacement: the old trail's dropped step is removed, the new trail's new steps are added", () => {
+			expect(steps(projectProposal(proposal("p-cancel-trail"), sources))).toEqual({
+				// ui→api is in both; api→store is dropped.
+				[`${BOOKING_ID}::wt-cancel`]: { 1: "removed" },
+				// ui→api is unchanged (step 0); the gateway hops are new.
+				[`${BOOKING_ID}::wt-cancel-refund`]: { 1: "added", 2: "added" },
+			});
+		});
+
+		test("accepted replacement: only the new steps are marked; the dropped one is a ghost", () => {
+			const p = projectProposal(proposal("p-cancel-trail", "accepted"), sources);
+			expect(steps(p)).toEqual({ [`${BOOKING_ID}::wt-cancel-refund`]: { 1: "added", 2: "added" } });
+			expect(p.stepHistory).toHaveLength(1);
+		});
+
+		test("staged component removal marks the steps that touch it; accepted drops them instead", () => {
+			expect(steps(projectProposal(proposal("p-retire-mailer"), sources))).toEqual({
+				[`${BOOKING_ID}::wt-book`]: { 2: "removed" }, // store→mailer
+			});
+			expect(steps(projectProposal(proposal("p-retire-mailer", "accepted"), sources))).toEqual({});
+		});
+
+		test("a wholly new trail marks no steps; neither does a declined proposal", () => {
+			expect(steps(projectProposal(proposal("p-refund-audit"), sources))).toEqual({});
+			expect(projectProposal(proposal("p-cancel-trail", "rejected"), sources).stepChanges.size).toBe(0);
+		});
+	});
 });

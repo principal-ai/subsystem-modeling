@@ -119,6 +119,7 @@ export function ProposalContextView({
 			stepHistory={projected.stepHistory}
 			highlightedTrailIds={highlightedTrailIds}
 			trailChanges={projected.trailChanges}
+			stepChanges={projected.stepChanges}
 			onTrailHover={setHoveredTrailId}
 			onTrailSelect={(ref) => setSelectedTrailId(ref?.trailId ?? null)}
 			canvasOverlay={canvasOverlay}

@@ -54,6 +54,11 @@ export type ProjectedProposal = {
 	proposedTrailIds: Set<string>;
 	/** What the proposal does to each trail it touches, by projected trail id. */
 	trailChanges: Map<string, TrailChange>;
+	/**
+	 * Which steps of those trails are the edit: projected trail id → step index → change.
+	 * Steps the proposal leaves alone are not listed.
+	 */
+	stepChanges: Map<string, Map<number, TrailChange>>;
 	proposedComponentAliases: Set<string>;
 	removedComponentAliases: Set<string>;
 	stepHistory: SubsystemTrailStepHistory[];
@@ -85,6 +90,12 @@ export function projectProposal(
 	const trails = new Map<string, SubsystemTrail>();
 	const proposedTrailIds = new Set<string>();
 	const trailChanges = new Map<string, TrailChange>();
+	const stepChanges = new Map<string, Map<number, TrailChange>>();
+	const markStep = (trailId: string, stepIndex: number, change: TrailChange) => {
+		let marks = stepChanges.get(trailId);
+		if (!marks) stepChanges.set(trailId, (marks = new Map()));
+		marks.set(stepIndex, change);
+	};
 	const proposedComponentAliases = new Set<string>();
 	const removedComponentAliases = new Set<string>();
 	const stepHistory: SubsystemTrailStepHistory[] = [];
@@ -185,16 +196,23 @@ export function projectProposal(
 	if (delta.kind === "trail-replace" && (accepted || preview)) {
 		const after = namespaceTrail(delta.afterTrail, delta.modelId).trail;
 		const beforeId = qualify(delta.modelId, delta.beforeTrailId);
+		// The trail being replaced: the cited one if it is on screen, else read from its model.
+		const sourceTrail = sources.get(delta.modelId)?.trails.find((t) => t.id === delta.beforeTrailId);
+		const before =
+			trails.get(beforeId) ??
+			(sourceTrail ? namespaceTrail(sourceTrail, delta.modelId).trail : undefined);
+		// A step is the same step if it has the same endpoints and mechanism.
+		const beforeEdges = new Set((before?.steps ?? []).map(trailStepGraphEdgeId));
+		const afterEdges = new Set(after.steps.map(trailStepGraphEdgeId));
+		// Steps the replacement introduces are the edit, on the new trail.
+		after.steps.forEach((step, stepIndex) => {
+			if (!beforeEdges.has(trailStepGraphEdgeId(step))) markStep(after.id, stepIndex, "added");
+		});
 		if (accepted) {
 			// The replaced trail's changed steps stay behind as `was …` ghosts.
-			const sourceTrail = sources.get(delta.modelId)?.trails.find((t) => t.id === delta.beforeTrailId);
-			const before =
-				trails.get(beforeId) ??
-				(sourceTrail ? namespaceTrail(sourceTrail, delta.modelId).trail : undefined);
-			const liveEdges = new Set(after.steps.map(trailStepGraphEdgeId));
 			(before?.steps ?? []).forEach((step, stepIndex) => {
 				// An unchanged step is already live in the replacement.
-				if (liveEdges.has(trailStepGraphEdgeId(step))) return;
+				if (afterEdges.has(trailStepGraphEdgeId(step))) return;
 				stepHistory.push({ trailId: after.id, stepIndex, previous: step, kind: "changed" });
 			});
 			trails.delete(beforeId);
@@ -203,7 +221,13 @@ export function projectProposal(
 		} else {
 			proposedTrailIds.add(after.id);
 			// While staged both are on screen: the old one is being changed away, the new one is new.
-			if (trails.has(beforeId)) trailChanges.set(beforeId, "changed");
+			if (trails.has(beforeId)) {
+				trailChanges.set(beforeId, "changed");
+				// The old trail's steps that the replacement drops are the edit on that side.
+				(trails.get(beforeId)?.steps ?? []).forEach((step, stepIndex) => {
+					if (!afterEdges.has(trailStepGraphEdgeId(step))) markStep(beforeId, stepIndex, "removed");
+				});
+			}
 			trailChanges.set(after.id, "added");
 		}
 		trails.set(after.id, after);
@@ -230,7 +254,13 @@ export function projectProposal(
 				if (touching.length === 0) continue;
 				// Gone if every step touched the component, otherwise shortened.
 				trailChanges.set(id, touching.length === trail.steps.length ? "removed" : "changed");
-				if (!accepted) continue; // staged: mark it, leave the steps in place
+				if (!accepted) {
+					// Staged: mark the steps that would go, leave them in place.
+					trail.steps.forEach((step, stepIndex) => {
+						if (step.from === ns || step.to === ns) markStep(id, stepIndex, "removed");
+					});
+					continue;
+				}
 				const kept: SubsystemTrailStep[] = [];
 				trail.steps.forEach((step, stepIndex) => {
 					if (step.from === ns || step.to === ns) {
@@ -258,6 +288,7 @@ export function projectProposal(
 		trails: [...trails.values()],
 		proposedTrailIds,
 		trailChanges,
+		stepChanges,
 		proposedComponentAliases,
 		removedComponentAliases,
 		stepHistory,
