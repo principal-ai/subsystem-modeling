@@ -104,7 +104,7 @@ export type { UseElkLayoutOptions, UseElkLayoutResult } from './hooks/useElkLayo
 
 // Subsystem component graph
 export { SubsystemComponentGraph } from './subsystem/SubsystemComponentGraph';
-export type { SubsystemComponentGraphProps, SubsystemNodeRect, TrailViewerContext } from './subsystem/SubsystemComponentGraph';
+export type { SubsystemComponentGraphProps, SubsystemNodeRect, SubsystemTrailStepHistory, TrailViewerContext } from './subsystem/SubsystemComponentGraph';
 export { SymbolFocusedView } from './subsystem/SymbolFocusedView';
 export type { SymbolFocusedViewProps } from './subsystem/SymbolFocusedView';
 export { SubsystemModelTransition } from './subsystem/SubsystemModelTransition';
@@ -235,6 +235,7 @@ export {
   findStepEmphasis,
   orphanedEmphasis,
   stepClaimKey,
+  variationStepNumber,
 } from './subsystem/stepEmphasis';
 export type {
   StepEmphasisDocument,
@@ -398,6 +399,7 @@ export {
   ROLE_COLOR,
   ROLE_LABEL,
   FRAMEWORK_BADGE_COLOR,
+  HOST_PROPOSAL_COLOR,
 } from './subsystem/model';
 export type {
   SubsystemSourceSpan,

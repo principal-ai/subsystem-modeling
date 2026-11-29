@@ -8,15 +8,21 @@
  * `onSelect` (to open the entry point / file).
  */
 
-import { createContext, useContext, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   Handle,
   Position,
   type Node,
   type NodeProps,
   type EdgeProps,
-} from '@xyflow/react';
-import { useTheme } from '@principal-ade/industry-theme';
+} from "@xyflow/react";
+import { useTheme } from "@principal-ade/industry-theme";
 import {
   edgeColor,
   edgeStrokeStyle,
@@ -43,10 +49,10 @@ import {
   type SubsystemGraphNodeData,
   type SubsystemGroupNodeData,
   type SubsystemGraphEdge,
-} from './model';
-import { componentColor } from '../pierre/constructColors';
-import { resolvePierreSyntaxThemeName } from '../pierre/pierreSyntaxTheme';
-import { ISSUE_KIND_ICON } from './IssueList';
+} from "./model";
+import { componentColor } from "../pierre/constructColors";
+import { resolvePierreSyntaxThemeName } from "../pierre/pierreSyntaxTheme";
+import { ISSUE_KIND_ICON } from "./IssueList";
 import {
   CARD_GAP,
   CARD_PAD_X,
@@ -56,15 +62,15 @@ import {
   NODE_W,
   TOGGLE_INSET,
   TOGGLE_SIZE,
-} from './containerCard';
-import { MORPH_MS } from './graphMorph';
-import { TechMark, technologyBrand } from './techIcons';
+} from "./containerCard";
+import { MORPH_MS } from "./graphMorph";
+import { TechMark, technologyBrand } from "./techIcons";
 import {
   DEPRECATED_ICON,
   ROLE_ICON,
   STORAGE_ICON,
   iconForComponent,
-} from './nodeIconography';
+} from "./nodeIconography";
 import {
   AppWindow,
   CirclePlus,
@@ -76,33 +82,35 @@ import {
   Package,
   TriangleAlert,
   WandSparkles,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 export const CONSTRUCT_LABEL: Record<string, string> = {
-  class: 'class',
-  function: 'function',
-  method: 'method',
-  interface: 'interface',
-  type_alias: 'type alias',
-  enum: 'enum',
-  store: 'store',
-  external: 'external',
-  custom_entity: 'entity',
+  class: "class",
+  function: "function",
+  method: "method",
+  interface: "interface",
+  type_alias: "type alias",
+  enum: "enum",
+  store: "store",
+  external: "external",
+  custom_entity: "entity",
 };
 
 /** Insert zero-width spaces at identifier word boundaries so long names wrap
  *  on naming conventions (snake_case `foo_`|`bar`, camelCase `foo`|`Bar`,
  *  PascalCase `Foo`|`Bar`, acronym `ABC`|`Def`) instead of mid-character. */
 function breakWords(s: string): string {
-  const zwsp = '\u200b';
-  return s
-    // camelCase: lower/digit → Upper  (and the boundary before it holds)
-    .replace(/([a-z0-9])([A-Z])/g, `$1${zwsp}$2`)
-    // acronym → word: `ABC`|`Def` (two Uppercase then a lowercase)
-    .replace(/([A-Z])([A-Z][a-z])/g, `$1${zwsp}$2`)
-    // separators: break after `_`, `-`, `.`
-    .replace(/([_\-.])([^_\-.\u200b])/g, `$1${zwsp}$2`);
+  const zwsp = "\u200b";
+  return (
+    s
+      // camelCase: lower/digit → Upper  (and the boundary before it holds)
+      .replace(/([a-z0-9])([A-Z])/g, `$1${zwsp}$2`)
+      // acronym → word: `ABC`|`Def` (two Uppercase then a lowercase)
+      .replace(/([A-Z])([A-Z][a-z])/g, `$1${zwsp}$2`)
+      // separators: break after `_`, `-`, `.`
+      .replace(/([_\-.])([^_\-.\u200b])/g, `$1${zwsp}$2`)
+  );
 }
 
 export interface SubsystemGraphCallbacks {
@@ -162,7 +170,7 @@ function NodeStateMarker({
   label: string;
   color: string;
   Icon: LucideIcon;
-  anchor: 'top-right' | 'bottom-right';
+  anchor: "top-right" | "top-left" | "bottom-right";
   count?: number;
 }) {
   const { theme } = useTheme();
@@ -173,17 +181,17 @@ function NodeStateMarker({
       title={label}
       aria-label={showCount ? `${label}: ${count}` : label}
       style={{
-        position: 'absolute',
+        position: "absolute",
         zIndex: 2,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
         gap: showCount ? 4 : 0,
         width: showCount ? undefined : 26,
         minWidth: 26,
         height: 26,
-        boxSizing: 'border-box',
-        padding: showCount ? '0 5px' : 0,
+        boxSizing: "border-box",
+        padding: showCount ? "0 5px" : 0,
         border: `2px solid ${color}`,
         borderRadius: 5,
         background: nodeBg,
@@ -192,14 +200,16 @@ function NodeStateMarker({
         fontSize: theme.fontSizes[1],
         fontWeight: 700,
         lineHeight: 1.1,
-        pointerEvents: 'none',
-        ...(anchor === 'top-right'
+        pointerEvents: "none",
+        ...(anchor === "top-right"
           ? { top: -10, right: -8 }
-          : { bottom: -8, right: -8 }),
+          : anchor === "top-left"
+            ? { top: -10, left: -8 }
+            : { bottom: -8, right: -8 }),
       }}
     >
       <Icon
-        className={label === 'working' ? 'agent-working-icon' : undefined}
+        className={label === "working" ? "agent-working-icon" : undefined}
         size={14}
         strokeWidth={2}
         aria-hidden="true"
@@ -233,14 +243,14 @@ function IssueChip({
     <div
       aria-hidden
       style={{
-        position: 'absolute',
+        position: "absolute",
         zIndex: 2,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
         gap: 4,
         minWidth: 22,
-        padding: '3px 5px',
+        padding: "3px 5px",
         borderRadius: 5,
         border: `2px solid ${color}`,
         background: badgeBg,
@@ -249,7 +259,7 @@ function IssueChip({
         fontSize: theme.fontSizes[1],
         fontWeight: 700,
         lineHeight: 1.1,
-        pointerEvents: 'none',
+        pointerEvents: "none",
         ...anchor,
       }}
     >
@@ -259,7 +269,9 @@ function IssueChip({
   );
 }
 
-export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeData, 'subsystem-component'>>) {
+export function SubsystemComponentNode(
+  props: NodeProps<Node<SubsystemGraphNodeData, "subsystem-component">>,
+) {
   const { theme, mode } = useTheme();
   const callbacks = useSubsystemCallbacks();
   const { data, selected, width: nodeWidth, height: nodeHeight } = props;
@@ -272,14 +284,14 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
   const proposed = data.proposed === true;
   const proposalColor = HOST_PROPOSAL_COLOR;
   const working = data.working === true;
-  const workingColor = theme.colors.accent ?? theme.colors.primary ?? '#a78bfa';
+  const workingColor = theme.colors.accent ?? theme.colors.primary ?? "#a78bfa";
   const removed = data.removed === true;
   const removedColor = DEPRECATED_COLOR;
   const issue = data.issue;
   const issueColor =
-    issue?.severity === 'error'
-      ? (theme.colors.error ?? '#e5534b')
-      : (theme.colors.warning ?? '#d4a017');
+    issue?.severity === "error"
+      ? (theme.colors.error ?? "#e5534b")
+      : (theme.colors.warning ?? "#d4a017");
   // Primary identity: framework stereotypes may override the construct glyph
   // with an official technology mark; custom entities use their authored kind.
   const PrimaryIcon = iconForComponent(c);
@@ -289,15 +301,24 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
   const primaryColor = constructBadgeColor(c) ?? color;
   const configuredMax = callbacks.maxNodeWidth;
   const maxWidth = configuredMax ?? 300;
-  const displayName = deriveNameFromSymbol(c.symbol, c.construct, c.name, c.file, c.stereotype);
+  const displayName = deriveNameFromSymbol(
+    c.symbol,
+    c.construct,
+    c.name,
+    c.file,
+    c.stereotype,
+  );
   const badgeMinWidth = nodeMinWidthForBadges(c);
   const roleLabel = rightBadgeLabel(c);
   const roleColor = rightBadgeColor(c);
   const RoleIcon =
-    roleLabel === 'entry' || roleLabel === 'service' ? ROLE_ICON[roleLabel] : undefined;
+    roleLabel === "entry" || roleLabel === "service"
+      ? ROLE_ICON[roleLabel]
+      : undefined;
   const storageLabel = storageBadgeLabel(c);
   const storageColor = storageBadgeColor(c);
-  const storageIconKey = storageLabel === 'db' ? 'external' : storageLabel?.toLowerCase();
+  const storageIconKey =
+    storageLabel === "db" ? "external" : storageLabel?.toLowerCase();
   const StorageIcon = storageIconKey ? STORAGE_ICON[storageIconKey] : undefined;
   const deprecatedLabel = deprecatedBadgeLabel(c);
   const deprecatedColor = deprecatedBadgeColor(c);
@@ -313,28 +334,29 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
     : fileMatch
       ? theme.colors.primary
       : color;
-  const isSelected = selected || (data.isSelected as boolean | undefined) === true;
-  const isExternal = c.construct === 'external';
+  const isSelected =
+    selected || (data.isSelected as boolean | undefined) === true;
+  const isExternal = c.construct === "external";
   const nodeRadius = isExternal ? 0 : 8;
   const badgeRadius = isExternal ? 0 : 4;
   const borderW = proposed ? 3 : isSelected || fileMatch ? 4 : 2;
   const badgeBottom = -9 - borderW;
-  const borderStyle = removed || proposed ? 'dashed' : 'solid';
+  const borderStyle = removed || proposed ? "dashed" : "solid";
   const secondaryBadgeStyle: CSSProperties = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxSizing: 'border-box',
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    boxSizing: "border-box",
     gap: 5,
     height: 26,
-    padding: '2px 8px',
+    padding: "2px 8px",
     fontFamily: theme.fonts.monospace,
     fontSize: theme.fontSizes[1],
     fontWeight: 700,
     letterSpacing: 0.5,
-    lineHeight: '17px',
-    textTransform: 'uppercase',
-    whiteSpace: 'nowrap',
+    lineHeight: "17px",
+    textTransform: "uppercase",
+    whiteSpace: "nowrap",
     background: nodeBg,
     border: `2px solid currentColor`,
     borderRadius: badgeRadius,
@@ -355,19 +377,19 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
         callbacks.onSelect?.(c.alias);
       }}
       style={{
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'flex-start',
-        alignItems: 'center',
-        boxSizing: 'border-box',
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-start",
+        alignItems: "center",
+        boxSizing: "border-box",
         width: nodeWidth,
         height: nodeHeight,
         minWidth: badgeMinWidth,
         maxWidth,
         gap: 8,
-        padding: '14px 16px 0',
-        overflow: 'visible',
+        padding: "14px 16px 0",
+        overflow: "visible",
         borderRadius: nodeRadius,
         background: hover ? hoverBg : nodeBg,
         // Selection / file-match thickens the border. Proposed and removed
@@ -377,14 +399,14 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           ? `0 0 0 3px ${workingColor}55, 0 0 18px ${workingColor}44`
           : fileMatch
             ? `0 1px 4px rgba(0,0,0,0.25), 0 0 12px ${theme.colors.primary}55`
-            : '0 1px 4px rgba(0,0,0,0.25)',
+            : "0 1px 4px rgba(0,0,0,0.25)",
         opacity: removed
           ? 0.45
           : working || (fileMatch !== false && data.dimmed !== true)
             ? 1
             : 0.18,
-        transition: 'opacity 150ms ease, background-color 120ms ease',
-        cursor: 'pointer',
+        transition: "opacity 150ms ease, background-color 120ms ease",
+        cursor: "pointer",
         fontFamily: theme.fonts.body,
       }}
     >
@@ -393,13 +415,13 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
         title={primaryLabel}
         aria-label={primaryLabel}
         style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
           gap: 6,
-          maxWidth: '100%',
+          maxWidth: "100%",
           height: 24,
-          flex: '0 0 auto',
+          flex: "0 0 auto",
           color: primaryColor,
           lineHeight: 1,
         }}
@@ -408,7 +430,7 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           <TechMark brand={primaryBrand} size={24} showTitle={false} />
         ) : (
           <PrimaryIcon
-            size={c.construct === 'function' ? 34 : 24}
+            size={c.construct === "function" ? 34 : 24}
             strokeWidth={2}
             aria-hidden="true"
           />
@@ -416,15 +438,15 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
         <span
           style={{
             minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
+            overflow: "hidden",
+            textOverflow: "ellipsis",
             fontFamily: theme.fonts.monospace,
             fontSize: theme.fontSizes[1],
             fontWeight: 600,
             letterSpacing: 0.25,
-            lineHeight: '16px',
-            textTransform: 'uppercase',
-            whiteSpace: 'nowrap',
+            lineHeight: "16px",
+            textTransform: "uppercase",
+            whiteSpace: "nowrap",
           }}
         >
           {primaryLabel.toUpperCase()}
@@ -453,7 +475,7 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           label="proposed"
           color={proposalColor}
           Icon={CirclePlus}
-          anchor="top-right"
+          anchor={working ? "top-left" : "top-right"}
         />
       )}
       {removed && (
@@ -461,22 +483,24 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           label="removed"
           color={removedColor}
           Icon={CircleX}
-          anchor="top-right"
+          anchor={working ? "top-left" : "top-right"}
         />
       )}
 
       {/* Secondary badges — orthogonal role, storage backing, and deprecation. */}
-      {(roleLabel != null || storageLabel != null || deprecatedLabel != null) && (
+      {(roleLabel != null ||
+        storageLabel != null ||
+        deprecatedLabel != null) && (
         <div
           style={{
-            position: 'absolute',
+            position: "absolute",
             bottom: badgeBottom,
-            left: '50%',
-            transform: 'translateX(-50%)',
+            left: "50%",
+            transform: "translateX(-50%)",
             zIndex: 1,
-            display: 'flex',
+            display: "flex",
             gap: 6,
-            whiteSpace: 'nowrap',
+            whiteSpace: "nowrap",
           }}
         >
           {storageLabel != null && storageColor != null && StorageIcon && (
@@ -507,20 +531,24 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
               aria-label={
                 removal
                   ? `Deprecated — removed in ${removal.commit}. Show removal details.`
-                  : 'Deprecated — show removal details.'
+                  : "Deprecated — show removal details."
               }
               onClick={(e) => {
                 e.stopPropagation();
                 setShowRemoval((v) => !v);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if (e.key === "Enter" || e.key === " ") {
                   e.stopPropagation();
                   e.preventDefault();
                   setShowRemoval((v) => !v);
                 }
               }}
-              style={{ ...secondaryBadgeStyle, color: deprecatedColor, cursor: 'pointer' }}
+              style={{
+                ...secondaryBadgeStyle,
+                color: deprecatedColor,
+                cursor: "pointer",
+              }}
             >
               <DEPRECATED_ICON size={14} strokeWidth={2} aria-hidden="true" />
               <span>{deprecatedLabel}</span>
@@ -537,24 +565,24 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           aria-label="Removal provenance"
           onClick={(e) => e.stopPropagation()}
           style={{
-            position: 'absolute',
-            bottom: '100%',
-            left: '50%',
-            transform: 'translateX(-50%)',
+            position: "absolute",
+            bottom: "100%",
+            left: "50%",
+            transform: "translateX(-50%)",
             marginBottom: 6,
             zIndex: 20,
             width: 260,
-            padding: '8px 10px',
+            padding: "8px 10px",
             borderRadius: 6,
             background: nodeBg,
             border: `1px solid ${DEPRECATED_COLOR}`,
-            boxShadow: '0 6px 20px rgba(0,0,0,0.35)',
+            boxShadow: "0 6px 20px rgba(0,0,0,0.35)",
             fontFamily: theme.fonts.body,
             fontSize: theme.fontSizes[1],
             color: theme.colors.text,
-            textAlign: 'left',
-            whiteSpace: 'normal',
-            cursor: 'default',
+            textAlign: "left",
+            whiteSpace: "normal",
+            cursor: "default",
           }}
         >
           <div
@@ -568,11 +596,15 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           </div>
           {removal ? (
             <>
-              <div style={{ fontFamily: theme.fonts.monospace, marginBottom: 4 }}>
+              <div
+                style={{ fontFamily: theme.fonts.monospace, marginBottom: 4 }}
+              >
                 removed in {removal.commit}
               </div>
               {removal.reason && (
-                <div style={{ color: theme.colors.textSecondary }}>{removal.reason}</div>
+                <div style={{ color: theme.colors.textSecondary }}>
+                  {removal.reason}
+                </div>
               )}
             </>
           ) : (
@@ -591,14 +623,14 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           fontSize: theme.fontSizes[2],
           fontWeight: 600,
           color: proposed ? proposalColor : theme.colors.text,
-          textDecoration: removed ? 'line-through' : undefined,
+          textDecoration: removed ? "line-through" : undefined,
           lineHeight: 1.2,
-          textAlign: 'center',
+          textAlign: "center",
           // Let long names wrap within the node's capped width (instead of
           // truncating), but cap each line so the node doesn't grow unbounded.
-          whiteSpace: 'normal',
-          overflowWrap: 'anywhere',
-          maxWidth: '100%',
+          whiteSpace: "normal",
+          overflowWrap: "anywhere",
+          maxWidth: "100%",
           fontFamily: theme.fonts.body,
         }}
       >
@@ -610,27 +642,25 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
           (e.g. the dotted host on methods, or a different code identity). */}
       {c.symbol &&
         c.symbol !==
-          displayName
-            .replace(/ ?\{\}$/, '')
-            .replace(/\(\)$/, '') && (
-        <div
-          style={{
-            fontSize: theme.fontSizes[0],
-            fontFamily: theme.fonts.monospace,
-            color: proposed ? proposalColor : color,
-            textDecoration: removed ? 'line-through' : undefined,
-            marginTop: 1,
-            textAlign: 'center',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            maxWidth: '100%',
-          }}
-          title={c.symbol}
-        >
-          {c.symbol}
-        </div>
-      )}
+          displayName.replace(/ ?\{\}$/, "").replace(/\(\)$/, "") && (
+          <div
+            style={{
+              fontSize: theme.fontSizes[0],
+              fontFamily: theme.fonts.monospace,
+              color: proposed ? proposalColor : color,
+              textDecoration: removed ? "line-through" : undefined,
+              marginTop: 1,
+              textAlign: "center",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              maxWidth: "100%",
+            }}
+            title={c.symbol}
+          >
+            {c.symbol}
+          </div>
+        )}
 
       <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
       <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
@@ -649,10 +679,16 @@ export function SubsystemComponentNode(props: NodeProps<Node<SubsystemGraphNodeD
  * code folder, not a container, so it keeps the bare dashed frame with a
  * collapsible path badge.
  */
-export function SubsystemGroupNode(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-group'>>) {
+export function SubsystemGroupNode(
+  props: NodeProps<Node<SubsystemGroupNodeData, "subsystem-group">>,
+) {
   const region = props.data.region;
   if (!region) return null;
-  return isCardFrame(region) ? <CardFrame {...props} /> : <BadgeFrame {...props} />;
+  return isCardFrame(region) ? (
+    <CardFrame {...props} />
+  ) : (
+    <BadgeFrame {...props} />
+  );
 }
 
 /**
@@ -665,7 +701,9 @@ export function SubsystemGroupNode(props: NodeProps<Node<SubsystemGroupNodeData,
  * encoding: a process is a deployment unit (solid, slight radius), a package is
  * code organisation (dashed, rounded).
  */
-function CardFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-group'>>) {
+function CardFrame(
+  props: NodeProps<Node<SubsystemGroupNodeData, "subsystem-group">>,
+) {
   const { theme } = useTheme();
   const { data, width, height, selected } = props as unknown as {
     data: SubsystemGroupNodeData;
@@ -680,34 +718,38 @@ function CardFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-grou
   const dimmed = data.dimmed === true;
   const hidden = (data as { hidden?: boolean }).hidden === true;
   const collapsed = data.collapsed === true;
-  const isPackage = region.kind === 'package' || region.chrome === 'package';
-  const frameStyle = !isPackage || selected ? 'solid' : 'dashed';
+  const isPackage = region.kind === "package" || region.chrome === "package";
+  const frameStyle = !isPackage || selected ? "solid" : "dashed";
   const frameRadius = isPackage ? 12 : 4;
-  const containerKind = region.containerKind ?? 'application';
-  const Icon = isPackage ? Package : containerKind === 'data-store' ? Database : AppWindow;
+  const containerKind = region.containerKind ?? "application";
+  const Icon = isPackage
+    ? Package
+    : containerKind === "data-store"
+      ? Database
+      : AppWindow;
   // The technology row falls back to the kind so it is never blank — the same
   // fallback the C4 card uses.
-  const topLabel = region.technology ?? (isPackage ? 'package' : containerKind);
+  const topLabel = region.technology ?? (isPackage ? "package" : containerKind);
   const ToggleIcon = collapsed ? Maximize2 : Minimize2;
 
   return (
     <div
       title={region.description}
       style={{
-        position: 'relative',
+        position: "relative",
         width: width ?? (collapsed ? NODE_W : 400),
         height: height ?? (collapsed ? NODE_H : 300),
-        boxSizing: 'border-box',
+        boxSizing: "border-box",
         borderRadius: frameRadius,
         border: `2px ${frameStyle} ${color}`,
         background: theme.colors.backgroundSecondary ?? theme.colors.background,
-        boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
+        boxShadow: "0 1px 4px rgba(0,0,0,0.25)",
         opacity: hidden ? 0 : dimmed ? 0.35 : 1,
         // React Flow snaps the wrapper to the new size; this box eases between
         // the open frame and the closed card so the toggle reads as a grow /
         // shrink rather than a swap.
         transition: `opacity 150ms ease, width ${MORPH_MS}ms ease, height ${MORPH_MS}ms ease`,
-        pointerEvents: 'none',
+        pointerEvents: "none",
         fontFamily: theme.fonts.body,
       }}
     >
@@ -715,21 +757,21 @@ function CardFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-grou
           (`OPEN_HEADER_PAD`), inset by the card's own padding. */}
       <div
         style={{
-          position: 'absolute',
+          position: "absolute",
           top: 0,
           left: 0,
           right: 0,
-          display: 'flex',
-          flexDirection: 'column',
+          display: "flex",
+          flexDirection: "column",
           gap: CARD_GAP,
           padding: `${CARD_PAD_Y}px ${CARD_PAD_X}px`,
-          boxSizing: 'border-box',
+          boxSizing: "border-box",
         }}
       >
         <ContainerCardHeader
           label={region.label}
           Icon={Icon}
-          iconLabel={isPackage ? 'package' : containerKind}
+          iconLabel={isPackage ? "package" : containerKind}
           color={color}
           topLabel={topLabel}
           brand={brand}
@@ -746,25 +788,26 @@ function CardFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-grou
             data.onToggleCollapse?.();
           }}
           onDoubleClick={(e) => e.stopPropagation()}
-          aria-label={collapsed ? 'Show members' : 'Hide members'}
+          aria-label={collapsed ? "Show members" : "Hide members"}
           aria-pressed={collapsed}
           style={{
-            position: 'absolute',
+            position: "absolute",
             right: TOGGLE_INSET,
             bottom: TOGGLE_INSET,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
             width: TOGGLE_SIZE,
             height: TOGGLE_SIZE,
             padding: 0,
             borderRadius: 4,
             border: `1px solid ${color}`,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
+            background:
+              theme.colors.backgroundSecondary ?? theme.colors.background,
             color,
-            cursor: 'pointer',
+            cursor: "pointer",
             lineHeight: 1,
-            pointerEvents: 'auto',
+            pointerEvents: "auto",
           }}
         >
           <ToggleIcon size={13} strokeWidth={2.25} />
@@ -773,9 +816,9 @@ function CardFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-grou
       {data.issue && ISSUE_KIND_ICON[data.issue.kind] && (
         <IssueChip
           color={
-            data.issue.severity === 'error'
-              ? (theme.colors.error ?? '#e5534b')
-              : (theme.colors.warning ?? '#d4a017')
+            data.issue.severity === "error"
+              ? (theme.colors.error ?? "#e5534b")
+              : (theme.colors.warning ?? "#d4a017")
           }
           Icon={ISSUE_KIND_ICON[data.issue.kind]!}
           count={data.issue.count}
@@ -786,8 +829,16 @@ function CardFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-grou
           up onto it, and React Flow needs a handle on each end to draw them. */}
       {collapsed && (
         <>
-          <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
-          <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
+          <Handle
+            type="target"
+            position={Position.Left}
+            style={{ opacity: 0 }}
+          />
+          <Handle
+            type="source"
+            position={Position.Right}
+            style={{ opacity: 0 }}
+          />
         </>
       )}
     </div>
@@ -798,7 +849,9 @@ function CardFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-grou
  * transparent body, and a path badge astride the top edge that collapses a long
  * path to `first/…/last` and expands on click.
  */
-function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-group'>>) {
+function BadgeFrame(
+  props: NodeProps<Node<SubsystemGroupNodeData, "subsystem-group">>,
+) {
   const { theme } = useTheme();
   const { data, width, height, selected } = props as unknown as {
     data: SubsystemGroupNodeData;
@@ -811,7 +864,8 @@ function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-gro
   // (directory, or a module whose key names a folder) share one neutral hue;
   // everything else hashes per key.
   const color =
-    data.color ?? (isFolderFrame(region) ? FOLDER_FRAME_COLOR : packageColor(region.key));
+    data.color ??
+    (isFolderFrame(region) ? FOLDER_FRAME_COLOR : packageColor(region.key));
   const dimmed = data.dimmed === true;
   const hidden = (data as { hidden?: boolean }).hidden === true;
   // Label is the region identity alone (the path). Kind is carried by the
@@ -819,7 +873,10 @@ function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-gro
   const label = region.label;
   const [expandedLabel, setExpandedLabel] = useState<string | null>(null);
   const expanded = expandedLabel === label;
-  const availableBadgeWidth = Math.max(0, (width ?? 400) - MODULE_BADGE_INSET * 2 - 4);
+  const availableBadgeWidth = Math.max(
+    0,
+    (width ?? 400) - MODULE_BADGE_INSET * 2 - 4,
+  );
   const collapsedLabel = moduleBadgeLabel(label, availableBadgeWidth);
   // A module badge is collapsible while something collapsed, and stays
   // togglable while expanded (so the full path can collapse back).
@@ -827,57 +884,71 @@ function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-gro
   // Hover affords clickability by revealing more of the path — the badge
   // widens to fit real text (never stretched), hinting before the click.
   const [hover, setHover] = useState(false);
-  const hoveredLabel = canToggle ? moduleBadgeHoverLabel(label, availableBadgeWidth) : label;
+  const hoveredLabel = canToggle
+    ? moduleBadgeHoverLabel(label, availableBadgeWidth)
+    : label;
   const badgeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
   // Code folders stay dashed until selected; the body is transparent so nested
   // frames don't stack washes.
-  const frameStyle = selected ? 'solid' : 'dashed';
+  const frameStyle = selected ? "solid" : "dashed";
 
   return (
     <div
       style={{
-        position: 'relative',
+        position: "relative",
         width: width ?? 400,
         height: height ?? 300,
-        boxSizing: 'border-box',
+        boxSizing: "border-box",
         borderRadius: 12,
         border: `2px ${frameStyle} ${color}`,
-        background: 'transparent',
+        background: "transparent",
         opacity: hidden ? 0 : dimmed ? 0.35 : 1,
-        transition: 'opacity 150ms ease',
-        pointerEvents: 'none',
+        transition: "opacity 150ms ease",
+        pointerEvents: "none",
       }}
     >
       <div
         className="nodrag nopan"
-        role={canToggle ? 'button' : undefined}
+        role={canToggle ? "button" : undefined}
         tabIndex={canToggle && !hidden ? 0 : undefined}
         aria-expanded={canToggle ? expanded : undefined}
-        aria-label={canToggle ? `${expanded ? 'Collapse' : 'Expand'} module path: ${label}` : undefined}
+        aria-label={
+          canToggle
+            ? `${expanded ? "Collapse" : "Expand"} module path: ${label}`
+            : undefined
+        }
         onMouseEnter={canToggle ? () => setHover(true) : undefined}
         onMouseLeave={canToggle ? () => setHover(false) : undefined}
-        onClick={canToggle ? (event) => {
-          event.stopPropagation();
-          setExpandedLabel(expanded ? null : label);
-        } : undefined}
-        onKeyDown={canToggle ? (event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            event.stopPropagation();
-            setExpandedLabel(expanded ? null : label);
-          } else if (event.key === 'Escape' && expanded) {
-            event.stopPropagation();
-            setExpandedLabel(null);
-          }
-        } : undefined}
+        onClick={
+          canToggle
+            ? (event) => {
+                event.stopPropagation();
+                setExpandedLabel(expanded ? null : label);
+              }
+            : undefined
+        }
+        onKeyDown={
+          canToggle
+            ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setExpandedLabel(expanded ? null : label);
+                } else if (event.key === "Escape" && expanded) {
+                  event.stopPropagation();
+                  setExpandedLabel(null);
+                }
+              }
+            : undefined
+        }
         style={{
-          position: 'absolute',
+          position: "absolute",
           // Centred astride the top edge like component badges. Always set
           // left/transform explicitly — React Flow reuses group DOM nodes and
           // `undefined` does not clear a prior value.
           top: 0,
           left: 12,
-          transform: 'translateY(-50%)',
+          transform: "translateY(-50%)",
           zIndex: canToggle ? 10 : undefined,
           // Width is explicit while collapsible so hover-reveal of more path
           // text animates; the cap keeps both states inside the frame.
@@ -885,13 +956,16 @@ function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-gro
             canToggle && !expanded
               ? hover
                 ? Math.min(availableBadgeWidth, moduleBadgeWidth(hoveredLabel))
-                : Math.min(availableBadgeWidth, moduleBadgeWidth(collapsedLabel))
+                : Math.min(
+                    availableBadgeWidth,
+                    moduleBadgeWidth(collapsedLabel),
+                  )
               : undefined,
-          transition: 'width 140ms ease, box-shadow 120ms ease',
-          cursor: canToggle ? 'pointer' : undefined,
+          transition: "width 140ms ease, box-shadow 120ms ease",
+          cursor: canToggle ? "pointer" : undefined,
           // The trailing halo squares the rounded corners back off in the fill
           // colour, so an edge crossing a corner can't show through the notch.
-          boxShadow: `${canToggle && hover ? `0 2px 10px ${color}55, ` : ''}0 0 0 1.5px ${badgeBg}`,
+          boxShadow: `${canToggle && hover ? `0 2px 10px ${color}55, ` : ""}0 0 0 1.5px ${badgeBg}`,
           fontFamily: theme.fonts.monospace,
           fontSize: theme.fontSizes[3],
           fontWeight: 700,
@@ -900,12 +974,12 @@ function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-gro
           background: badgeBg,
           border: `2px solid ${color}`,
           borderRadius: 4,
-          padding: '3px 9px',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          boxSizing: 'border-box',
-          pointerEvents: hidden ? 'none' : 'auto',
+          padding: "3px 9px",
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          boxSizing: "border-box",
+          pointerEvents: hidden ? "none" : "auto",
           // Cap the collapsed badge at the frame's inner width so it never
           // spills past the module — it gets the `…`/click-to-expand treatment
           // instead. Expanding lifts the cap so the full path grows the badge
@@ -914,7 +988,7 @@ function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-gro
         }}
       >
         {canToggle ? (
-          <span style={{ whiteSpace: 'nowrap' }}>
+          <span style={{ whiteSpace: "nowrap" }}>
             {expanded ? label : hover ? hoveredLabel : collapsedLabel}
           </span>
         ) : (
@@ -926,9 +1000,9 @@ function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-gro
       {data.issue && ISSUE_KIND_ICON[data.issue.kind] && (
         <IssueChip
           color={
-            data.issue.severity === 'error'
-              ? (theme.colors.error ?? '#e5534b')
-              : (theme.colors.warning ?? '#d4a017')
+            data.issue.severity === "error"
+              ? (theme.colors.error ?? "#e5534b")
+              : (theme.colors.warning ?? "#d4a017")
           }
           Icon={ISSUE_KIND_ICON[data.issue.kind]!}
           count={data.issue.count}
@@ -942,12 +1016,12 @@ function BadgeFrame(props: NodeProps<Node<SubsystemGroupNodeData, 'subsystem-gro
  *  each opacity gets its own SVG marker id — path `opacity` leaks across every
  *  edge that shares a `url(#marker)` (the focused edge's arrowhead dims). */
 export function hexWithAlpha(hex: string, alpha: number): string {
-  const raw = hex.replace('#', '');
-  const full = raw.length === 3 ? [...raw].map((c) => c + c).join('') : raw;
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? [...raw].map((c) => c + c).join("") : raw;
   if (!/^[0-9a-fA-F]{6}$/.test(full)) return hex;
   const a = Math.round(Math.min(1, Math.max(0, alpha)) * 255)
     .toString(16)
-    .padStart(2, '0');
+    .padStart(2, "0");
   return `#${full}${a}`;
 }
 
@@ -1036,21 +1110,19 @@ export function SubsystemEdge({
   data,
   markerEnd,
 }: EdgeProps<SubsystemGraphEdge>) {
-  const path = data?.elkPath ?? '';
-  const mechanism = data?.mechanism ?? 'uses';
+  const path = data?.elkPath ?? "";
+  const mechanism = data?.mechanism ?? "uses";
   // Color + dash resolve from provenance: subsystem mechanisms use the
   // MECHANISM_* tables, graphify-native relations use the separate
   // GRAPHIFY_RELATION_* palette (see edgeColor / edgeStrokeStyle).
   const edgeRef = { mechanism, provenance: data?.provenance };
   const ghost = data?.ghost === true;
   const proposed = data?.proposed === true;
-  const color = proposed
-    ? HOST_PROPOSAL_COLOR
-    : edgeColor(edgeRef);
+  const color = proposed ? HOST_PROPOSAL_COLOR : edgeColor(edgeRef);
   // Dash style encodes provenance (graphify) and relationship kind (dashed =
   // inverted-control or observational: hierarchy, registration, watches).
   // Host-local proposal/previous-state edges are dashed too.
-  const isDashed = proposed || ghost || edgeStrokeStyle(edgeRef) === 'dashed';
+  const isDashed = proposed || ghost || edgeStrokeStyle(edgeRef) === "dashed";
   const dimmed = data?.dimmed === true;
   // Dim the stroke by color, never via path `opacity`. SVG markers are shared
   // by id; opacity on the referencing path paints every arrowhead that uses
@@ -1082,11 +1154,10 @@ export function SubsystemEdge({
         fill="none"
         stroke={stroke}
         strokeWidth={ghost || proposed ? 1 : 1.5}
-        strokeDasharray={isDashed ? '6 4' : undefined}
+        strokeDasharray={isDashed ? "6 4" : undefined}
         markerEnd={markerEnd}
-        style={{ pointerEvents: 'none' }}
+        style={{ pointerEvents: "none" }}
       />
     </>
   );
 }
-
