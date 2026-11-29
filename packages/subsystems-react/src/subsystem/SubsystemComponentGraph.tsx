@@ -447,6 +447,19 @@ export interface SubsystemComponentGraphProps {
    */
   onTrailStepHover?: (ref: { trailId: string; stepIndex: number } | null) => void;
   /**
+   * Reports the trail under the pointer in the Trails panel — its header row or
+   * one of its steps — and `null` when the pointer leaves. Unlike
+   * `onTrailStepHover`, a whole-flow hover is reported too.
+   */
+  onTrailHover?: (trailId: string | null) => void;
+  /**
+   * Host-driven emphasis, the way hovering a trail does it: these trails' edges
+   * and components stay bright and everything else dims, and the Trails panel
+   * dims the other rows. It never moves the camera or changes selection, and
+   * the graph's own trail hover wins while it lasts. Empty or absent = none.
+   */
+  highlightedTrailIds?: ReadonlySet<string>;
+  /**
    * Called with the next trail order after a drag in the sidebar's
    * flows panel. When set, each row grows a drag grip and a drop emits the
    * reordered array — the host owns persisting it (the graph stays controlled
@@ -863,7 +876,7 @@ interface InnerProps extends SubsystemComponentGraphProps {
   onSidebarTrailChange: (trailId: string | null) => void;
 }
 
-function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, persistKey, liveEvents, agentsPanel }: InnerProps) {
+function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, persistKey, liveEvents, agentsPanel }: InnerProps) {
   const { theme } = useTheme();
   const { fitView, fitBounds, setViewport } = useReactFlow();
   const flowWidth = useStore((state) => state.width);
@@ -2266,6 +2279,37 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     }
     return ids.size > 0 ? ids : null;
   }, [trails, hoveredTrailStep]);
+  // Host-driven emphasis (`highlightedTrailIds`): the same bright set a trail hover
+  // builds, but for several trails and without the camera following it.
+  const externalHighlightEdgeIds = useMemo(() => {
+    if (!highlightedTrailIds || highlightedTrailIds.size === 0 || !trails) return null;
+    const ids = new Set<string>();
+    for (const tl of trails) {
+      if (!highlightedTrailIds.has(tl.id)) continue;
+      for (const s of tl.steps) ids.add(trailStepGraphEdgeId(s));
+      for (const g of linkedEdgeIdsByTrail.get(tl.id) ?? []) ids.add(g);
+    }
+    return ids.size > 0 ? ids : null;
+  }, [trails, highlightedTrailIds, linkedEdgeIdsByTrail]);
+  const externalHighlightNodeIds = useMemo(
+    () => endpointsOf(externalHighlightEdgeIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseEdges, externalHighlightEdgeIds],
+  );
+  const externalHighlightAliases = useMemo(() => {
+    if (!highlightedTrailIds || highlightedTrailIds.size === 0 || !trails) return null;
+    const ids = new Set<string>();
+    for (const tl of trails) {
+      if (!highlightedTrailIds.has(tl.id)) continue;
+      for (const s of tl.steps) {
+        ids.add(s.from);
+        ids.add(s.to);
+      }
+    }
+    return ids.size > 0 ? ids : null;
+  }, [trails, highlightedTrailIds]);
+  /** A real trail hover wins over the host's emphasis while it lasts. */
+  const spotlightAliases = hoverTrailAliases ?? externalHighlightAliases;
   const aliasToComponent = useMemo(
     () => new Map(components.map((c) => [c.alias, c])),
     [components],
@@ -2314,14 +2358,14 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         // spotlight member as well as a bright set: without an expanded flow
         // there is no opened set, so dimming has to be driven from the
         // participants or nothing outside the focused step would dim.
-        const dimSource = previewNodeIds ?? brightNodeIds ?? issueFocusNodeIds;
+        const dimSource = previewNodeIds ?? externalHighlightNodeIds ?? brightNodeIds ?? issueFocusNodeIds;
         // Hover keeps a container bright when any of its contents is in the
         // hovered trail — read off component membership so nesting is
         // transitive and internally-folded trails still count.
-        const touchesHover = regionTouchesTrailAliases(region, hoverTrailAliases, aliasToComponent);
+        const touchesHover = regionTouchesTrailAliases(region, spotlightAliases, aliasToComponent);
         const inSpotlight =
           memberAliases.some((alias) => dimSource?.has(alias) === true) || touchesHover;
-        const anySpotlight = dimSource != null || hoverTrailAliases != null;
+        const anySpotlight = dimSource != null || spotlightAliases != null;
         const { hidden, dimmed } = flowNodeVisibility({
           inOpened: memberAliases.some((alias) => openedNodeIds?.has(alias) === true),
           inSelected: memberAliases.some((alias) => brightNodeIds?.has(alias) === true),
@@ -2365,14 +2409,14 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       const isSelected = selected?.alias !== undefined && comp?.alias === selected.alias;
       // `brightNodeIds` (the focused step's endpoints) is a spotlight member as
       // well as a bright set — see the group branch above.
-      const dimSource = previewNodeIds ?? brightNodeIds ?? issueFocusNodeIds;
+      const dimSource = previewNodeIds ?? externalHighlightNodeIds ?? brightNodeIds ?? issueFocusNodeIds;
       const flowVisibility = flowNodeVisibility({
         inOpened: openedNodeIds?.has(n.id) === true,
         inSelected: brightNodeIds?.has(n.id) === true,
-        inSpotlight: dimSource?.has(n.id) === true || (hoverTrailAliases?.has(n.id) === true),
+        inSpotlight: dimSource?.has(n.id) === true || (spotlightAliases?.has(n.id) === true),
         anyOpened: openedNodeIds != null,
         anySelected: brightNodeIds != null,
-        anySpotlight: dimSource != null || hoverTrailAliases != null,
+        anySpotlight: dimSource != null || spotlightAliases != null,
       });
       // A removed ghost is never hidden by flow focus — the whole point is to
       // keep it visible as a dim record of what the agent took out.
@@ -2410,7 +2454,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         },
       };
     });
-  }, [xyflowNodesBase, openFile, selected, focusNodeIds, openedNodeIds, brightNodeIds, previewNodeIds, hoverTrailAliases, aliasToComponent, issueFocusNodeIds, issueBadgeByAlias, regionIssueByNodeId, boundaryColors, proposedComponentAliases, workingComponentAliases, removedComponentAliases, toggleCollapsed]);
+  }, [xyflowNodesBase, openFile, selected, focusNodeIds, openedNodeIds, brightNodeIds, previewNodeIds, externalHighlightNodeIds, spotlightAliases, aliasToComponent, issueFocusNodeIds, issueBadgeByAlias, regionIssueByNodeId, boundaryColors, proposedComponentAliases, workingComponentAliases, removedComponentAliases, toggleCollapsed]);
 
   const baseNodesKey = useMemo(() => nodes.map((n) => n.id).sort().join(','), [nodes]);
   const baseEdgesKey = useMemo(
@@ -2453,7 +2497,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     };
     const inSet = (set: ReadonlySet<string> | null | undefined, e: Edge): boolean =>
       set != null && edgeMatches(set, e);
-    if (openedEdgeIds || focusEdgeIds || previewEdgeIds || issueFocusEdgeIds) {
+    if (openedEdgeIds || focusEdgeIds || previewEdgeIds || externalHighlightEdgeIds || issueFocusEdgeIds) {
       return baseEdges.map((e) => {
         const ghost = ghostEdgeIds.has(e.id);
         const proposed = !ghost && proposedEdgeIds.has(e.id);
@@ -2463,7 +2507,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           anyOpened: openedEdgeIds != null,
           anySelected: focusEdgeIds != null,
         });
-        const dimSource = previewEdgeIds ?? issueFocusEdgeIds;
+        const dimSource = previewEdgeIds ?? externalHighlightEdgeIds ?? issueFocusEdgeIds;
         const dimmed = dimSource
           ? vis.hidden || !inSet(dimSource, e)
           : vis.dimmed || ghost;
@@ -2496,7 +2540,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         hidden: !edgeInView(e),
       };
     });
-  }, [baseEdges, selectedEdgeId, openedEdgeIds, focusEdgeIds, previewEdgeIds, issueFocusEdgeIds, resolvedEdgeView, ghostEdgeIds, proposedEdgeIds]);
+  }, [baseEdges, selectedEdgeId, openedEdgeIds, focusEdgeIds, previewEdgeIds, externalHighlightEdgeIds, issueFocusEdgeIds, resolvedEdgeView, ghostEdgeIds, proposedEdgeIds]);
 
   // Gated on layoutReady so the pre-reveal Pass 1 swap never flashes a count.
   const unroutedIds = useMemo(
@@ -3008,7 +3052,8 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     setSelectedEdgeId(null);
     setHoveredTrailStep(null);
     onTrailStepHover?.(null);
-  }, [filesActive, clearTrailFocus, onTrailStepHover, sidebarTrail]);
+    onTrailHover?.(null);
+  }, [filesActive, clearTrailFocus, onTrailStepHover, onTrailHover, sidebarTrail]);
 
   // Host deep-link: opening the graph from a trail row selects that
   // flow — expand its steps and focus its edges.
@@ -3746,6 +3791,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       focusedTrailId={sidebarTrail?.id ?? focusedTrailId}
       focusedStepIndex={!sidebarTrail || focusedTrailId === sidebarTrail.id ? focusedStepIndex : null}
       proposedTrailIds={proposedTrailIds}
+      highlightedTrailIds={highlightedTrailIds}
       proposedStepKeys={proposedStepKeys}
       focusedVariationStepIndexes={panelFocusedVariationStepIndexes}
       stepNumberLabels={panelStepNumberLabels}
@@ -3760,15 +3806,18 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         cancelPendingHoverLeave();
         setHoveredTrailStep({ trailId: tl.id, stepIndex: i });
         onTrailStepHover?.({ trailId: tl.id, stepIndex: i });
+        onTrailHover?.(tl.id);
       }}
       onHoverFlow={(tl) => {
         cancelPendingHoverLeave();
         setHoveredTrailStep({ trailId: tl.id, stepIndex: null });
         onTrailStepHover?.(null);
+        onTrailHover?.(tl.id);
       }}
       onLeaveStep={() => {
         scheduleHoverLeave(hoveredTrailStep);
         onTrailStepHover?.(null);
+        onTrailHover?.(null);
       }}
       onReorder={onReorderTrails}
       componentByAlias={componentByAlias}

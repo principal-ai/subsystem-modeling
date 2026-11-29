@@ -523,3 +523,35 @@ describe('TrailsPanel step emphasis', () => {
     expect(queryByTitle('Key step')).toBeNull();
   });
 });
+
+describe('TrailsPanel host emphasis', () => {
+  /** Opacity of the row that contains `el`: the nearest ancestor that sets one. */
+  function rowOpacity(el: HTMLElement): string {
+    let node: HTMLElement | null = el;
+    while (node && node.style.opacity === '') node = node.parentElement;
+    return node?.style.opacity ?? '';
+  }
+
+  test('rows outside highlightedTrailIds recede; highlighted rows stay full', () => {
+    const { getByText } = renderPanel({
+      trails: [trails[0]!, usesTrail],
+      expandedTrails: new Set(),
+      highlightedTrailIds: new Set(['auth-flow']),
+    });
+    expect(rowOpacity(getByText('Auth flow'))).toBe('1');
+    expect(rowOpacity(getByText('Uses flow'))).toBe('0.35');
+  });
+
+  test('an empty or absent set highlights nothing, so no row recedes', () => {
+    for (const highlightedTrailIds of [new Set<string>(), undefined]) {
+      const { getByText, unmount } = renderPanel({
+        trails: [trails[0]!, usesTrail],
+        expandedTrails: new Set(),
+        highlightedTrailIds,
+      });
+      expect(rowOpacity(getByText('Auth flow'))).toBe('1');
+      expect(rowOpacity(getByText('Uses flow'))).toBe('1');
+      unmount();
+    }
+  });
+});

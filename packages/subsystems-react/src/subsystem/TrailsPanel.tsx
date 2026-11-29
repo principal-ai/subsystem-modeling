@@ -791,6 +791,11 @@ export interface TrailsPanelProps {
   detailContent?: ReactNode;
   /** Host-local trails awaiting confirmation; their icons use proposal color. */
   proposedTrailIds?: Set<string>;
+  /**
+   * Host-driven emphasis: when set (and non-empty), rows for trails outside it
+   * recede. Rows are never hidden or reordered.
+   */
+  highlightedTrailIds?: ReadonlySet<string>;
   /** Host-local steps awaiting confirmation, keyed by `emphasisKey`. */
   proposedStepKeys?: Set<string>;
   /** Step indexes that belong to one focused variation group, by trail id. */
@@ -828,6 +833,7 @@ export function TrailsPanel({
   drilldown = false,
   detailContent,
   proposedTrailIds,
+  highlightedTrailIds,
   proposedStepKeys,
   focusedVariationStepIndexes,
   stepNumberLabels,
@@ -947,7 +953,11 @@ export function TrailsPanel({
             onDrop={reorderable ? handleDrop : undefined}
             style={{
               position: 'relative',
-              opacity: isDragging ? 0.45 : 1,
+              opacity: isDragging
+                ? 0.45
+                : highlightedTrailIds && highlightedTrailIds.size > 0 && !highlightedTrailIds.has(tl.id)
+                  ? 0.35
+                  : 1,
               transition: 'opacity 120ms ease',
             }}
           >
