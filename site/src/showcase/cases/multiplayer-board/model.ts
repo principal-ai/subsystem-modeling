@@ -136,7 +136,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "upsertShape",
-        "annotation": "Local pointer-up becomes a Convex mutation."
+        "annotation": "Local pointer-up becomes a Convex mutation.",
+        "site": {
+          "symbol": "onStroke",
+          "span": {
+            "startLine": 16,
+            "endLine": 23,
+            "contentHash": "a8792b416aea8778bba6f6062adead10"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "upsert-shape",
@@ -170,7 +179,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "useQuery(listShapes)",
-        "annotation": "Same query subscription every client holds open."
+        "annotation": "Same query subscription every client holds open.",
+        "site": {
+          "symbol": "BoardPage",
+          "span": {
+            "startLine": 11,
+            "endLine": 40,
+            "contentHash": "7530e52da6118d47498e92b75f2e5099"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "list-shapes",
@@ -204,7 +222,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "usePresence",
-        "annotation": "Board mounts the presence hook alongside shapes."
+        "annotation": "Board mounts the presence hook alongside shapes.",
+        "site": {
+          "symbol": "BoardPage",
+          "span": {
+            "startLine": 11,
+            "endLine": 40,
+            "contentHash": "7530e52da6118d47498e92b75f2e5099"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "use-presence",
@@ -218,7 +245,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "updatePresence",
-        "annotation": "Pointer moves publish local cursor position."
+        "annotation": "Pointer moves publish local cursor position.",
+        "site": {
+          "symbol": "onMove",
+          "span": {
+            "startLine": 15,
+            "endLine": 17,
+            "contentHash": "7dd4c7a3dd0f85bdb215033f6aab23c8"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "update-presence",
@@ -246,7 +282,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "useQuery(listPresence)",
-        "annotation": "Peers arrive through the reactive presence query."
+        "annotation": "Peers arrive through the reactive presence query.",
+        "site": {
+          "symbol": "usePresence",
+          "span": {
+            "startLine": 10,
+            "endLine": 23,
+            "contentHash": "4d09c80cd89b6a84bbdc4db983a40739"
+          },
+          "construct": "function"
+        }
       }
     ]
   }
@@ -255,4 +300,4 @@ export const trails = [
 export const title = 'Multiplayer whiteboard';
 
 export const description =
-  'Excalidraw-style Next.js board backed by **Convex**: local strokes upsert shapes, peers see them via reactive queries, and presence tracks live cursors. Open **Trails** for draw / remote update / presence.';
+  'Excalidraw-style Next.js board on **Convex**: strokes upsert shapes, peers see them via reactive queries, and presence tracks live cursors. Open **Trails**.';

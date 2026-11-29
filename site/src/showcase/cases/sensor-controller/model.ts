@@ -110,7 +110,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "sensor.read",
-        "annotation": "One tick starts with a fresh sample."
+        "annotation": "One tick starts with a fresh sample.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 10,
+            "endLine": 23,
+            "contentHash": "dc382bf1f0642516bd7465ea8d0522cd"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "sensor",
@@ -138,7 +147,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "control.decide",
-        "annotation": "Pure decision — Heat / Cool / Off."
+        "annotation": "Pure decision — Heat / Cool / Off.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 10,
+            "endLine": 23,
+            "contentHash": "dc382bf1f0642516bd7465ea8d0522cd"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "main",
@@ -152,7 +170,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "actuator.apply",
-        "annotation": "Drive outputs for this tick."
+        "annotation": "Drive outputs for this tick.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 10,
+            "endLine": 23,
+            "contentHash": "dc382bf1f0642516bd7465ea8d0522cd"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "actuator",
@@ -186,21 +213,39 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "sensor.read",
-        "annotation": "Sample comes in cold."
+        "annotation": "Sample comes in cold.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 10,
+            "endLine": 23,
+            "contentHash": "dc382bf1f0642516bd7465ea8d0522cd"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "main",
         "to": "control-logic",
         "mechanism": "calls",
-        "file": "src/control.cpp",
+        "file": "src/main.cpp",
         "span": {
-          "startLine": 4,
-          "endLine": 4,
-          "contentHash": "75efa18e1e300900bc1a0f12cf357c9c"
+          "startLine": 20,
+          "endLine": 20,
+          "contentHash": "0c1bd320ba4ca1214bda11b3b477c658"
         },
         "purl": PURL,
-        "symbol": "decide",
-        "annotation": "celsius < kLow → Command::Heat."
+        "symbol": "control.decide",
+        "annotation": "celsius < kLow → decide returns Command::Heat.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 10,
+            "endLine": 23,
+            "contentHash": "dc382bf1f0642516bd7465ea8d0522cd"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "main",
@@ -214,7 +259,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "actuator.apply",
-        "annotation": "Apply Heat for this tick."
+        "annotation": "Apply Heat for this tick.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 10,
+            "endLine": 23,
+            "contentHash": "dc382bf1f0642516bd7465ea8d0522cd"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "actuator",

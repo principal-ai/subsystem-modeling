@@ -87,7 +87,8 @@ export function MaintainerReference() {
               source or in the graphify cache. Counts toward{' '}
               <em>verification failed</em>. Studio Maintain runs a{' '}
               <strong>fixer</strong> (<em>construct-fixer</em>,{' '}
-              <em>package-module-fixer</em>).
+              <em>package-module-fixer</em>) — except trail-step errors, which
+              go to <em>trail-verifier</em>.
             </p>
           </div>
           <div>

@@ -133,7 +133,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "getNotes().observe",
-        "annotation": "Activity observes LiveData from the ViewModel."
+        "annotation": "Activity observes LiveData from the ViewModel.",
+        "site": {
+          "symbol": "MainActivity.onCreate",
+          "span": {
+            "startLine": 17,
+            "endLine": 28,
+            "contentHash": "7c65987fd268da45e3bb327cd424a1f9"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-view-model",
@@ -147,7 +156,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "observeNotes",
-        "annotation": "ViewModel forwards to the repository."
+        "annotation": "ViewModel forwards to the repository.",
+        "site": {
+          "symbol": "NotesViewModel.getNotes",
+          "span": {
+            "startLine": 21,
+            "endLine": 23,
+            "contentHash": "4195a2e6172d35ceac59252c4cf51e56"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-repository",
@@ -161,7 +179,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "observeAll",
-        "annotation": "Repository reads through the DAO — not the Activity."
+        "annotation": "Repository reads through the DAO — not the Activity.",
+        "site": {
+          "symbol": "NotesRepository.observeNotes",
+          "span": {
+            "startLine": 21,
+            "endLine": 23,
+            "contentHash": "25f0c580d127bf84dc8b469464703984"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "note-dao",
@@ -195,7 +222,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "addNote",
-        "annotation": "Click handler → ViewModel only."
+        "annotation": "Click handler → ViewModel only.",
+        "site": {
+          "symbol": "MainActivity.onCreate",
+          "span": {
+            "startLine": 17,
+            "endLine": 28,
+            "contentHash": "7c65987fd268da45e3bb327cd424a1f9"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-view-model",
@@ -209,7 +245,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "insert",
-        "annotation": "ViewModel validates, then repository insert."
+        "annotation": "ViewModel validates, then repository insert.",
+        "site": {
+          "symbol": "NotesViewModel.addNote",
+          "span": {
+            "startLine": 25,
+            "endLine": 28,
+            "contentHash": "a5d16b64eb1dd7aa3d007b0b810e0a9a"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-repository",
@@ -223,7 +268,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "insert",
-        "annotation": "Repository owns the write."
+        "annotation": "Repository owns the write.",
+        "site": {
+          "symbol": "NotesRepository.insert",
+          "span": {
+            "startLine": 25,
+            "endLine": 27,
+            "contentHash": "1b1639c999518d7aae0c7b837ed2fdbd"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "note-dao",
@@ -257,7 +311,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "refreshFromNetwork",
-        "annotation": "Pull-to-refresh style intent."
+        "annotation": "Pull-to-refresh style intent.",
+        "site": {
+          "symbol": "NotesViewModel.refresh",
+          "span": {
+            "startLine": 30,
+            "endLine": 32,
+            "contentHash": "2c6d83df23c3e056ee77211bf87e0e8a"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-repository",
@@ -271,7 +334,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "fetchNotes",
-        "annotation": "Network before touching Room."
+        "annotation": "Network before touching Room.",
+        "site": {
+          "symbol": "NotesRepository.refreshFromNetwork",
+          "span": {
+            "startLine": 29,
+            "endLine": 32,
+            "contentHash": "4bffc9c079ede85ba6e3dff33620c9a0"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-api",
@@ -285,7 +357,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "fetchNotes",
-        "annotation": "HTTP to the notes backend."
+        "annotation": "HTTP to the notes backend.",
+        "site": {
+          "symbol": "NotesApi.fetchNotes",
+          "span": {
+            "startLine": 8,
+            "endLine": 11,
+            "contentHash": "3c826ba59fe1eacda6c76dbc0a8127f6"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-repository",
@@ -299,7 +380,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "replaceAll",
-        "annotation": "Replace local cache with remote payload."
+        "annotation": "Replace local cache with remote payload.",
+        "site": {
+          "symbol": "NotesRepository.refreshFromNetwork",
+          "span": {
+            "startLine": 29,
+            "endLine": 32,
+            "contentHash": "4bffc9c079ede85ba6e3dff33620c9a0"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "note-dao",

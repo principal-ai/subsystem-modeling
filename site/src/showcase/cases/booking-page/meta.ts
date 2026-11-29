@@ -3,7 +3,7 @@ import type { ShowcaseCaseMeta } from '../types';
 export const meta: ShowcaseCaseMeta = {
   id: 'booking-page',
   shortTitle: 'Booking page',
-  blurb: 'Calendly-style scheduler with PostHog on book and cancel.',
+  blurb: 'Calendly-style scheduler with PostHog on booking.',
   stack: 'TypeScript',
   axes: ['job', 'insight'],
   complexity: 'medium',

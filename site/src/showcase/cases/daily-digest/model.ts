@@ -110,7 +110,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "fetchPage",
-        "annotation": "Cron invoked main — first hop is the network fetch."
+        "annotation": "Cron invoked main — first hop is the network fetch.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 16,
+            "endLine": 21,
+            "contentHash": "5e56bf6276fc27a5cd0b015404bb2cc6"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "fetch-page",
@@ -138,7 +147,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "parseHeadlines",
-        "annotation": "Turn raw HTML into a short list of strings."
+        "annotation": "Turn raw HTML into a short list of strings.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 16,
+            "endLine": 21,
+            "contentHash": "5e56bf6276fc27a5cd0b015404bb2cc6"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "daily-digest-main",
@@ -152,7 +170,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "writeDigest",
-        "annotation": "Persist today’s headlines as the run’s side effect."
+        "annotation": "Persist today’s headlines as the run’s side effect.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 16,
+            "endLine": 21,
+            "contentHash": "5e56bf6276fc27a5cd0b015404bb2cc6"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "write-digest",

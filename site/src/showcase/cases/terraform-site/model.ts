@@ -91,7 +91,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "module \"site\"",
-        "annotation": "Root invokes the child module."
+        "annotation": "Root invokes the child module.",
+        "site": {
+          "symbol": "module.site",
+          "span": {
+            "startLine": 2,
+            "endLine": 6,
+            "contentHash": "9d1891fcd5162ebc9dbbc6eabdc0708f"
+          },
+          "construct": "custom_entity"
+        }
       },
       {
         "from": "static-site",
@@ -133,7 +142,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "provider \"aws\"",
-        "annotation": "Provider authenticates calls to AWS."
+        "annotation": "Provider authenticates calls to AWS.",
+        "site": {
+          "symbol": "provider.aws",
+          "span": {
+            "startLine": 10,
+            "endLine": 12,
+            "contentHash": "94e1a76e971e28a723012efb6f9b53da"
+          },
+          "construct": "custom_entity"
+        }
       }
     ]
   }

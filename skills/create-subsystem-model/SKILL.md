@@ -110,7 +110,12 @@ npx -y @principal-ai/principal-studio-cli subsystem-model create --file model.js
           "purl": "pkg:github/principal-ai/subsystem-modeling#packages/subsystems-studio/src/bun/server-sessions.ts",  // required: file-anchored purl of the seam site; readers resolve the checkout from this
           // The seam's source span { startLine, endLine, contentHash } is captured
           // by verification, not hand-authored — see the step contract below.
-          "symbol": "probeOpencodeServer",         // optional frame label in Trails UI
+          "symbol": "probeOpencodeServer",         // required: frame name shown in the Trails list
+          "site": {                                // required for "calls": the enclosing caller construct
+            "symbol": "probeOpencodeServer",
+            "construct": "function",
+            "span": { "startLine": 114, "endLine": 143, "contentHash": "c67d18d41aec26f3064f8639defd6226" }  // full declaration range — hash it with the one-liner below
+          },
           "annotation": "Probe the server before listing sessions."  // optional codeview note
         }
       ]
@@ -231,8 +236,20 @@ readers. Anchor it right anyway.
 1. Lay components (+ optional `module` / `process` boundary frames).
 2. Name the trails the user cares about (titles humans will click).
 3. For each step, open the real glue file, find the call/emit/register site,
-   and record `{ from, to, mechanism, file, purl, symbol?, annotation? }`
+   and record `{ from, to, mechanism, file, purl, symbol, site?, annotation? }`
    where `purl` is the file-anchored purl of that glue file (`<repo-key>#<file>`).
+   Every `calls` step needs `site`: the declaration that contains the call
+   (`symbol`, optional `construct`, and a `span` covering the whole
+   declaration, first line to last). `create` rejects a `calls` step without
+   one. Compute the span's `contentHash` from the file (each line's trailing
+   whitespace trimmed, lines joined with `\n`, SHA-256, first 32 hex chars):
+
+   ```bash
+   node -e 'const [f,a,b]=process.argv.slice(1);const l=require("fs").readFileSync(f,"utf8").split(/\r?\n/).slice(a-1,b).map(s=>s.trimEnd()).join("\n");console.log(require("crypto").createHash("sha256").update(l).digest("hex").slice(0,32))' <file> <startLine> <endLine>
+   ```
+
+   If the call does not sit inside the `from` component's declaration, use
+   `uses` instead (see the containment rule above).
    The seam file does NOT need an owning component — that is exactly what the
    step `purl` is for.
    Default **on** for `annotation` when the step needs a human-readable
@@ -241,7 +258,7 @@ readers. Anchor it right anyway.
    non-empty, correct the site and update (Studio HTTP PUT while Studio is
    running, or recreate).
 
-Reference shape: `packages/subsystems-react/src/stories/Subsystem/ComponentGraph/Trails.stories.tsx`.
+Reference shape: `packages/subsystems-react/src/stories/Canvases/Subsystem/Trails.stories.tsx`.
 
 ## Closed vocabularies
 

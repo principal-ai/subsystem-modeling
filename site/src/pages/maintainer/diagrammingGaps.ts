@@ -88,11 +88,11 @@ export function getMaintainerProbeRegistry() {  // ← what Graphify sees
     id: 'closure-local-anchor',
     title: 'State with no Graphify-addressable declaration',
     symptom:
-      'Anchoring a component at a closure-local or private symbol yields a non-exact anchor, so no construct / signature check runs — it lands as a gap, never a confirmation.',
+      'Anchoring a component at a closure-local or private symbol yields a non-exact anchor, reported as symbol_unmatched (or symbol_ambiguous) — a hard failure — so no construct / signature check runs.',
     why:
-      'Anchoring matches Graphify definition nodes by symbol label; a `const` inside a factory has no node. Non-exact anchors are skipped before any construct check.',
+      'Anchoring matches Graphify definition nodes by symbol label; a `const` inside a factory has no node. Without an exact anchor there is nothing to run construct checks against.',
     today:
-      'Treated as unconfirmed. An agent can read the source, but the verifier does not yet consult augmentations for a non-exact anchor.',
+      'Counts toward Verification failed. An agent can read the source, but the verifier does not yet consult augmentations for a non-exact anchor.',
     pointsTo:
       'Agent confirmation for non-exact anchors — source-read authority where Graphify is structurally blind.',
     status: 'open',

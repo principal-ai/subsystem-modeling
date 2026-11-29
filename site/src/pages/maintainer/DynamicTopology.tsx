@@ -16,7 +16,8 @@ export function MaintainerDynamicTopology() {
           How constructs are arranged at runtime: deployment-unit membership via{' '}
           <em>process</em>. Unconfirmed claims never block publish. A runtime
           component (function, class, custom entity) must state its process; a
-          model that states it everywhere and disagrees nowhere is verified. Types
+          model is verified when it states it everywhere, disagrees nowhere, and
+          every process key is claimed by an accepted C4 container. Types
           are exempt — erased at compile time, and a shared type is often
           legitimately reachable from several processes at once. When a
           multi-member module nests under process, members must agree on process.

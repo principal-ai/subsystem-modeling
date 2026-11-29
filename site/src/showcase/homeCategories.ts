@@ -204,7 +204,7 @@ export const homeProgressionExamples: Record<string, HomeProgressionExample> = {
     copy: {
       constructs: {
         blurb: 'Start with the declarations on the booking path.',
-        description: 'Layer 1 — constructs only. No frames, no processes, no walks yet.',
+        description: 'Layer 1 — constructs only. No frames, no processes, no trails yet.',
       },
       'static-topology': {
         blurb: 'See the source modules each construct lives in.',
@@ -235,7 +235,7 @@ export const homeProgressionExamples: Record<string, HomeProgressionExample> = {
     copy: {
       constructs: {
         blurb: 'Start with the declarations on the request path.',
-        description: 'Layer 1 — constructs only. No frames, no processes, no walks yet.',
+        description: 'Layer 1 — constructs only. No frames, no processes, no trails yet.',
       },
       'static-topology': {
         blurb: 'Group routes and services by the source module that owns them.',

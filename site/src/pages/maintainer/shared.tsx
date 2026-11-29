@@ -48,7 +48,7 @@ export const VERDICTS = [
     id: 'failed',
     label: 'Verification failed',
     meaning:
-      'An audit ran and at least one check failed: missing file or symbol, construct/signature mismatch, stale declaration, and similar.',
+      'An audit ran and at least one check failed: missing file, unmatched or ambiguous symbol, construct/signature mismatch, a declaration span that could not be captured, an uncaptured trail step span or calls site, and similar.',
   },
   {
     id: 'partial',
@@ -60,7 +60,7 @@ export const VERDICTS = [
     id: 'fully',
     label: 'Fully verified',
     meaning:
-      'An audit ran. Nothing failed. Every applicable claim that could be confirmed was confirmed.',
+      'An audit ran. Nothing failed and no unconfirmed findings remain — including environment gaps such as a repo that is not cloned or a Graphify cache that is unavailable.',
   },
 ] as const
 
@@ -102,22 +102,52 @@ export const GRAPHIFY_CASES: AuditCase[] = [
   },
   {
     example: 'no symbol match',
-    meaning: 'Symbol’s definition was not in Graphify.',
+    meaning:
+      'Symbol’s definition was not in Graphify (symbol_unmatched). A broken claim — no construct or signature check runs.',
     outcome: 'issue',
     remediation: 'construct-fixer',
   },
   {
-    example: 'declaration line matches',
-    meaning: 'Stored declaration line hash still matches the live file.',
+    example: 'symbol ambiguous',
+    meaning:
+      'Several Graphify nodes match the symbol (symbol_ambiguous). construct-fixer picks the definition the model means.',
+    outcome: 'issue',
+    remediation: 'construct-fixer',
+  },
+  {
+    example: 'declaration span matches',
+    meaning:
+      'Stored declarationSpan content hash still matches the live file.',
     outcome: 'pass',
     remediation: 'none',
   },
   {
-    example: 'declaration line drifted',
+    example: 'declaration span moved',
     meaning:
-      'Declaration line moved or changed since last capture; Graphify still has an exact symbol match — Apply re-pins start line + hash.',
-    outcome: 'issue',
+      'Declaration span no longer matches source (construct_span_stale, info), but the construct only moved: Graphify has an exact match with the same content hash at a different start line — Apply re-pins the span.',
+    outcome: 'gap',
     remediation: 'deterministic',
+  },
+  {
+    example: 'declaration span changed',
+    meaning:
+      'Declaration span no longer matches source and its content changed (construct_span_stale, info). No one-click fix; construct-verifier re-reads the declaration.',
+    outcome: 'gap',
+    remediation: 'construct-verifier',
+  },
+  {
+    example: 'span derivable',
+    meaning:
+      'No span is stored, but tree-sitter can pin the declaration exactly (construct_span_capturable, info) — Apply adopts the derived span.',
+    outcome: 'gap',
+    remediation: 'deterministic',
+  },
+  {
+    example: 'span not capturable',
+    meaning:
+      'No span is stored and tree-sitter cannot derive one (construct_span_unconfirmed, error). construct-fixer reads source and proposes a span augmentation.',
+    outcome: 'issue',
+    remediation: 'construct-fixer',
   },
   {
     example: 'construct matches',
@@ -223,7 +253,7 @@ export const CONSTRUCT_DECLARATION_CASES: AuditCase[] = [
   {
     example: 'installed dependency path',
     meaning:
-      'Claimed file points into node_modules — an installed artifact whose layout depends on hoisting, not repo source. Reported by create/update and audit (third_party_path). Model the package as external with a pkg:npm purl and no file, or anchor the claim to the package’s real source.',
+      'Claimed file points into node_modules — an installed artifact whose layout depends on hoisting, not repo source. Create/update reject it, so the audit (third_party_path) only sees it on older stored models. Model the package as external with a pkg:npm purl and no file, or anchor the claim to the package’s real source.',
     outcome: 'gap',
     remediation: 'construct-verifier',
     snippet: `"file": "node_modules/left-pad/index.js"  // ← not repo source`,
@@ -240,14 +270,14 @@ export const PACKAGE_LAYER_CASES: AuditCase[] = [
   {
     example: 'package cache ready',
     meaning:
-      'Package-layers slot exists for this component’s purl at the current HEAD(+dirty) — same freshness bar as Graphify. Studio Package Layers tab Ensure builds it via codebase-composition.',
+      'Package-layers slot exists for this component’s purl at the current HEAD(+dirty) — same freshness bar as Graphify. Studio Package Layers tab Ensure builds it via codebase-composition. The cache ships today; the audit check is planned.',
     outcome: 'pass',
     remediation: 'none',
   },
   {
     example: 'purl matches discovery',
     meaning:
-      'Component purl repo key resolves to a package discovered under that checkout (manifest-bounded path). Confirms the repo/package identity used for multi-repo frames.',
+      'Component purl repo key resolves to a package discovered under that checkout (manifest-bounded path). Confirms the repo/package identity used for multi-repo frames. Planned.',
     outcome: 'pass',
     remediation: 'none',
     snippet: `{
@@ -279,7 +309,7 @@ export const PACKAGE_LAYER_CASES: AuditCase[] = [
   {
     example: 'multi-repo framing ready',
     meaning:
-      'Graph has 2+ distinct repo purls and each has a current package-layers (or at least a resolvable purl). Package frames can draw. Single-repo graphs skip package frames by design.',
+      'Graph has 2+ distinct repo purls and each has a current package-layers (or at least a resolvable purl). Package frames can draw. Single-repo graphs skip package frames by design. Planned.',
     outcome: 'pass',
     remediation: 'none',
   },
@@ -345,6 +375,18 @@ export const MAINTENANCE_AGENTS: MaintenanceAgent[] = [
         outcome: 'issue',
       },
       {
+        tag: 'symbol ambiguous',
+        meaning:
+          'Several Graphify nodes match the symbol — pick the definition the model means.',
+        outcome: 'issue',
+      },
+      {
+        tag: 'span not capturable',
+        meaning:
+          'No declaration span is stored and tree-sitter cannot derive one.',
+        outcome: 'issue',
+      },
+      {
         tag: 'construct ≠ inferred',
         meaning:
           'Graphify structure implies a different construct. Needs source judgment — inferred is a weak hint, not ground truth.',
@@ -372,6 +414,11 @@ export const MAINTENANCE_AGENTS: MaintenanceAgent[] = [
         tag: 'symbol / file identity fixed',
         meaning:
           'Propose corrected component.symbol or component.file when the mismatch is really pointing at the wrong declaration.',
+      },
+      {
+        tag: 'span captured (augmented)',
+        meaning:
+          'Read the declaration in source and propose a span augmentation (start/end line + content hash). Next audit treats the span as confirmed.',
       },
       {
         tag: 'component deprecated',
@@ -473,7 +520,7 @@ export const MODULE_MEMBERSHIP_CASES: AuditCase[] = [
   {
     example: 'module without file',
     meaning:
-      'module is set but file is empty on a non-external node — a hard containment failure (boundary_module_file_mismatch at error severity). package-module-fixer proposes file and/or clears module.',
+      'module is set but file is empty on a non-external node. Cross-field validation rejects this at create/update, so it is not an audit finding today; package-module-fixer only applies to older stored models that predate the rule.',
     outcome: 'issue',
     remediation: 'package-module-fixer',
     snippet: `{
@@ -519,16 +566,16 @@ export const PROCESS_BOUNDARY_CASES: AuditCase[] = [
   {
     example: 'process stated, no module',
     meaning:
-      'A runtime component states its process. Verified (process_claim) — the lane goes green without a module claim, which is what separates "process stated and nothing wrong" from "no process information at all" (grey).',
+      'A runtime component states its process (process_claim passes) — no module claim is needed, which is what separates "process stated and nothing wrong" from "no process information at all" (grey). The lane still goes green only once each process key is also claimed by an accepted C4 container (process_container).',
     outcome: 'pass',
     remediation: 'none',
     snippet: `{ "alias": "boot", "file": "src/host/main.ts", "process": "host" }
-// → dynamic topology verified`,
+// → process claim verified`,
   },
   {
     example: 'process missing',
     meaning:
-      'A function / class / custom entity states no process, and an accepted C4 container exists to assign one from. Unconfirmed (boundary_process_missing). runtime-topology-verifier proposes the process — but only to a container-verified key. Types (interface, type_alias), externals and stores are exempt.',
+      'A function / class / custom entity states no process, and an accepted C4 container exists to assign one from. Unconfirmed (boundary_process_missing). runtime-topology-verifier proposes the process — but only to a container-verified key. Only function, class and custom_entity components need a process; methods, types, enums, externals and stores are exempt.',
     outcome: 'gap',
     remediation: 'runtime-topology-verifier',
     snippet: `{ "alias": "boot", "file": "src/host/main.ts" }
@@ -574,7 +621,7 @@ export const MODULE_MEMBERSHIP_AGENTS: MaintenanceAgent[] = [
     name: 'package-module-fixer',
     runsOn: 'Module membership issues (after construct issues are clear)',
     summary:
-      'Hard containment failures only — module without file. Static topology (package/module), not process. Proposes file/module corrections; you confirm.',
+      'Hard containment failures only — module without file. Static topology (package/module), not process. Proposes file/module corrections; you confirm. Create/update now reject this case, so the agent only runs for older stored models.',
     reviews: [
       {
         tag: 'module without file',
@@ -698,29 +745,22 @@ export const TRAIL_MECHANICAL_CASES: AuditCase[] = [
   {
     example: 'site drifted',
     meaning:
-      'Step file:line moved, shifted, or was deleted. Often surfaces as out-of-range, blank line, or missing file — same family as declaration drift, but per step.',
+      'Step file:line moved, shifted, or was deleted. Surfaces as out-of-range, blank line, or missing file when the model is created or updated, and is stored on the model’s verification — not an audit finding.',
     outcome: 'issue',
     remediation: 'none',
   },
   {
     example: 'broken step endpoints',
     meaning:
-      'Step from/to names a component that was deleted or renamed. Can appear after nodes change without updating trails. Display edges for steps are derived — they stand on their own.',
+      'Step from/to names no component alias. Cross-field validation rejects this at create/update, so renaming or deleting a node means updating its trail steps in the same edit. Display edges for steps are derived — they stand on their own.',
     outcome: 'issue',
     remediation: 'none',
   },
   {
     example: 'missing / out-of-range site',
     meaning:
-      'Step file is gone under the repo root, or line is past EOF (or blank). Reported by create/update file verification.',
+      'Step file is gone under the repo root, or line is past EOF (or blank). Reported by create/update file verification, not by the audit.',
     outcome: 'issue',
-    remediation: 'none',
-  },
-  {
-    example: 'component unconnected',
-    meaning:
-      'A component appears in no trail step, as either from or to (component_unconnected, info). Add a trail if it takes part in this subsystem, or remove it if it is out of scope.',
-    outcome: 'neutral',
     remediation: 'none',
   },
 ]
@@ -741,8 +781,8 @@ export const TRAIL_STEP_CASES: AuditCase[] = [
   {
     example: 'call site not verified',
     meaning:
-      'No accepted callSite augmentation exists for this step (step_span_unconfirmed). trail-verifier reads the caller file, locates the call to the target symbol, and proposes a callSite augmentation.',
-    outcome: 'gap',
+      'The step has no captured span, either on the step or through an accepted callSite augmentation (step_span_unconfirmed, error — it counts toward Verification failed). trail-verifier reads the caller file, locates the call to the target symbol, and proposes a callSite augmentation.',
+    outcome: 'issue',
     remediation: 'trail-verifier',
     snippet: `{
   "from": "checkoutApi",
@@ -761,8 +801,8 @@ export const TRAIL_STEP_CASES: AuditCase[] = [
   {
     example: 'site construct not captured',
     meaning:
-      'A calls step has no site construct (step_site_unconfirmed). The portable schema requires one because calls claims the seam is housed by the caller. Run `subsystem-model backfill-sites <id> --apply` to pin every derivable site; steps without a seam span need the span captured first.',
-    outcome: 'gap',
+      'A calls step has no site construct (step_site_unconfirmed). The portable schema requires one because calls claims the seam is housed by the caller. It is an error, so it counts toward Verification failed. Run `subsystem-model backfill-sites <id> --apply` (or `--all`) with Studio running to pin every derivable site; steps without a seam span need the span captured first.',
+    outcome: 'issue',
     remediation: 'trail-verifier',
   },
   {
@@ -789,9 +829,9 @@ export const TRAIL_STEP_CASES: AuditCase[] = [
   {
     example: 'calls site outside source',
     meaning:
-      'A calls step’s site lives in a helper or child component, not the from component (step_site_outside_from). A calls edge means the source houses the call site; when it does not, the honest mechanism is uses (a logical dependency), or the caller must be modeled and from changed.',
+      'A calls step’s site lives in a helper or child component, not the from component (step_site_outside_from). A calls edge means the source houses the call site; when it does not, the honest mechanism is uses (a logical dependency), or the caller must be modeled and from changed. trail-verifier proposes mechanism uses, or skips when the caller needs modeling.',
     outcome: 'gap',
-    remediation: 'none',
+    remediation: 'trail-verifier',
     snippet: `{
   "from": "maintenance-panel",   // ← logical source
   "to": "merge-provenance",
@@ -800,26 +840,45 @@ export const TRAIL_STEP_CASES: AuditCase[] = [
   "symbol": "MaintenanceModelList"
 }`,
   },
+  {
+    example: 'component unconnected',
+    meaning:
+      'A component appears in no trail step, as either from or to (component_unconnected, info — keeps the model at Partially verified). Add a trail if it takes part in this subsystem, or remove it if it is out of scope.',
+    outcome: 'gap',
+    remediation: 'none',
+  },
 ]
 
 export const TRAIL_AGENTS: MaintenanceAgent[] = [
   {
     id: 'trail-verifier',
     name: 'trail-verifier',
-    runsOn: 'Trail step call sites unconfirmed',
+    runsOn: 'Trail step findings',
     summary:
-      'Trail lane: verifies each step’s call site. Reads the caller file, locates the call to the target symbol, and proposes a callSite augmentation (line span, target, mechanism). Handles unconfirmed and stale steps; does not touch construct or topology claims.',
+      'Trail lane: verifies each step’s call site. Reads the caller file, locates the call to the target symbol, and proposes a callSite augmentation (line span, target, mechanism). Handles every step finding — unconfirmed and stale spans, site and target constructs, and calls sites outside the source; does not touch construct or topology claims.',
     reviews: [
       {
         tag: 'call site not verified',
         meaning:
-          'No accepted callSite augmentation exists for this step yet.',
-        outcome: 'gap',
+          'The step has no captured span, on the step or through an accepted callSite augmentation.',
+        outcome: 'issue',
       },
       {
         tag: 'call site changed',
         meaning:
           'An accepted augmentation exists but the pinned span’s content changed.',
+        outcome: 'gap',
+      },
+      {
+        tag: 'site / target construct',
+        meaning:
+          'A calls step’s site is not captured (error), or its site or target construct no longer resolves or has changed.',
+        outcome: 'issue',
+      },
+      {
+        tag: 'calls site outside source',
+        meaning:
+          'The call lives outside the from component, so the step should probably be uses.',
         outcome: 'gap',
       },
     ],
@@ -833,6 +892,11 @@ export const TRAIL_AGENTS: MaintenanceAgent[] = [
         tag: 'call site re-pinned',
         meaning:
           'For a stale step, propose a fresh span for the current lines; the new augmentation replaces the stale one on accept.',
+      },
+      {
+        tag: 'mechanism downgraded to uses',
+        meaning:
+          'When a calls site sits outside the from component, propose mechanism uses — or skip when the real caller should be modeled.',
       },
     ],
   },

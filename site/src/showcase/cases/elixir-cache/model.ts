@@ -91,7 +91,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "Supervisor.start_link",
-        "annotation": "Application starts the supervision tree."
+        "annotation": "Application starts the supervision tree.",
+        "site": {
+          "symbol": "Notes.Application.start",
+          "span": {
+            "startLine": 6,
+            "endLine": 13,
+            "contentHash": "eb1e3af89e6b2d6a1ca71997dda254ed"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "application",
@@ -139,12 +148,21 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "Cache.get",
-        "annotation": "Client issues a call."
+        "annotation": "Client issues a call.",
+        "site": {
+          "symbol": "Notes.Client.fetch",
+          "span": {
+            "startLine": 4,
+            "endLine": 4,
+            "contentHash": "1247fe12e8b76fb0a5deeaf49315f99f"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "client",
         "to": "cache",
-        "mechanism": "calls",
+        "mechanism": "uses",
         "file": "lib/notes/cache.ex",
         "span": {
           "startLine": 11,
@@ -158,7 +176,7 @@ export const trails = [
       {
         "from": "client",
         "to": "cache",
-        "mechanism": "calls",
+        "mechanism": "uses",
         "file": "lib/notes/cache.ex",
         "span": {
           "startLine": 21,
@@ -187,12 +205,21 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "Cache.put",
-        "annotation": "Client casts a write."
+        "annotation": "Client casts a write.",
+        "site": {
+          "symbol": "Notes.Client.store",
+          "span": {
+            "startLine": 6,
+            "endLine": 9,
+            "contentHash": "221b1ac23408034b24ca74dbdf39ae2f"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "client",
         "to": "cache",
-        "mechanism": "calls",
+        "mechanism": "uses",
         "file": "lib/notes/cache.ex",
         "span": {
           "startLine": 13,
@@ -206,7 +233,7 @@ export const trails = [
       {
         "from": "client",
         "to": "cache",
-        "mechanism": "calls",
+        "mechanism": "uses",
         "file": "lib/notes/cache.ex",
         "span": {
           "startLine": 26,

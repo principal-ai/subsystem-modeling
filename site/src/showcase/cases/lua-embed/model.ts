@@ -85,7 +85,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "luaL_newstate",
-        "annotation": "Create the embedded VM."
+        "annotation": "Create the embedded VM.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 15,
+            "endLine": 35,
+            "contentHash": "0514f2dc09546f45fa2261338119e11e"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "main",
@@ -113,7 +122,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "luaL_dofile",
-        "annotation": "Load script.lua into the VM."
+        "annotation": "Load script.lua into the VM.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 15,
+            "endLine": 35,
+            "contentHash": "0514f2dc09546f45fa2261338119e11e"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "main",
@@ -127,7 +145,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "lua_pcall(greet)",
-        "annotation": "Host calls into the guest."
+        "annotation": "Host calls into the guest.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 15,
+            "endLine": 35,
+            "contentHash": "0514f2dc09546f45fa2261338119e11e"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "greet",
@@ -141,21 +168,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "host_log",
-        "annotation": "Guest calls back into native host_log."
-      },
-      {
-        "from": "greet",
-        "to": "host-log",
-        "mechanism": "calls",
-        "file": "host/main.c",
-        "span": {
-          "startLine": 11,
-          "endLine": 11,
-          "contentHash": "02cd3a913984d84f8a69870f85a2ee70"
-        },
-        "purl": PURL,
-        "symbol": "printf",
-        "annotation": "Native side effect from the callback."
+        "annotation": "Guest calls back into native host_log, which prints on the host side.",
+        "site": {
+          "symbol": "greet",
+          "span": {
+            "startLine": 2,
+            "endLine": 5,
+            "contentHash": "486fc1eb1f04c1c9541013fe62d6a1e8"
+          },
+          "construct": "function"
+        }
       }
     ]
   }

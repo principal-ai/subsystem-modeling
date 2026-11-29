@@ -20,8 +20,9 @@ export function MaintainerTrail() {
           <em>file:line</em> seams? Each step carries its own <em>mechanism</em>;
           the graph edge for that step is derived. Not process membership — a
           chosen narrative. Cross-step evidence is weaker than construct checks.
-          The <em>audit</em> runs two passes: mechanical site integrity, and
-          step call-site verification against accepted augmentations.
+          Mechanical site integrity (file present, line in range) is checked on
+          create/update and stored on the model; the <em>audit</em> verifies
+          each step’s call site, site construct, and target construct.
         </p>
 
         <h2 className="maintainer-subhead" id="step-mechanisms">
@@ -48,7 +49,8 @@ export function MaintainerTrail() {
           Mechanical checks
         </h2>
         <p className="maintainer-lede">
-          Site and endpoint integrity — independent of mechanism. Text affinity
+          Site and endpoint integrity, checked when a model is created or
+          updated — independent of mechanism. Text affinity
           (substring token match) is not part of this catalogue; whether the
           site is the right seam for the story belongs with the agent.
         </p>
@@ -58,8 +60,10 @@ export function MaintainerTrail() {
           Step call sites
         </h2>
         <p className="maintainer-lede">
-          Whether each step’s call actually fires where it claims, verified by an
-          accepted <em>callSite</em> augmentation rather than by substring match.
+          Audit checks: whether each step’s call actually fires where it claims,
+          verified by a captured span (on the step or through an accepted{' '}
+          <em>callSite</em> augmentation) rather than by substring match, plus
+          whether every component takes part in a trail.
         </p>
         <CaseTable cases={TRAIL_STEP_CASES} />
 

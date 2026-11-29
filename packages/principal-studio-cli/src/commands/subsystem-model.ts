@@ -852,7 +852,7 @@ export function createSubsystemModelCommand(): Command {
   cmd
     .command('audit')
     .description(
-      'Run the deterministic dry-run audit (requires Principal Studio HTTP)',
+      'Run the deterministic dry-run audit locally against your checkout and Graphify cache (Studio not required)',
     )
     .argument('<id>', 'Model id (sg-…)')
     .action(auditAction);

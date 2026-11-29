@@ -161,7 +161,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "bookSlot",
-        "annotation": "Confirm — client → server action wire boundary."
+        "annotation": "Confirm — client → server action wire boundary.",
+        "site": {
+          "symbol": "onBook",
+          "span": {
+            "startLine": 23,
+            "endLine": 27,
+            "contentHash": "aa13a537817347010e09ec8c7e823872"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "book-slot",
@@ -175,7 +184,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "createBooking",
-        "annotation": "Server action delegates to the booking lib."
+        "annotation": "Server action delegates to the booking lib.",
+        "site": {
+          "symbol": "bookSlot",
+          "span": {
+            "startLine": 17,
+            "endLine": 23,
+            "contentHash": "dfc0ae44bdbf8161903ab525006f3f95"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "create-booking",
@@ -203,7 +221,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "captureEvent('booking_created')",
-        "annotation": "Client records the product moment after success."
+        "annotation": "Client records the product moment after success.",
+        "site": {
+          "symbol": "onBook",
+          "span": {
+            "startLine": 23,
+            "endLine": 27,
+            "contentHash": "aa13a537817347010e09ec8c7e823872"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "capture-event",
@@ -217,7 +244,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "captureEvent",
-        "annotation": "PostHog from the client — not the source of truth."
+        "annotation": "PostHog from the client — not the source of truth.",
+        "site": {
+          "symbol": "captureEvent",
+          "span": {
+            "startLine": 7,
+            "endLine": 11,
+            "contentHash": "1dc0ef1657db3b313b1d5a9857284385"
+          },
+          "construct": "function"
+        }
       }
     ]
   }
@@ -226,4 +262,4 @@ export const trails = [
 export const title = 'Booking page';
 
 export const description =
-  'Calendly-style Next.js booking with a real **client / server** split: the browser calls server actions; only the server touches the database. **PostHog** captures product moments in the client. Open **Trails** to follow a booking.';
+  'Next.js booking with a real **client / server** split: the browser calls server actions, only the server touches the database, and **PostHog** captures client events.';

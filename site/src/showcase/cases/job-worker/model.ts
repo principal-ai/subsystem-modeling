@@ -110,7 +110,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "run_worker",
-        "annotation": "Tokio main hands off to the consumer loop."
+        "annotation": "Tokio main hands off to the consumer loop.",
+        "site": {
+          "symbol": "main",
+          "span": {
+            "startLine": 13,
+            "endLine": 18,
+            "contentHash": "e19037fb945b6ae1a3383b847505d00a"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "run-worker",
@@ -124,7 +133,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "dequeue",
-        "annotation": "Pull the next job (or idle-sleep)."
+        "annotation": "Pull the next job (or idle-sleep).",
+        "site": {
+          "symbol": "run_worker",
+          "span": {
+            "startLine": 8,
+            "endLine": 24,
+            "contentHash": "799f1de4f3db25a44922ac1a81bed709"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "redis-queue",
@@ -152,7 +170,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "handle_job",
-        "annotation": "Dispatch into the handler."
+        "annotation": "Dispatch into the handler.",
+        "site": {
+          "symbol": "run_worker",
+          "span": {
+            "startLine": 8,
+            "endLine": 24,
+            "contentHash": "799f1de4f3db25a44922ac1a81bed709"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "handle-job",
@@ -166,7 +193,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "send_email",
-        "annotation": "Kind-specific side effect (email path)."
+        "annotation": "Kind-specific side effect (email path).",
+        "site": {
+          "symbol": "handle_job",
+          "span": {
+            "startLine": 7,
+            "endLine": 13,
+            "contentHash": "0b95db8a53778674ced35429cbf54989"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "run-worker",
@@ -180,7 +216,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "ack",
-        "annotation": "Success — remove the job from the queue."
+        "annotation": "Success — remove the job from the queue.",
+        "site": {
+          "symbol": "run_worker",
+          "span": {
+            "startLine": 8,
+            "endLine": 24,
+            "contentHash": "799f1de4f3db25a44922ac1a81bed709"
+          },
+          "construct": "function"
+        }
       }
     ]
   },
@@ -200,7 +245,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "dequeue",
-        "annotation": "Same dequeue path as success."
+        "annotation": "Same dequeue path as success.",
+        "site": {
+          "symbol": "run_worker",
+          "span": {
+            "startLine": 8,
+            "endLine": 24,
+            "contentHash": "799f1de4f3db25a44922ac1a81bed709"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "run-worker",
@@ -214,7 +268,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "handle_job",
-        "annotation": "Handler returns Err."
+        "annotation": "Handler returns Err.",
+        "site": {
+          "symbol": "run_worker",
+          "span": {
+            "startLine": 8,
+            "endLine": 24,
+            "contentHash": "799f1de4f3db25a44922ac1a81bed709"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "run-worker",
@@ -228,7 +291,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "nack",
-        "annotation": "Failure — requeue for retry (LPUSH)."
+        "annotation": "Failure — requeue for retry (LPUSH).",
+        "site": {
+          "symbol": "run_worker",
+          "span": {
+            "startLine": 8,
+            "endLine": 24,
+            "contentHash": "799f1de4f3db25a44922ac1a81bed709"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "redis-queue",

@@ -51,14 +51,14 @@ const trails: SubsystemTrail[] = [
       {
         from: 'Web client',
         to: 'checkout-api',
-        mechanism: 'calls',
+        mechanism: 'uses',
         file: 'src/checkout/api.ts',
         span: {
           startLine: 1,
           endLine: 1,
           contentHash: 'edc66d36b0aa68b622e78e9ffe830b00',
         },
-        purl: 'external',
+        purl: 'pkg:github/you/your-app#src/checkout/api.ts',
         symbol: 'checkoutApi',
       },
       {
@@ -71,7 +71,7 @@ const trails: SubsystemTrail[] = [
           endLine: 12,
           contentHash: '9e242a85bb83b331b7ece1e48b234b1c',
         },
-        purl: 'external',
+        purl: 'pkg:github/you/your-app#src/checkout/api.ts',
         symbol: 'cartStore',
       },
       {
@@ -84,8 +84,17 @@ const trails: SubsystemTrail[] = [
           endLine: 24,
           contentHash: '111f9d50f5852db9e9b7347b07e0a9fd',
         },
-        purl: 'external',
-        symbol: 'Stripe',
+        purl: 'pkg:github/you/your-app#src/checkout/api.ts',
+        symbol: 'stripe.charges.create',
+        site: {
+          symbol: 'checkoutApi',
+          construct: 'function',
+          span: {
+            startLine: 1,
+            endLine: 30,
+            contentHash: '5b0f3a9d27c84e61a0d2c4e8f7b91d36',
+          },
+        },
       },
     ],
   },

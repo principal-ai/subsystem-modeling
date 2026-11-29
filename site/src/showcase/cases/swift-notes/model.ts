@@ -131,7 +131,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "load",
-        "annotation": "onAppear → view model."
+        "annotation": "onAppear → view model.",
+        "site": {
+          "symbol": "ContentView.body",
+          "span": {
+            "startLine": 7,
+            "endLine": 19,
+            "contentHash": "01eff3845cac490272712cf102074e8e"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-view-model",
@@ -145,7 +154,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "fetchAll",
-        "annotation": "ViewModel loads via repository."
+        "annotation": "ViewModel loads via repository.",
+        "site": {
+          "symbol": "NotesViewModel.load",
+          "span": {
+            "startLine": 15,
+            "endLine": 17,
+            "contentHash": "6b0aa0ce57152c258e57ece37492ee62"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-repository",
@@ -159,7 +177,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "fetchAll",
-        "annotation": "Repository reads the store."
+        "annotation": "Repository reads the store.",
+        "site": {
+          "symbol": "NotesRepository.fetchAll",
+          "span": {
+            "startLine": 13,
+            "endLine": 15,
+            "contentHash": "17855f7c7fd4af089711c94f05ae6941"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-store",
@@ -193,7 +220,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "addNote",
-        "annotation": "Toolbar button → view model."
+        "annotation": "Toolbar button → view model.",
+        "site": {
+          "symbol": "ContentView.body",
+          "span": {
+            "startLine": 7,
+            "endLine": 19,
+            "contentHash": "01eff3845cac490272712cf102074e8e"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-view-model",
@@ -207,7 +243,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "insert",
-        "annotation": "Validate then repository insert."
+        "annotation": "Validate then repository insert.",
+        "site": {
+          "symbol": "NotesViewModel.addNote",
+          "span": {
+            "startLine": 19,
+            "endLine": 24,
+            "contentHash": "5a0563e22e9a4749cf9c311be73d5a3f"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-repository",
@@ -221,7 +266,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "insert",
-        "annotation": "Repository owns the write."
+        "annotation": "Repository owns the write.",
+        "site": {
+          "symbol": "NotesRepository.insert",
+          "span": {
+            "startLine": 17,
+            "endLine": 19,
+            "contentHash": "64859d7bb0e9ab4a055f601a8f173c09"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-store",
@@ -255,7 +309,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "refresh",
-        "annotation": "Refresh control."
+        "annotation": "Refresh control.",
+        "site": {
+          "symbol": "ContentView.body",
+          "span": {
+            "startLine": 7,
+            "endLine": 19,
+            "contentHash": "01eff3845cac490272712cf102074e8e"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-view-model",
@@ -269,7 +332,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "refreshFromNetwork",
-        "annotation": "ViewModel → repository."
+        "annotation": "ViewModel → repository.",
+        "site": {
+          "symbol": "NotesViewModel.refresh",
+          "span": {
+            "startLine": 26,
+            "endLine": 29,
+            "contentHash": "ca8aebdf6990ff9b0a8f3f6a68b3081b"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-repository",
@@ -283,7 +355,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "fetchNotes",
-        "annotation": "Network before replace."
+        "annotation": "Network before replace.",
+        "site": {
+          "symbol": "NotesRepository.refreshFromNetwork",
+          "span": {
+            "startLine": 21,
+            "endLine": 24,
+            "contentHash": "f928b797b6967126cfff39b6a1c9cad5"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-api",
@@ -297,7 +378,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "fetchNotes",
-        "annotation": "HTTP to backend."
+        "annotation": "HTTP to backend.",
+        "site": {
+          "symbol": "NotesAPI.fetchNotes",
+          "span": {
+            "startLine": 16,
+            "endLine": 19,
+            "contentHash": "ef3902b2759f383a429de37d29aab921"
+          },
+          "construct": "method"
+        }
       },
       {
         "from": "notes-repository",
@@ -311,7 +401,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "replaceAll",
-        "annotation": "Replace local cache."
+        "annotation": "Replace local cache.",
+        "site": {
+          "symbol": "NotesRepository.refreshFromNetwork",
+          "span": {
+            "startLine": 21,
+            "endLine": 24,
+            "contentHash": "f928b797b6967126cfff39b6a1c9cad5"
+          },
+          "construct": "method"
+        }
       }
     ]
   }

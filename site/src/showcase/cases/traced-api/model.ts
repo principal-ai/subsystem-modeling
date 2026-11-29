@@ -254,7 +254,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "get_order",
-        "annotation": "Business call under the active span context."
+        "annotation": "Business call under the active span context.",
+        "site": {
+          "symbol": "read_order",
+          "span": {
+            "startLine": 12,
+            "endLine": 21,
+            "contentHash": "8dbc1133e9fd83940477a26c1d1d24a0"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "get-order",
@@ -282,7 +291,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "find_by_id",
-        "annotation": "Service delegates to the repo."
+        "annotation": "Service delegates to the repo.",
+        "site": {
+          "symbol": "get_order",
+          "span": {
+            "startLine": 10,
+            "endLine": 15,
+            "contentHash": "aad99137744de3356dfa7b8d44482276"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "orders-repo",
@@ -372,7 +390,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "create_order",
-        "annotation": "Into the service under the active context."
+        "annotation": "Into the service under the active context.",
+        "site": {
+          "symbol": "post_order",
+          "span": {
+            "startLine": 25,
+            "endLine": 31,
+            "contentHash": "a2495f7da73b227b1a7ae4539ee7fc87"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "create-order",
@@ -400,7 +427,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "capture_payment",
-        "annotation": "Payment before persist."
+        "annotation": "Payment before persist.",
+        "site": {
+          "symbol": "create_order",
+          "span": {
+            "startLine": 18,
+            "endLine": 32,
+            "contentHash": "14bb19fe32eea850d13f28b0d2e6aa9e"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "capture-payment",
@@ -428,7 +464,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "inject",
-        "annotation": "Cross into payments-api — W3C traceparent continues the trace."
+        "annotation": "Cross into payments-api — W3C traceparent continues the trace.",
+        "site": {
+          "symbol": "capture_payment",
+          "span": {
+            "startLine": 11,
+            "endLine": 20,
+            "contentHash": "19594ae160c640e637403bea53d87e8c"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "handle-capture",
@@ -470,7 +515,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "insert",
-        "annotation": "Persist with payment id."
+        "annotation": "Persist with payment id.",
+        "site": {
+          "symbol": "create_order",
+          "span": {
+            "startLine": 18,
+            "endLine": 32,
+            "contentHash": "14bb19fe32eea850d13f28b0d2e6aa9e"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "orders-repo",
@@ -532,7 +586,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "setup_tracing",
-        "annotation": "Once at process start — not per request."
+        "annotation": "Once at process start — not per request.",
+        "site": {
+          "symbol": "create_app",
+          "span": {
+            "startLine": 14,
+            "endLine": 19,
+            "contentHash": "1cde10d1c184ef0c41ff86002566c934"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "setup-tracing",
@@ -569,4 +632,4 @@ export const trails = [
 export const title = 'Traced HTTP API';
 
 export const description =
-  'Python FastAPI orders service with **OpenTelemetry on the request path**: handlers/services/DB open spans into an in-process TracerProvider; capture crosses into **payments-api** with W3C context; finished spans export to OTLP. Open **Trails** for read, create, and boot.';
+  'FastAPI orders service with **OpenTelemetry on the request path**: spans flow to an in-process TracerProvider, cross into **payments-api** via W3C context, and export to OTLP.';

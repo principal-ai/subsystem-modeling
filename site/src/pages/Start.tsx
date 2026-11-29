@@ -45,6 +45,10 @@ export function Start() {
             Ask your agent
           </h2>
           <blockquote className="start-prompt">{PROMPT_EXAMPLE}</blockquote>
+          <p className="start-alt">
+            Subsystems Studio runs on Apple Silicon Macs. Elsewhere the model is
+            still saved to <code>~/.principal/subsystem-models/</code>.
+          </p>
         </li>
       </ol>
 

@@ -155,7 +155,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "loadGuest",
-        "annotation": "Stay on browser/main — load the wasm/worker module."
+        "annotation": "Stay on browser/main — load the wasm/worker module.",
+        "site": {
+          "symbol": "runPipeline",
+          "span": {
+            "startLine": 13,
+            "endLine": 28,
+            "contentHash": "9e77919b38116497fb11ad0d5c36014d"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "load-guest",
@@ -169,7 +178,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "instantiateStreaming",
-        "annotation": "Runtime brings up the wasm/worker process."
+        "annotation": "Runtime brings up the wasm/worker process.",
+        "site": {
+          "symbol": "loadGuest",
+          "span": {
+            "startLine": 12,
+            "endLine": 35,
+            "contentHash": "09d94245ffe0ef0d22dae7a66627beff"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "load-guest",
@@ -197,7 +215,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "writeBytes",
-        "annotation": "Main thread writes input into shared memory (still browser/main)."
+        "annotation": "Main thread writes input into shared memory (still browser/main).",
+        "site": {
+          "symbol": "runPipeline",
+          "span": {
+            "startLine": 13,
+            "endLine": 28,
+            "contentHash": "9e77919b38116497fb11ad0d5c36014d"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "run-pipeline",
@@ -211,7 +238,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "guest.normalize",
-        "annotation": "Cross into wasm/worker."
+        "annotation": "Cross into wasm/worker.",
+        "site": {
+          "symbol": "runPipeline",
+          "span": {
+            "startLine": 13,
+            "endLine": 28,
+            "contentHash": "9e77919b38116497fb11ad0d5c36014d"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "normalize",
@@ -225,7 +261,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "host_trace",
-        "annotation": "Worker calls back into browser/main (trace normalize)."
+        "annotation": "Worker calls back into browser/main (trace normalize).",
+        "site": {
+          "symbol": "normalize",
+          "span": {
+            "startLine": 20,
+            "endLine": 35,
+            "contentHash": "791de067f455144f0edfe7942831d3b6"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "run-pipeline",
@@ -239,7 +284,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "guest.checksum",
-        "annotation": "Main thread calls the second worker entry (still crossing the boundary)."
+        "annotation": "Main thread calls the second worker entry (still crossing the boundary).",
+        "site": {
+          "symbol": "runPipeline",
+          "span": {
+            "startLine": 13,
+            "endLine": 28,
+            "contentHash": "9e77919b38116497fb11ad0d5c36014d"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "checksum",
@@ -253,7 +307,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "host_trace",
-        "annotation": "Worker→main again for checksum progress."
+        "annotation": "Worker→main again for checksum progress.",
+        "site": {
+          "symbol": "checksum",
+          "span": {
+            "startLine": 39,
+            "endLine": 50,
+            "contentHash": "5a80df8524f6ca52c67f83dd084bd248"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "run-pipeline",
@@ -267,7 +330,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "readU32",
-        "annotation": "Back on browser/main — read the value the worker stashed."
+        "annotation": "Back on browser/main — read the value the worker stashed.",
+        "site": {
+          "symbol": "runPipeline",
+          "span": {
+            "startLine": 13,
+            "endLine": 28,
+            "contentHash": "9e77919b38116497fb11ad0d5c36014d"
+          },
+          "construct": "function"
+        }
       }
     ]
   },
@@ -287,7 +359,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "normalize",
-        "annotation": "Worker entry — mutate the shared buffer in place."
+        "annotation": "Worker entry — mutate the shared buffer in place.",
+        "site": {
+          "symbol": "normalize",
+          "span": {
+            "startLine": 20,
+            "endLine": 35,
+            "contentHash": "791de067f455144f0edfe7942831d3b6"
+          },
+          "construct": "function"
+        }
       },
       {
         "from": "checksum",
@@ -301,7 +382,16 @@ export const trails = [
         },
         "purl": PURL,
         "symbol": "checksum",
-        "annotation": "Second worker entry — hash the normalized slice."
+        "annotation": "Second worker entry — hash the normalized slice.",
+        "site": {
+          "symbol": "checksum",
+          "span": {
+            "startLine": 39,
+            "endLine": 50,
+            "contentHash": "5a80df8524f6ca52c67f83dd084bd248"
+          },
+          "construct": "function"
+        }
       }
     ]
   }
@@ -310,4 +400,4 @@ export const trails = [
 export const title = 'Browser main ↔ WASM worker';
 
 export const description =
-  'Two clear process regions: **browser/main** (load, memory I/O, orchestrate) and **wasm/worker** (`normalize` → `checksum`). Main calls into the worker; the worker calls back via `host_trace`. Open **Trails** for the full cross-boundary pipeline.';
+  'Two process regions: **browser/main** (load, memory I/O, orchestrate) and **wasm/worker** (`normalize` → `checksum`). The worker calls back via `host_trace`. Open **Trails**.';
