@@ -12,9 +12,10 @@ import { Command } from 'commander';
 import { TopicStore } from '@principal-ai/subsystems-core/node';
 import { handoffTopicToBridge } from '../lib/bridge-ipc.js';
 import {
-  TOPIC_SHARE_COMING_SOON,
+  TOPIC_SHARE_NEEDS_GITHUB,
   loadTopicShareConfig,
   shareTopic,
+  topicShareComingSoon,
   unshareTopic,
   type TopicShareResult,
 } from '../lib/topic-share.js';
@@ -69,17 +70,18 @@ function reportShareResult(id: string, result: TopicShareResult): never {
     case 'unshared':
       process.stderr.write(`Removed the shared link for topic ${id}. The local topic is unchanged.\n`);
       process.exit(0);
-    case 'not-configured':
-      process.stderr.write(`${TOPIC_SHARE_COMING_SOON}\n`);
+    case 'no-github-login':
+      process.stderr.write(`${TOPIC_SHARE_NEEDS_GITHUB}\n`);
+      process.exit(1);
+    case 'not-allowed':
+      process.stderr.write(`${topicShareComingSoon(result.login)}\n`);
       process.exit(1);
     case 'not-found':
       process.stderr.write(`No topic ${id} was found.\n`);
       process.exit(1);
     case 'rejected':
       process.stderr.write(
-        result.httpStatus === 401
-          ? 'The API key on this computer was not accepted by the topic-share service.\n'
-          : `Could not complete the request: ${result.message}\n`,
+`Could not complete the request: ${result.message}\n`,
       );
       process.exit(1);
     case 'unreachable':
@@ -123,7 +125,7 @@ export function createTopicCommand(): Command {
 
   command
     .command('share')
-    .description('Share a local topic as a browser link that expires after a week (private testing: needs an API key)')
+    .description('Share a local topic as a browser link that expires after a week (private testing: needs a listed GitHub login)')
     .argument('<id-or-url>', 'Topic id or URL')
     .action(async (input: string) => {
       await shareTopicCommand(input);

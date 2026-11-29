@@ -21,7 +21,7 @@ const topic: DraftTopic = {
   subsystemModels: [{ modelId: 'sg-local' }],
   references: [{ kind: 'topic', topicId: 'topic-2' }],
 };
-const config: TopicShareConfig = { url: 'https://share.example', apiKey: 'k' };
+const config: TopicShareConfig = { url: 'https://share.example', githubToken: 'k' };
 const getTopic = async (id: string) => (id === topic.id ? topic : null);
 
 function fakeFetch(status: number, body: unknown) {
@@ -34,35 +34,54 @@ function fakeFetch(status: number, body: unknown) {
 }
 
 describe('loadTopicShareConfig', () => {
-  test('has no key and the default URL on an unconfigured machine', async () => {
-    const cfg = await loadTopicShareConfig({}, join(tmpdir(), 'does-not-exist.json'));
-    expect(cfg).toEqual({ url: DEFAULT_TOPIC_SHARE_URL, apiKey: null });
+  const noGh = () => null;
+
+  test('has no token and the default URL on a computer without a GitHub login', async () => {
+    const cfg = await loadTopicShareConfig({}, join(tmpdir(), 'does-not-exist.json'), noGh);
+    expect(cfg).toEqual({ url: DEFAULT_TOPIC_SHARE_URL, githubToken: null });
   });
 
-  test('reads the config file and lets the environment override it', async () => {
+  test('prefers GH_TOKEN, then GITHUB_TOKEN, then gh', async () => {
+    const missing = join(tmpdir(), 'does-not-exist.json');
+    const gh = () => 'from-gh';
+    expect((await loadTopicShareConfig({ GH_TOKEN: 'a', GITHUB_TOKEN: 'b' }, missing, gh)).githubToken).toBe('a');
+    expect((await loadTopicShareConfig({ GITHUB_TOKEN: 'b' }, missing, gh)).githubToken).toBe('b');
+    expect((await loadTopicShareConfig({}, missing, gh)).githubToken).toBe('from-gh');
+  });
+
+  test('reads the URL from the config file and lets the environment override it', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'topic-share-'));
     const path = join(dir, 'topic-share.json');
-    await writeFile(path, JSON.stringify({ url: 'https://file.example/', apiKey: 'file-key' }));
-    expect(await loadTopicShareConfig({}, path)).toEqual({ url: 'https://file.example', apiKey: 'file-key' });
-    expect(await loadTopicShareConfig({ TOPIC_SHARE_API_KEY: 'env-key', TOPIC_SHARE_URL: 'https://env.example' }, path)).toEqual({
-      url: 'https://env.example',
-      apiKey: 'env-key',
-    });
+    await writeFile(path, JSON.stringify({ url: 'https://file.example/' }));
+    expect((await loadTopicShareConfig({}, path, noGh)).url).toBe('https://file.example');
+    expect((await loadTopicShareConfig({ TOPIC_SHARE_URL: 'https://env.example' }, path, noGh)).url).toBe('https://env.example');
   });
 
   test('ignores a malformed config file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'topic-share-'));
     const path = join(dir, 'topic-share.json');
     await writeFile(path, 'not json');
-    expect((await loadTopicShareConfig({}, path)).apiKey).toBeNull();
+    expect((await loadTopicShareConfig({}, path, noGh)).url).toBe(DEFAULT_TOPIC_SHARE_URL);
   });
 });
 
 describe('shareTopic', () => {
-  test('uploads nothing without a key', async () => {
+  test('uploads nothing without a GitHub login', async () => {
     const { impl, calls } = fakeFetch(201, {});
-    const result = await shareTopic(topic.id, { config: { ...config, apiKey: null }, getTopic, fetch: impl });
-    expect(result).toEqual({ status: 'not-configured' });
+    const result = await shareTopic(topic.id, { config: { ...config, githubToken: null }, getTopic, fetch: impl });
+    expect(result).toEqual({ status: 'no-github-login' });
+    expect(calls).toHaveLength(0);
+  });
+
+  test('reports an account that is not on the publisher list', async () => {
+    const { impl } = fakeFetch(403, { ok: false, error: 'private testing', notAllowed: true, login: 'octocat' });
+    expect(await shareTopic(topic.id, { config, getTopic, fetch: impl })).toEqual({ status: 'not-allowed', login: 'octocat' });
+  });
+
+  test('never sends the token over plain HTTP to another host', async () => {
+    const { impl, calls } = fakeFetch(201, {});
+    const result = await shareTopic(topic.id, { config: { ...config, url: 'http://share.example' }, getTopic, fetch: impl });
+    expect(result.status).toBe('unreachable');
     expect(calls).toHaveLength(0);
   });
 
