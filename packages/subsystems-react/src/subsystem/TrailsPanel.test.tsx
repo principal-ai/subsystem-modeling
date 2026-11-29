@@ -606,3 +606,54 @@ describe('TrailsPanel trail changes', () => {
     }
   });
 });
+
+describe('TrailsPanel step changes', () => {
+  const step = trails[0]!.steps[0]!;
+  const three: SubsystemTrail = {
+    id: 'three',
+    title: 'Three steps',
+    steps: [step, { ...step, symbol: 'second' }, { ...step, symbol: 'third' }],
+  };
+
+  test('a marked step shows its change on the number; unmarked steps are untouched', () => {
+    const { getByTitle, queryByTitle, getAllByText } = renderPanel({
+      trails: [three],
+      expandedTrails: new Set(['three']),
+      stepChanges: new Map([['three', new Map([[1, 'removed' as const]])]]),
+    });
+    const mark = getByTitle('Removed step');
+    expect(mark.textContent).toContain('2'); // still the step's number
+    expect(queryByTitle('Added step')).toBeNull();
+    expect(queryByTitle('Changed step')).toBeNull();
+    // The other two numbers are plain text with no title.
+    expect(getAllByText('1')[0]!.getAttribute('title')).toBeNull();
+  });
+
+  test('added, removed and changed steps get three different colours', () => {
+    const { getByTitle } = renderPanel({
+      trails: [three],
+      expandedTrails: new Set(['three']),
+      stepChanges: new Map([
+        [
+          'three',
+          new Map([
+            [0, 'added' as const],
+            [1, 'removed' as const],
+            [2, 'changed' as const],
+          ]),
+        ],
+      ]),
+    });
+    const colours = ['Added step', 'Removed step', 'Changed step'].map((t) => getByTitle(t).style.color);
+    expect(new Set(colours).size).toBe(3);
+  });
+
+  test("only the named trail's steps are marked", () => {
+    const { queryByTitle } = renderPanel({
+      trails: [trails[0]!],
+      expandedTrails: new Set(['auth-flow']),
+      stepChanges: new Map([['some-other-trail', new Map([[0, 'added' as const]])]]),
+    });
+    expect(queryByTitle('Added step')).toBeNull();
+  });
+});

@@ -15,11 +15,65 @@ const CHANGE_LABEL: Record<TrailChange, string> = {
   changed: 'Changed trail',
 };
 
+type Theme = ReturnType<typeof useTheme>['theme'];
+
+/** The colour for a change: green added, red removed, yellow changed. */
+export function trailChangeColor(theme: Theme, change: TrailChange): string {
+  return change === 'added'
+    ? (theme.colors.success ?? '#22c55e')
+    : change === 'removed'
+      ? (theme.colors.error ?? '#ef4444')
+      : (theme.colors.warning ?? '#eab308');
+}
+
 /**
- * The trail icon. With a `change` it is drawn in that change's colour (green,
- * red, yellow) with a small badge — + for added, − for removed, a plain dot for
- * changed — so the meaning does not rest on colour alone. Without one it is
- * exactly the plain icon.
+ * The small corner badge for a change — + added, − removed, a plain dot changed —
+ * so the meaning does not rest on colour alone. Position it over a relatively
+ * positioned parent of `size`; `ring` is the surface colour it sits on.
+ */
+export function ChangeBadge({
+  change,
+  size,
+  tone,
+  ring,
+}: {
+  change: TrailChange;
+  size: number;
+  tone: string;
+  ring: string;
+}) {
+  const badge = Math.max(8, Math.round(size * 0.55));
+  return (
+    <span
+      aria-hidden
+      style={{
+        position: 'absolute',
+        right: -badge / 3,
+        bottom: -badge / 3,
+        width: badge,
+        height: badge,
+        borderRadius: '50%',
+        background: tone,
+        color: ring,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxShadow: `0 0 0 1px ${ring}`,
+        pointerEvents: 'none',
+      }}
+    >
+      {change === 'added' ? (
+        <Plus size={badge - 2} strokeWidth={4} />
+      ) : change === 'removed' ? (
+        <Minus size={badge - 2} strokeWidth={4} />
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The trail icon. With a `change` it is drawn in that change's colour with a
+ * corner badge. Without one it is exactly the plain icon.
  */
 export function TrailIcon({
   change,
@@ -39,15 +93,9 @@ export function TrailIcon({
   if (!change) {
     return <Route size={size} strokeWidth={strokeWidth} aria-hidden style={{ ...style, color }} />;
   }
-  const tone =
-    change === 'added'
-      ? (theme.colors.success ?? '#22c55e')
-      : change === 'removed'
-        ? (theme.colors.error ?? '#ef4444')
-        : (theme.colors.warning ?? '#eab308');
+  const tone = trailChangeColor(theme, change);
   // The badge sits on the icon's corner, ringed in the panel colour to separate the two.
   const ring = theme.colors.backgroundSecondary ?? theme.colors.background;
-  const badge = Math.max(8, Math.round(size * 0.55));
   return (
     <span
       role="img"
@@ -62,29 +110,7 @@ export function TrailIcon({
       }}
     >
       <Route size={size} strokeWidth={strokeWidth} aria-hidden />
-      <span
-        aria-hidden
-        style={{
-          position: 'absolute',
-          right: -badge / 3,
-          bottom: -badge / 3,
-          width: badge,
-          height: badge,
-          borderRadius: '50%',
-          background: tone,
-          color: ring,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          boxShadow: `0 0 0 1px ${ring}`,
-        }}
-      >
-        {change === 'added' ? (
-          <Plus size={badge - 2} strokeWidth={4} />
-        ) : change === 'removed' ? (
-          <Minus size={badge - 2} strokeWidth={4} />
-        ) : null}
-      </span>
+      <ChangeBadge change={change} size={size} tone={tone} ring={ring} />
     </span>
   );
 }

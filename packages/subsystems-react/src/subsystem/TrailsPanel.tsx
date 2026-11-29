@@ -31,7 +31,7 @@ import {
 } from './trailStepDisplay';
 import { buildTrailStack } from './trailStack';
 import { TrailStepsNav } from './TrailStepsNav';
-import { TrailIcon, type TrailChange } from './TrailIcon';
+import { ChangeBadge, TrailIcon, trailChangeColor, type TrailChange } from './TrailIcon';
 
 /** Pause (ms) between steps when a trail autoplays. */
 export const TRAIL_PLAY_PAUSE_MS = 2500;
@@ -54,6 +54,13 @@ export interface TrailsStepChange {
   stepIndex: number;
   previous: SubsystemTrailStep;
 }
+
+/** Tooltip for a step the host marks as changed. */
+const STEP_CHANGE_LABEL: Record<TrailChange, string> = {
+  added: 'Added step',
+  removed: 'Removed step',
+  changed: 'Changed step',
+};
 
 /** How long a step's number shows its "copied" checkmark (ms). */
 export const STEP_COPY_FEEDBACK_MS = 2000;
@@ -97,6 +104,7 @@ function TrailFlow({
   hideHeader = false,
   proposed = false,
   change,
+  stepChanges,
   proposedStepKeys,
   focusedVariationStepIndexes,
   stepNumberLabels,
@@ -145,6 +153,8 @@ function TrailFlow({
   proposed?: boolean;
   /** What the host says is happening to this trail; its icon shows it. */
   change?: TrailChange;
+  /** What the host says is happening to individual steps, by index; the step's number shows it. */
+  stepChanges?: ReadonlyMap<number, TrailChange>;
   /** Host-local proposed steps, keyed by `emphasisKey(trailId, step)`. */
   proposedStepKeys?: Set<string>;
   /** Step indexes that belong to one focused variation group in this flow. */
@@ -550,6 +560,8 @@ function TrailFlow({
             const record = stepEmphasis?.get(stepKey);
             const stepProposed = proposed || (proposedStepKeys?.has(stepKey) ?? false);
             const stepNumber = stepNumberLabels?.get(stepKey) ?? String(i + 1);
+            const stepChangeMark = stepChanges?.get(i);
+            const stepTone = stepChangeMark ? trailChangeColor(theme, stepChangeMark) : null;
             const display = trailStepDisplay(step, componentByAlias);
             // The original step keeps its row after acceptance; only its
             // annotation is greyed. Its `2a` variation stays beside it.
@@ -616,26 +628,38 @@ function TrailFlow({
                   <span
                     role={copied ? 'status' : undefined}
                     aria-label={copied ? 'Copied' : undefined}
+                    title={stepChangeMark ? STEP_CHANGE_LABEL[stepChangeMark] : undefined}
                     style={{
+                      position: 'relative',
                       flexShrink: 0,
                       width: 14,
                       textAlign: 'center',
                       paddingTop: 1,
                       fontSize: theme.fontSizes[0],
                       fontFamily: theme.fonts.monospace,
-                      fontWeight: record ? 700 : undefined,
-                      color: stepProposed
-                        ? proposalColor
-                        : copied
-                          ? theme.colors.primary
-                          : record
-                            ? EMPHASIS_COLOR
-                            : stepActive
-                              ? theme.colors.text
-                              : muted,
+                      fontWeight: record || stepTone ? 700 : undefined,
+                      color: copied
+                        ? theme.colors.primary
+                        : stepTone
+                          ? stepTone
+                          : stepProposed
+                            ? proposalColor
+                            : record
+                              ? EMPHASIS_COLOR
+                              : stepActive
+                                ? theme.colors.text
+                                : muted,
                     }}
                   >
                     {copied ? <Check size={12} strokeWidth={2} aria-hidden /> : stepNumber}
+                    {stepChangeMark && stepTone && !copied && (
+                      <ChangeBadge
+                        change={stepChangeMark}
+                        size={14}
+                        tone={stepTone}
+                        ring={theme.colors.backgroundSecondary ?? theme.colors.background}
+                      />
+                    )}
                   </span>
                   <span
                     style={{
@@ -801,6 +825,8 @@ export interface TrailsPanelProps {
   highlightedTrailIds?: ReadonlySet<string>;
   /** What the host says is happening to each trail, by id. Marks the trail's icon. */
   trailChanges?: ReadonlyMap<string, TrailChange>;
+  /** What the host says is happening to individual steps: trail id → step index → change. */
+  stepChanges?: ReadonlyMap<string, ReadonlyMap<number, TrailChange>>;
   /** Host-local steps awaiting confirmation, keyed by `emphasisKey`. */
   proposedStepKeys?: Set<string>;
   /** Step indexes that belong to one focused variation group, by trail id. */
@@ -840,6 +866,7 @@ export function TrailsPanel({
   proposedTrailIds,
   highlightedTrailIds,
   trailChanges,
+  stepChanges,
   proposedStepKeys,
   focusedVariationStepIndexes,
   stepNumberLabels,
@@ -1037,6 +1064,7 @@ export function TrailsPanel({
               onRemoveStepEmphasis={onRemoveStepEmphasis}
               proposed={proposedTrailIds?.has(tl.id) ?? false}
               change={trailChanges?.get(tl.id)}
+              stepChanges={stepChanges?.get(tl.id)}
               proposedStepKeys={proposedStepKeys}
               focusedVariationStepIndexes={focusedVariationStepIndexes?.get(tl.id)}
               stepNumberLabels={stepNumberLabels}
@@ -1092,6 +1120,7 @@ export function TrailsPanel({
           stepEmphasis={stepEmphasis}
           onRemoveStepEmphasis={onRemoveStepEmphasis}
           proposed={proposedTrailIds?.has(trail.id) ?? false}
+          stepChanges={stepChanges?.get(trail.id)}
           proposedStepKeys={proposedStepKeys}
           focusedVariationStepIndexes={focusedVariationStepIndexes?.get(trail.id)}
           stepNumberLabels={stepNumberLabels}
