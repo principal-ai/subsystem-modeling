@@ -21,6 +21,8 @@ export type {
   TopicReference,
 } from './storage/topic-types';
 export { formatTopicReferenceLink, parseTopicReferenceLink } from './storage/topic-reference-links';
+export { toSharedTopic } from './storage/topic-share';
+export type { SharedTopic, SharedTopicAsset, SharedTopicProjection } from './storage/topic-share';
 
 // Cross-field validation (the rules the JSON Schema can't express). Structural
 // (schema) validation is enforced per surface against
