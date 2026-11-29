@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react';
 import { useTheme } from '@principal-ade/industry-theme';
-import { Check, ChevronDown, Focus, GripVertical, Minimize2, Pause, Play, Route, Star } from 'lucide-react';
+import { Check, ChevronDown, Focus, GripVertical, Minimize2, Pause, Play, Star } from 'lucide-react';
 import { IndustryMarkdownSlide } from 'themed-markdown';
 import {
   reorderTargetIndex,
@@ -31,6 +31,7 @@ import {
 } from './trailStepDisplay';
 import { buildTrailStack } from './trailStack';
 import { TrailStepsNav } from './TrailStepsNav';
+import { TrailIcon, type TrailChange } from './TrailIcon';
 
 /** Pause (ms) between steps when a trail autoplays. */
 export const TRAIL_PLAY_PAUSE_MS = 2500;
@@ -95,6 +96,7 @@ function TrailFlow({
   componentByAlias,
   hideHeader = false,
   proposed = false,
+  change,
   proposedStepKeys,
   focusedVariationStepIndexes,
   stepNumberLabels,
@@ -141,6 +143,8 @@ function TrailFlow({
   hideHeader?: boolean;
   /** Host-local proposal: colour the flow icon without changing the title. */
   proposed?: boolean;
+  /** What the host says is happening to this trail; its icon shows it. */
+  change?: TrailChange;
   /** Host-local proposed steps, keyed by `emphasisKey(trailId, step)`. */
   proposedStepKeys?: Set<string>;
   /** Step indexes that belong to one focused variation group in this flow. */
@@ -347,19 +351,18 @@ function TrailFlow({
             cursor: 'pointer',
           }}
         >
-          <Route
+          <TrailIcon
+            change={change}
             size={14}
             strokeWidth={2}
-            aria-hidden
-            style={{
-              flexShrink: 0,
-              marginTop: 3,
-              color: proposed
+            style={{ flexShrink: 0, marginTop: 3 }}
+            color={
+              proposed
                 ? proposalColor
                 : headerHover || (!collapsed && wholeFlowActive)
                   ? theme.colors.primary
-                  : muted,
-            }}
+                  : muted
+            }
           />
           <span
             style={{
@@ -796,6 +799,8 @@ export interface TrailsPanelProps {
    * recede. Rows are never hidden or reordered.
    */
   highlightedTrailIds?: ReadonlySet<string>;
+  /** What the host says is happening to each trail, by id. Marks the trail's icon. */
+  trailChanges?: ReadonlyMap<string, TrailChange>;
   /** Host-local steps awaiting confirmation, keyed by `emphasisKey`. */
   proposedStepKeys?: Set<string>;
   /** Step indexes that belong to one focused variation group, by trail id. */
@@ -834,6 +839,7 @@ export function TrailsPanel({
   detailContent,
   proposedTrailIds,
   highlightedTrailIds,
+  trailChanges,
   proposedStepKeys,
   focusedVariationStepIndexes,
   stepNumberLabels,
@@ -1030,6 +1036,7 @@ export function TrailsPanel({
               stepEmphasis={stepEmphasis}
               onRemoveStepEmphasis={onRemoveStepEmphasis}
               proposed={proposedTrailIds?.has(tl.id) ?? false}
+              change={trailChanges?.get(tl.id)}
               proposedStepKeys={proposedStepKeys}
               focusedVariationStepIndexes={focusedVariationStepIndexes?.get(tl.id)}
               stepNumberLabels={stepNumberLabels}
@@ -1059,6 +1066,7 @@ export function TrailsPanel({
       listContent={list}
       detailContent={detailContent}
       proposedTrailIds={proposedTrailIds}
+      trailChanges={trailChanges}
       renderSteps={(trail) => (
         <TrailFlow
           key={trail.id}

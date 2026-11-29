@@ -555,3 +555,54 @@ describe('TrailsPanel host emphasis', () => {
     }
   });
 });
+
+describe('TrailsPanel trail changes', () => {
+  test('a trail with a change gets a labelled, coloured icon in the list; others keep the plain one', () => {
+    const { getAllByLabelText, queryAllByLabelText, getByText } = renderPanel({
+      trails: [trails[0]!, usesTrail],
+      expandedTrails: new Set(),
+      trailChanges: new Map([['auth-flow', 'added']]),
+    });
+    expect(getAllByLabelText('Added trail')).toHaveLength(1);
+    expect(queryAllByLabelText('Removed trail')).toHaveLength(0);
+    expect(queryAllByLabelText('Changed trail')).toHaveLength(0);
+    // The marked trail's icon is wrapped; the unmarked one is still the bare icon.
+    const marked = getByText('Auth flow').closest('button')!.firstElementChild as HTMLElement;
+    expect(marked.getAttribute('aria-label')).toBe('Added trail');
+    const plain = getByText('Uses flow').closest('button')!.firstElementChild as SVGElement;
+    expect(plain.tagName.toLowerCase()).toBe('svg');
+  });
+
+  test('each change has its own label and colour', () => {
+    const { getByLabelText } = renderPanel({
+      trails: [trails[0]!, usesTrail, { ...usesTrail, id: 'third', title: 'Third flow' }],
+      expandedTrails: new Set(),
+      trailChanges: new Map([
+        ['auth-flow', 'added'],
+        ['uses-flow', 'removed'],
+        ['third', 'changed'],
+      ]),
+    });
+    const colours = ['Added trail', 'Removed trail', 'Changed trail'].map(
+      (label) => getByLabelText(label).style.color,
+    );
+    expect(new Set(colours).size).toBe(3);
+  });
+
+  test('the selected trail header shows its change', () => {
+    const { getAllByLabelText } = renderPanel({
+      drilldown: true,
+      focusedTrailId: 'auth-flow',
+      trailChanges: new Map([['auth-flow', 'changed']]),
+    });
+    // One in the list pane (the slid-out list), one in the step pane's header.
+    expect(getAllByLabelText('Changed trail').length).toBeGreaterThanOrEqual(1);
+  });
+
+  test('no trailChanges, no marks', () => {
+    const { queryAllByLabelText } = renderPanel({ trails: [trails[0]!, usesTrail], expandedTrails: new Set() });
+    for (const label of ['Added trail', 'Removed trail', 'Changed trail']) {
+      expect(queryAllByLabelText(label)).toHaveLength(0);
+    }
+  });
+});

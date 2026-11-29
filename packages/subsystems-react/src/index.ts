@@ -217,6 +217,8 @@ export {
   STEP_COPY_FEEDBACK_MS,
 } from './subsystem/TrailsPanel';
 export type { TrailsPanelProps } from './subsystem/TrailsPanel';
+export { TrailIcon } from './subsystem/TrailIcon';
+export type { TrailChange } from './subsystem/TrailIcon';
 export { TrailStepsNav } from './subsystem/TrailStepsNav';
 export type { TrailStepsNavProps } from './subsystem/TrailStepsNav';
 export { TrailStackBreadcrumb } from './subsystem/TrailStackBreadcrumb';

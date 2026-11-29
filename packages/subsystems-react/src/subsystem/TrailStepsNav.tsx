@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { ChevronRight, Route, X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { useTheme } from '@principal-ade/industry-theme';
 import { HOST_PROPOSAL_COLOR, type SubsystemTrail } from './model';
 import {
@@ -8,6 +8,7 @@ import {
   type TrailComponentLabels,
 } from './trailStepDisplay';
 import { buildTrailStack } from './trailStack';
+import { TrailIcon, type TrailChange } from './TrailIcon';
 
 /**
  * TrailStepsNav — the trails side panel as a two-step slide: a list of trails,
@@ -58,6 +59,8 @@ export interface TrailStepsNavProps {
   detailContent?: ReactNode;
   /** Host-local trails awaiting confirmation; their header icon uses proposal color. */
   proposedTrailIds?: Set<string>;
+  /** What the host says is happening to each trail, by id. Marks the trail's icon. */
+  trailChanges?: ReadonlyMap<string, TrailChange>;
 }
 
 const PANE: CSSProperties = {
@@ -86,6 +89,7 @@ export function TrailStepsNav({
   renderSteps,
   detailContent,
   proposedTrailIds,
+  trailChanges,
 }: TrailStepsNavProps) {
   const { theme } = useTheme();
   const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
@@ -171,16 +175,12 @@ export function TrailStepsNav({
                   transition: 'background 120ms ease',
                 }}
               >
-                <Route
+                <TrailIcon
+                  change={trailChanges?.get(trail.id)}
                   size={14}
                   strokeWidth={2}
-                  aria-hidden
-                  style={{
-                    flexShrink: 0,
-                    marginTop: 3,
-                    color: focusedRow || hovered ? theme.colors.primary : muted,
-                    transition: 'color 120ms ease',
-                  }}
+                  color={focusedRow || hovered ? theme.colors.primary : muted}
+                  style={{ flexShrink: 0, marginTop: 3, transition: 'color 120ms ease' }}
                 />
                 <span
                   style={{
@@ -236,19 +236,14 @@ export function TrailStepsNav({
                 padding: '14px 12px',
               }}
             >
-              <Route
+              <TrailIcon
+                change={displayedTrail ? trailChanges?.get(displayedTrail.id) : undefined}
                 size={14}
                 strokeWidth={2}
-                aria-hidden
                 // A proposed trail keeps the proposal colour here too, matching
                 // its row icon in the list it came from.
-                style={{
-                  flexShrink: 0,
-                  marginTop: 3,
-                  color: proposed
-                    ? HOST_PROPOSAL_COLOR
-                    : theme.colors.primary,
-                }}
+                color={proposed ? HOST_PROPOSAL_COLOR : theme.colors.primary}
+                style={{ flexShrink: 0, marginTop: 3 }}
               />
               {/* The title is the back affordance too: clicking it goes back to
                   the list, like the trailing close. */}
