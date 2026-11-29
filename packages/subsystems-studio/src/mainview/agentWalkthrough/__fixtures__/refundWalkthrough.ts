@@ -179,8 +179,9 @@ const cancelRefundTrail: SubsystemTrail = {
 	title: "Cancel with a refund intent",
 	steps: [
 		bookingStep("ui", "api", "calls", "src/ui/BookingPage.tsx", 61, "BookingPage.cancel", "Cancel still sends the booking id to the API.", "proposed"),
-		bookingStep("api", "pay-gateway", "produces", "src/api/checkout.ts", 34, "checkoutApi.refundIntent", "Cancel emits a refund intent to the payments gateway.", "proposed"),
-		paymentsStep("pay-gateway", "store", "writes", "src/gateway/paymentGateway.ts", 25, "PaymentGateway.recordRefund", "The gateway records the reversal against the booking.", "proposed"),
+		// Cross-model references are written `modelId::alias`; a bare alias means the trail's own model.
+		bookingStep("api", `${PAYMENTS_ID}::pay-gateway`, "produces", "src/api/checkout.ts", 34, "checkoutApi.refundIntent", "Cancel emits a refund intent to the payments gateway.", "proposed"),
+		paymentsStep(`${PAYMENTS_ID}::pay-gateway`, "store", "writes", "src/gateway/paymentGateway.ts", 25, "PaymentGateway.recordRefund", "The gateway records the reversal against the booking.", "proposed"),
 	],
 };
 
@@ -200,7 +201,7 @@ const auditTrail: SubsystemTrail = {
 	title: "Record a refund decision",
 	steps: [
 		paymentsStep("pay-api", "pay-audit", "writes", "src/refund/refundApi.ts", 27, "RefundApi.audit", "The refund API records why the reversal was requested.", "proposed"),
-		paymentsStep("pay-audit", "ui", "feeds", "src/audit/refundAudit.ts", 12, "RefundAudit.status", "The audit decision returns to the booking page.", "proposed"),
+		paymentsStep("pay-audit", `${BOOKING_ID}::ui`, "feeds", "src/audit/refundAudit.ts", 12, "RefundAudit.status", "The audit decision returns to the booking page.", "proposed"),
 	],
 };
 

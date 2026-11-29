@@ -433,9 +433,14 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				body: {
 					kind: "string (required): open-model | prompt | agent | agent-working | agent-decision | guide | walk-steps | propose-trail | propose-step | propose-component | propose-component-removal | open-proposal-context | activate-proposal | open-source-model | return-to-proposal.",
 					id: "string (required): unique event id.",
+					change:
+						"open-proposal-context only: { id, name, rationale, status, proposals[] }. Each proposal's `delta` must carry `modelId`, the model the change lands on. In a step, name a component in another model as `modelId::alias`.",
 				},
 				response: "{ ok: true, delivered: boolean }",
-				errors: { "400": "Unknown kind or missing id." },
+				errors: {
+					"400":
+						"Unknown kind, missing id, or a proposal delta without a modelId (the message says which).",
+				},
 			},
 			{
 				method: "GET",

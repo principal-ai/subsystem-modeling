@@ -48,4 +48,25 @@ describe("walkthrough-events route", () => {
 		const list = (await (await call("GET")).json()) as { events: unknown[] };
 		expect(list.events).toEqual([]);
 	});
+
+	test("a change whose proposal does not say which model it lands on is rejected", async () => {
+		const proposal = (delta: Record<string, unknown>) => ({
+			id: "p",
+			name: "n",
+			rationale: "r",
+			status: "staged",
+			context: [],
+			delta,
+		});
+		const change = (delta: Record<string, unknown>) => ({
+			kind: "open-proposal-context",
+			id: "e1",
+			change: { id: "c", name: "c", rationale: "r", status: "staged", proposals: [proposal(delta)] },
+		});
+		const missing = await call("POST", change({ kind: "component-remove", componentAlias: "mailer" }));
+		expect(missing.status).toBe(400);
+		expect(((await missing.json()) as { error: string }).error).toContain("delta.modelId is required");
+		const ok = await call("POST", change({ kind: "component-remove", modelId: "booking", componentAlias: "mailer" }));
+		expect(ok.status).toBe(202);
+	});
 });

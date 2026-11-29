@@ -54,7 +54,7 @@ import {
 import { autoAcceptProposalIfConfident } from "./jev-maintenance";
 import { buildProposalSourceContext } from "./proposal-source-context";
 import {
-	parseAgentWalkthroughEvent,
+	checkAgentWalkthroughEvent,
 	type AgentWalkthroughEvent,
 } from "../shared/agentWalkthroughEvents";
 import { loadViewerSettings } from "./viewer-settings";
@@ -757,8 +757,9 @@ export async function handleSubsystemModelRequest(
 		}
 		if (method === "POST") {
 			const body = await parseBody(req);
-			const event = parseAgentWalkthroughEvent(body);
-			if (!event) return error("body must be an event with a known `kind` and a string `id`");
+			const checked = checkAgentWalkthroughEvent(body);
+			if (!checked.ok) return error(checked.error);
+			const event = checked.event;
 			const buffer = walkthroughBuffers.get(id) ?? [];
 			buffer.push(event);
 			if (buffer.length > WALKTHROUGH_BUFFER_MAX) buffer.shift();

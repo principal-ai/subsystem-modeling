@@ -172,13 +172,44 @@ export const AGENT_WALKTHROUGH_EVENT_KINDS: ReadonlySet<string> = new Set([
 	"return-to-proposal",
 ]);
 
-/** Shallow gate for HTTP input: known `kind` and a string `id`. Payload shape is trusted. */
-export function parseAgentWalkthroughEvent(
+/**
+ * Gate for HTTP input. Checks the envelope (known `kind`, string `id`) and the
+ * one field the view cannot do without: every proposal in an `open-proposal-context`
+ * change must say which model its change lands on. The rest of the payload is trusted.
+ */
+export function checkAgentWalkthroughEvent(
 	value: unknown,
-): AgentWalkthroughEvent | null {
-	if (typeof value !== "object" || value === null) return null;
+): { ok: true; event: AgentWalkthroughEvent } | { ok: false; error: string } {
+	if (typeof value !== "object" || value === null) {
+		return { ok: false, error: "body must be a JSON object" };
+	}
 	const v = value as Record<string, unknown>;
-	if (typeof v["id"] !== "string" || typeof v["kind"] !== "string") return null;
-	if (!AGENT_WALKTHROUGH_EVENT_KINDS.has(v["kind"])) return null;
-	return value as AgentWalkthroughEvent;
+	if (typeof v["id"] !== "string") return { ok: false, error: "`id` must be a string" };
+	if (typeof v["kind"] !== "string" || !AGENT_WALKTHROUGH_EVENT_KINDS.has(v["kind"])) {
+		return {
+			ok: false,
+			error: `unknown \`kind\`; expected one of: ${[...AGENT_WALKTHROUGH_EVENT_KINDS].join(", ")}`,
+		};
+	}
+	if (v["kind"] === "open-proposal-context") {
+		const proposals = (v["change"] as { proposals?: unknown } | undefined)?.proposals;
+		if (!Array.isArray(proposals)) {
+			return { ok: false, error: "`change.proposals` must be an array" };
+		}
+		for (const [i, p] of proposals.entries()) {
+			const delta = (p as { delta?: { modelId?: unknown } } | null)?.delta;
+			if (typeof delta?.modelId !== "string" || delta.modelId === "") {
+				return {
+					ok: false,
+					error: `change.proposals[${i}].delta.modelId is required: say which model the change lands on`,
+				};
+			}
+		}
+	}
+	return { ok: true, event: value as AgentWalkthroughEvent };
+}
+
+export function parseAgentWalkthroughEvent(value: unknown): AgentWalkthroughEvent | null {
+	const checked = checkAgentWalkthroughEvent(value);
+	return checked.ok ? checked.event : null;
 }

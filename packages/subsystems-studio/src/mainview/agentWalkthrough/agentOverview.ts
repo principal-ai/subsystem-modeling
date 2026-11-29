@@ -31,33 +31,33 @@ export type OverviewProposal = {
 	active: boolean;
 };
 
-/** What a proposal does inside one model, as opposed to what it merely cites. */
 /**
- * Effects are about trails only, and deliberately coarse: a trail is added
- * (new), removed (gone), or changed (replaced, a step changed, a component
- * removal shortened it). A component shows up through the trail it brings.
+ * What a proposal does to a trail, deliberately coarse: it is added (new),
+ * removed (gone), or changed (replaced, a step changed, a component removal
+ * shortened it). A component shows up through the trail it brings or breaks.
  */
 export type OverviewEffectKind = "add-trail" | "remove-trail" | "change-trail";
 
-export type OverviewEffect = {
-	proposalId: string;
-	kind: OverviewEffectKind;
-	/** The trail's title. */
-	label: string;
-	/** For a replacement: the trail being replaced (its id when we do not have its title). */
-	before?: string;
+/** One trail on a model's card: cited as context, changed, or both — once. */
+export type OverviewTrail = {
+	trailId: string;
+	title: string;
+	/** For a replacement: the title of the trail that takes its place. */
+	replacedBy?: string;
+	/** What each proposal does to this trail; empty for one that is only cited. */
+	effects: { proposalId: string; kind: OverviewEffectKind }[];
+	/** Proposals that cite this trail as context. */
+	citedBy: string[];
+	/** The agent's notes on why the cited steps matter, for a tooltip. */
+	notes: string[];
 };
 
 export type OverviewModel = {
 	id: string;
 	title: string;
 	role: "primary" | "context";
-	/** Trail steps the proposals cite from this model, and which proposals cite each. */
-	refs: { trailId: string; label: string; proposalIds: string[] }[];
-	/** Names of the proposals that draw on this model. */
-	proposalNames: string[];
-	/** What proposals change in this model. */
-	effects: OverviewEffect[];
+	/** The trails proposals cite or change in this model, one row each. */
+	trails: OverviewTrail[];
 	/** The detail view is currently showing this model's own trail. */
 	viewing: boolean;
 };
@@ -83,6 +83,8 @@ export type OverviewContext = {
 	primary: { id: string; title: string };
 	/** Display names for other model ids; the id itself is the fallback. */
 	titles?: Readonly<Record<string, string>>;
+	/** A trail's title in a model; the open model's own trails are read from the state. */
+	trailTitle?: (modelId: string, trailId: string) => string | undefined;
 };
 
 const STATUS_FROM_DECISION: Record<"accepted" | "rejected", ProposalStatus> = {
@@ -109,7 +111,7 @@ export function deriveOverview(
 				kind: p.delta.kind,
 				status: p.status,
 				rationale: p.rationale,
-				modelIds: [...new Set(p.context.map((ref) => ref.modelId))],
+				modelIds: [...new Set([...p.context.map((ref) => ref.modelId), p.delta.modelId])],
 				active: p.id === state.activeProposalId,
 			});
 		}
@@ -164,7 +166,7 @@ export function deriveOverview(
 		}
 	}
 
-	// Models: the open model first, then every model a proposal cites.
+	// Models: the open model first, then every model a proposal cites or changes.
 	const models = new Map<string, OverviewModel>();
 	const ensure = (id: string): OverviewModel => {
 		let model = models.get(id);
@@ -173,9 +175,7 @@ export function deriveOverview(
 				id,
 				title: titleOf(id),
 				role: id === context.primary.id ? "primary" : "context",
-				refs: [],
-				proposalNames: [],
-				effects: [],
+				trails: [],
 				viewing: state.view === "source" && state.sourceModelId === id,
 			};
 			models.set(id, model);
@@ -183,22 +183,38 @@ export function deriveOverview(
 		return model;
 	};
 	ensure(context.primary.id);
+
+	const trailTitle = (modelId: string, trailId: string): string =>
+		(modelId === context.primary.id
+			? state.trails.find((t) => t.id === trailId)?.title
+			: undefined) ??
+		context.trailTitle?.(modelId, trailId) ??
+		trailId;
+	/** The one row for a trail in a model, however many proposals touch it. */
+	const trailRow = (modelId: string, trailId: string, title?: string): OverviewTrail => {
+		const model = ensure(modelId);
+		let row = model.trails.find((t) => t.trailId === trailId);
+		if (!row) {
+			row = {
+				trailId,
+				title: title ?? trailTitle(modelId, trailId),
+				effects: [],
+				citedBy: [],
+				notes: [],
+			};
+			model.trails.push(row);
+		}
+		return row;
+	};
+
+	// Cited trails. A step is cited, but the trail is what the card lists.
 	for (const p of state.change?.proposals ?? []) {
 		for (const ref of p.context) {
-			const model = ensure(ref.modelId);
-			const existing = model.refs.find(
-				(r) => r.trailId === ref.trailId && r.label === ref.label,
-			);
-			if (existing) {
-				if (!existing.proposalIds.includes(p.id)) existing.proposalIds.push(p.id);
-			} else {
-				model.refs.push({ trailId: ref.trailId, label: ref.label, proposalIds: [p.id] });
-			}
-			if (!model.proposalNames.includes(p.name)) model.proposalNames.push(p.name);
+			const row = trailRow(ref.modelId, ref.trailId);
+			if (!row.citedBy.includes(p.id)) row.citedBy.push(p.id);
+			if (ref.label && !row.notes.includes(ref.label)) row.notes.push(ref.label);
 		}
 	}
-	// Effects: what each proposal does to a trail, on the model the agent says it
-	// lands on. Components never appear — only the trails they bring or break.
 
 	/**
 	 * Trails a component removal affects in the open model: gone if every step
@@ -206,8 +222,7 @@ export function deriveOverview(
 	 * by an accepted removal (kept in `stepHistory`) so the answer is stable
 	 * before and after the decision. Other models' trails are unknown here.
 	 */
-	const removalEffects = (proposalId: string, alias: string): OverviewEffect[] => {
-		const effects: OverviewEffect[] = [];
+	const applyRemoval = (proposalId: string, alias: string) => {
 		for (const trail of state.trails) {
 			const touchesNow = trail.steps.filter((st) => st.from === alias || st.to === alias).length;
 			const dropped = state.stepHistory.filter(
@@ -216,60 +231,53 @@ export function deriveOverview(
 					h.trailId === trail.id &&
 					(h.previous.from === alias || h.previous.to === alias),
 			).length;
-			const touching = touchesNow + dropped;
-			if (touching === 0) continue;
+			if (touchesNow + dropped === 0) continue;
 			const remaining = trail.steps.length - touchesNow;
-			effects.push({
+			trailRow(context.primary.id, trail.id, trail.title).effects.push({
 				proposalId,
 				kind: remaining === 0 ? "remove-trail" : "change-trail",
-				label: trail.title,
 			});
 		}
-		return effects;
 	};
 
+	// What each proposal does, on the model the agent says it lands on.
 	for (const p of state.change?.proposals ?? []) {
 		const d = p.delta;
 		if (d.kind === "trail-replace") {
-			// Only the open model's trails are known here; elsewhere the id stands in.
-			const before =
-				(d.modelId === context.primary.id
-					? state.trails.find((t) => t.id === d.beforeTrailId)?.title
-					: undefined) ?? d.beforeTrailId;
-			ensure(d.modelId).effects.push({
-				proposalId: p.id,
-				kind: "change-trail",
-				label: d.afterTrail.title,
-				before,
-			});
+			// The row is the trail being replaced, merged with its citation if it has one.
+			const row = trailRow(d.modelId, d.beforeTrailId);
+			row.effects.push({ proposalId: p.id, kind: "change-trail" });
+			row.replacedBy = d.afterTrail.title;
 		} else if (d.kind === "component-add") {
-			ensure(d.modelId).effects.push({
+			trailRow(d.modelId, d.trail.id, d.trail.title).effects.push({
 				proposalId: p.id,
 				kind: "add-trail",
-				label: d.trail.title,
 			});
 		} else if (d.modelId === context.primary.id) {
-			ensure(d.modelId).effects.push(...removalEffects(p.id, d.componentAlias));
+			applyRemoval(p.id, d.componentAlias);
 		}
 	}
 	if (state.sourceModelId) ensure(state.sourceModelId);
 	if (!state.change) {
-		const primary = models.get(context.primary.id)!;
+		// A single proposal always acts on the open model.
 		for (const p of proposals) {
-			primary.proposalNames.push(p.name);
-			if (p.kind === "trail") {
-				primary.effects.push({ proposalId: p.id, kind: "add-trail", label: p.name });
+			if (p.kind === "trail" && state.pendingTrail) {
+				trailRow(context.primary.id, state.pendingTrail.id, p.name).effects.push({
+					proposalId: p.id,
+					kind: "add-trail",
+				});
 			} else if (p.kind === "component" && state.pendingTrail) {
-				primary.effects.push({ proposalId: p.id, kind: "add-trail", label: state.pendingTrail.title });
+				trailRow(context.primary.id, state.pendingTrail.id, state.pendingTrail.title).effects.push({
+					proposalId: p.id,
+					kind: "add-trail",
+				});
 			} else if (p.kind === "step" && state.pendingStep) {
-				const trailId = state.pendingStep.trailId;
-				primary.effects.push({
+				trailRow(context.primary.id, state.pendingStep.trailId).effects.push({
 					proposalId: p.id,
 					kind: "change-trail",
-					label: state.trails.find((t) => t.id === trailId)?.title ?? trailId,
 				});
 			} else if (p.kind === "removal" && state.pendingRemoval) {
-				primary.effects.push(...removalEffects(p.id, state.pendingRemoval));
+				applyRemoval(p.id, state.pendingRemoval);
 			}
 		}
 	}

@@ -93,8 +93,13 @@ const TWO_LINES: CSSProperties = {
 	overflow: "hidden",
 };
 
+/** When a trail has several effects, the one worth showing: gone beats changed beats new. */
+const SEVERITY: OverviewEffectKind[] = ["remove-trail", "change-trail", "add-trail"];
+const mostSevere = <T extends { kind: OverviewEffectKind }>(effects: readonly T[]): T | undefined =>
+	[...effects].sort((a, b) => SEVERITY.indexOf(a.kind) - SEVERITY.indexOf(b.kind))[0];
+
 /** Opacity of the trail lines a hovered proposal does not use. */
-const DIM_OPACITY = 0.1;
+export const DIM_OPACITY = 0.1;
 
 /** Section-heading icon size; headings use the theme's heading size. */
 const SECTION_ICON = 20;
@@ -102,9 +107,12 @@ const SECTION_ICON = 20;
 export function AgentOverviewPanel({
 	overview,
 	onClose,
+	onSelectProposal,
 }: {
 	overview: Overview;
 	onClose: () => void;
+	/** Open a proposal's synthetic model. Omit when there is nothing to open (a single proposal). */
+	onSelectProposal?: (proposalId: string) => void;
 }) {
 	const { theme } = useTheme();
 	/** The proposal under the pointer: its models get a border and its trails a colour. */
@@ -367,6 +375,19 @@ export function AgentOverviewPanel({
 									return (
 									<div
 										key={p.id}
+										role={onSelectProposal ? "button" : undefined}
+										tabIndex={onSelectProposal ? 0 : undefined}
+										onClick={onSelectProposal ? () => onSelectProposal(p.id) : undefined}
+										onKeyDown={
+											onSelectProposal
+												? (event) => {
+														if (event.key === "Enter" || event.key === " ") {
+															event.preventDefault();
+															onSelectProposal(p.id);
+														}
+													}
+												: undefined
+										}
 										onMouseEnter={() => setHoveredProposalId(p.id)}
 										onMouseLeave={() =>
 											setHoveredProposalId((current) => (current === p.id ? null : current))
@@ -377,6 +398,8 @@ export function AgentOverviewPanel({
 											borderLeft: `3px solid ${p.active || hovered ? HOST_PROPOSAL_COLOR : border}`,
 											background: hovered ? `${HOST_PROPOSAL_COLOR}14` : card.background,
 											boxShadow: hovered ? `0 0 0 1px ${HOST_PROPOSAL_COLOR}` : "none",
+											// Only a proposal that opens something looks clickable.
+											cursor: onSelectProposal ? "pointer" : "default",
 											transition: "border-color 120ms, background 120ms, box-shadow 120ms",
 										}}
 									>
@@ -409,7 +432,11 @@ export function AgentOverviewPanel({
 							{models.map((m) => {
 								const involved =
 									(hoveredProposal?.modelIds.includes(m.id) ?? false) ||
-									m.effects.some((e) => e.proposalId === hoveredProposalId);
+									m.trails.some(
+										(t) =>
+											t.citedBy.includes(hoveredProposalId ?? "") ||
+											t.effects.some((e) => e.proposalId === hoveredProposalId),
+									);
 								return (
 								<div
 									key={m.id}
@@ -426,14 +453,21 @@ export function AgentOverviewPanel({
 											<span style={{ fontSize: small, color: accent }}>viewing its trail</span>
 										)}
 									</div>
-									{m.effects.length > 0 && (
+									{m.trails.length > 0 && (
 										<ul style={{ margin: "8px 0 0", padding: 0, listStyle: "none" }}>
-											{m.effects.map((e) => {
-												const lit = hoveredProposalId === e.proposalId;
+											{m.trails.map((t) => {
+												const hovering = hoveredProposalId !== null;
+												const mine = hovering
+													? t.effects.find((e) => e.proposalId === hoveredProposalId)
+													: undefined;
+												const lit = hovering && (mine !== undefined || t.citedBy.includes(hoveredProposalId));
+												// The effect on show: the hovered proposal's, else the most severe.
+												const shown = mine ?? mostSevere(t.effects);
 												return (
 													<li
-														key={`${e.proposalId}:${e.kind}:${e.label}`}
-														title={EFFECT_VERB[e.kind]}
+														key={t.trailId}
+														// What happens to it, then the agent's notes on why it matters.
+														title={[shown ? EFFECT_VERB[shown.kind] : "Cited as context", ...t.notes].join("\n")}
 														style={{
 															display: "flex",
 															alignItems: "center",
@@ -441,63 +475,42 @@ export function AgentOverviewPanel({
 															fontSize: small,
 															lineHeight: 1.6,
 															color: theme.colors.text,
-															opacity: hoveredProposalId !== null && !lit ? DIM_OPACITY : 1,
+															// While a proposal is hovered, the trails it does not touch recede.
+															opacity: hovering && !lit ? DIM_OPACITY : 1,
 															transition: "opacity 120ms",
 														}}
 													>
-														<EffectIcon
-															kind={e.kind}
-															size={16}
-															color={effectColor(e.kind)}
-															badgeBackground={surface}
-														/>
+														{shown ? (
+															<EffectIcon
+																kind={shown.kind}
+																size={16}
+																color={effectColor(shown.kind)}
+																badgeBackground={surface}
+															/>
+														) : (
+															// Cited only: the plain trail icon, purple while its proposal is hovered.
+															<Route
+																size={16}
+																strokeWidth={1.75}
+																style={{
+																	flexShrink: 0,
+																	color: lit ? HOST_PROPOSAL_COLOR : muted,
+																	transition: "color 120ms",
+																}}
+																aria-hidden
+															/>
+														)}
 														<span>
-															{e.before ? (
+															{t.replacedBy ? (
 																<>
-																	<span style={{ color: muted }}>{e.before}</span>
+																	<span style={{ color: muted }}>{t.title}</span>
 																	{" → "}
-																	{e.label}
+																	{t.replacedBy}
 																</>
 															) : (
-																e.label
+																t.title
 															)}
 														</span>
-													</li>
-												);
-											})}
-										</ul>
-									)}
-									{m.refs.length > 0 && (
-										<ul style={{ margin: m.effects.length > 0 ? 0 : "8px 0 0", padding: 0, listStyle: "none" }}>
-											{m.refs.map((r) => {
-												const lit =
-													hoveredProposalId !== null && r.proposalIds.includes(hoveredProposalId);
-												return (
-													<li
-														key={`${r.trailId}:${r.label}`}
-														style={{
-															display: "flex",
-															alignItems: "center",
-															gap: 6,
-															fontSize: small,
-															lineHeight: 1.6,
-															color: theme.colors.text,
-															// While a proposal is hovered, the trails it does not use recede.
-															opacity: hoveredProposalId !== null && !lit ? DIM_OPACITY : 1,
-															transition: "opacity 120ms",
-														}}
-													>
-														<Route
-															size={16}
-															strokeWidth={1.75}
-															style={{
-																flexShrink: 0,
-																color: lit ? HOST_PROPOSAL_COLOR : muted,
-																transition: "color 120ms",
-															}}
-															aria-hidden
-														/>
-														<span>{r.label}</span>
 													</li>
 												);
 											})}

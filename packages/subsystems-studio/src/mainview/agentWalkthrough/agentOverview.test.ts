@@ -110,8 +110,14 @@ describe("deriveOverview", () => {
 		const awaiting = deriveOverview(run(events), ctx);
 		expect(awaiting.status.phase).toBe("awaiting");
 		expect(awaiting.proposals).toHaveLength(1);
-		expect(awaiting.models[0]!.effects).toEqual([
-			{ proposalId: awaiting.proposals[0]!.id, kind: "change-trail", label: "Book a slot" },
+		expect(awaiting.models[0]!.trails).toEqual([
+			{
+				trailId: "t1",
+				title: "Book a slot",
+				effects: [{ proposalId: awaiting.proposals[0]!.id, kind: "change-trail" }],
+				citedBy: [],
+				notes: [],
+			},
 		]);
 		expect(awaiting.proposals[0]).toMatchObject({
 			kind: "step",
@@ -140,18 +146,54 @@ describe("deriveOverview", () => {
 		const byId = Object.fromEntries(o.models.map((m) => [m.id, m]));
 		expect(Object.keys(byId)).toEqual(["m-main", "booking", "payments"]);
 		expect(byId["payments"]!.title).toBe("Payments");
-		expect(byId["payments"]!.proposalNames).toEqual(["Replace cancel trail", "Add RefundAudit"]);
-		expect(byId["payments"]!.refs).toHaveLength(2);
-		// Each cited step knows which proposals cite it, so the panel can highlight on hover.
-		expect(byId["payments"]!.refs.map((r) => r.proposalIds)).toEqual([["p1"], ["p2"]]);
+		// One row per trail, however a proposal touches it. Titles fall back to ids until known.
 		expect(byId["booking"]!.title).toBe("booking"); // id fallback
-		// Effects land on the model the agent names, not on every model a proposal cites.
-		expect(byId["booking"]!.effects).toEqual([
-			{ proposalId: "p1", kind: "change-trail", label: "Book a slot", before: "wt-cancel" }, // id: the test seed has no such trail
+		expect(byId["booking"]!.trails).toEqual([
+			{
+				trailId: "wt-cancel",
+				title: "wt-cancel",
+				// The replaced trail is also cited, so it is one row, not two.
+				replacedBy: "Book a slot",
+				effects: [{ proposalId: "p1", kind: "change-trail" }],
+				citedBy: ["p1"],
+				notes: ["Cancel stops at the store"],
+			},
 		]);
-		expect(byId["payments"]!.effects).toEqual([
-			{ proposalId: "p2", kind: "add-trail", label: "Book a slot" }, // the trail the new component brings
+		expect(byId["payments"]!.trails).toEqual([
+			{
+				trailId: "pt-refund",
+				title: "pt-refund",
+				effects: [],
+				citedBy: ["p1", "p2"],
+				notes: ["Payments reverses charges", "No audit owner"],
+			},
+			// The trail the new component brings lands on the model the agent names.
+			{
+				trailId: "t1",
+				title: "Book a slot",
+				effects: [{ proposalId: "p2", kind: "add-trail" }],
+				citedBy: [],
+				notes: [],
+			},
 		]);
+		// Proposals know every model they touch: what they cite and where they land.
+		expect(o.proposals.map((p) => p.modelIds)).toEqual([
+			["booking", "payments"],
+			["payments"],
+		]);
+	});
+
+	test("trail titles come from the lookup when the model is not the open one", () => {
+		const o = deriveOverview(run([{ kind: "open-proposal-context", id: "e1", change }]), {
+			...ctx,
+			trailTitle: (modelId, trailId) =>
+				(
+					{ "booking/wt-cancel": "Cancel a booking", "payments/pt-refund": "Issue refund" } as Record<string, string>
+				)[`${modelId}/${trailId}`],
+		});
+		const byId = Object.fromEntries(o.models.map((m) => [m.id, m]));
+		expect(byId["booking"]!.trails[0]!.title).toBe("Cancel a booking");
+		expect(byId["payments"]!.trails[0]!.title).toBe("Issue refund");
 	});
 
 	test("one decision resolves the whole change; source view marks the model", () => {
@@ -180,10 +222,10 @@ describe("deriveOverview", () => {
 		const seeded = { components: [component("a"), component("b"), component("c")], trails: [trail, twoStep] };
 		const staged = events.reduce((s, e) => applyWalkthroughEvent(e, s), initialWalkthroughState(seeded));
 		const kinds = (o: ReturnType<typeof deriveOverview>) =>
-			o.models[0]!.effects.map((e) => [e.label, e.kind]);
+			o.models[0]!.trails.map((t) => [t.title, t.effects.map((e) => e.kind)]);
 		expect(kinds(deriveOverview(staged, ctx))).toEqual([
-			["Book a slot", "remove-trail"], // its only step touched `a`
-			["Two steps", "change-trail"], // lost one of two
+			["Book a slot", ["remove-trail"]], // its only step touched `a`
+			["Two steps", ["change-trail"]], // lost one of two
 		]);
 		// The same answer after the agent accepts and the steps are dropped.
 		const accepted = applyWalkthroughEvent(
@@ -191,8 +233,8 @@ describe("deriveOverview", () => {
 			staged,
 		);
 		expect(kinds(deriveOverview(accepted, ctx))).toEqual([
-			["Book a slot", "remove-trail"],
-			["Two steps", "change-trail"],
+			["Book a slot", ["remove-trail"]],
+			["Two steps", ["change-trail"]],
 		]);
 	});
 });

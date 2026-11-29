@@ -18,6 +18,8 @@ import { electrobun } from "../rpc";
 import { useAgentWalkthrough } from "./useAgentWalkthrough";
 import { AgentOverviewPanel } from "./AgentOverviewPanel";
 import { deriveOverview } from "./agentOverview";
+import { ProposalContextView } from "./ProposalContextView";
+import { useSourceModels } from "./useSourceModels";
 
 const animationStyles = `
   @keyframes agent-working-star {
@@ -38,32 +40,6 @@ const animationStyles = `
   }
 `;
 
-/** Display names for the other models a change cites; the id is the fallback. */
-function useModelTitles(ids: readonly string[]): Record<string, string> {
-	const [titles, setTitles] = useState<Record<string, string>>({});
-	const key = ids.join("\u0000");
-	useEffect(() => {
-		let cancelled = false;
-		for (const id of ids) {
-			if (titles[id] !== undefined) continue;
-			void electrobun.rpc!.request
-				.getSubsystemModel({ graphId: id })
-				.then((res) => {
-					const title = res.ok ? res.graph?.title : undefined;
-					if (!cancelled && title) setTitles((prev) => ({ ...prev, [id]: title }));
-				})
-				.catch(() => {
-					/* unknown id: the overview falls back to showing it */
-				});
-		}
-		return () => {
-			cancelled = true;
-		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [key]);
-	return titles;
-}
-
 export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 	const { theme } = useTheme();
 	const border = theme.colors.border ?? "#2d3034";
@@ -77,6 +53,10 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 	const [graph, setGraph] = useState<StoredSubsystemModel | null | undefined>(undefined);
 	const [drivenHeaderMode, setDrivenHeaderMode] = useState(true);
 	const [overviewOpen, setOverviewOpen] = useState(false);
+	/** What fills the stage: the open model's detail view, or one proposal's synthetic model. */
+	const [stage, setStage] = useState<{ kind: "model" } | { kind: "proposal"; proposalId: string }>({
+		kind: "model",
+	});
 
 	useEffect(() => {
 		let cancelled = false;
@@ -98,28 +78,43 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 		graph ? { components: graph.components, trails: graph.trails ?? [] } : undefined,
 	);
 
-	// Models other than the open one that proposals draw trails from.
-	const otherModelIds = useMemo(() => {
+	// Every model the change cites or lands on, loaded as soon as a change opens: the
+	// overview shows their trail titles, and a proposal's synthetic model is built from them.
+	const changeModelIds = useMemo(() => {
 		const ids = new Set<string>();
 		for (const p of walkthrough?.state.change?.proposals ?? []) {
 			for (const ref of p.context) ids.add(ref.modelId);
+			ids.add(p.delta.modelId);
 		}
 		if (walkthrough?.state.sourceModelId) ids.add(walkthrough.state.sourceModelId);
-		ids.delete(graphId);
 		return [...ids];
-	}, [walkthrough?.state.change, walkthrough?.state.sourceModelId, graphId]);
-	const modelTitles = useModelTitles(otherModelIds);
+	}, [walkthrough?.state.change, walkthrough?.state.sourceModelId]);
+	const { sources, loading: sourcesLoading } = useSourceModels(changeModelIds, graph);
 	const overview = useMemo(
 		() =>
 			walkthrough && graph
 				? deriveOverview(walkthrough.state, {
 						primary: { id: graphId, title: graph.title },
-						titles: modelTitles,
+						titles: Object.fromEntries([...sources].map(([id, m]) => [id, m.title])),
+						trailTitle: (modelId, trailId) =>
+							sources.get(modelId)?.trails.find((t) => t.id === trailId)?.title,
 					})
 				: null,
-		[walkthrough, graph, graphId, modelTitles],
+		[walkthrough, graph, graphId, sources],
 	);
 	const closeOverview = useCallback(() => setOverviewOpen(false), []);
+
+	// The proposal on stage, read live so its status follows the agent's decision.
+	const selectedProposal =
+		stage.kind === "proposal"
+			? walkthrough?.state.change?.proposals.find((p) => p.id === stage.proposalId)
+			: undefined;
+	const inProposal = selectedProposal !== undefined;
+	const openProposal = useCallback((proposalId: string) => {
+		setStage({ kind: "proposal", proposalId });
+		setOverviewOpen(false);
+	}, []);
+	const closeProposal = useCallback(() => setStage({ kind: "model" }), []);
 
 	const moveStep = walkthrough?.moveStep;
 	const removeGuidance = walkthrough?.removeGuidance;
@@ -307,30 +302,31 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 			</div>
 		) : null;
 
+	const stackStyle: CSSProperties = {
+		position: "absolute",
+		top: 56,
+		left: "50%",
+		transform: "translateX(-50%)",
+		zIndex: 20,
+		pointerEvents: "none",
+		display: "flex",
+		flexDirection: "column",
+		alignItems: "center",
+		gap: 8,
+		width: "max-content",
+		maxWidth: "calc(100% - 32px)",
+	};
 	// Navigation, the step card and agent status float as one stack over the map.
 	const graphCardStack =
 		stepNavigation || guideStepCard || agentStatusOverlay ? (
-			<div
-				style={{
-					position: "absolute",
-					top: 56,
-					left: "50%",
-					transform: "translateX(-50%)",
-					zIndex: 20,
-					pointerEvents: "none",
-					display: "flex",
-					flexDirection: "column",
-					alignItems: "center",
-					gap: 8,
-					width: "max-content",
-					maxWidth: "calc(100% - 32px)",
-				}}
-			>
+			<div style={stackStyle}>
 				{stepNavigation}
 				{guideStepCard}
 				{agentStatusOverlay}
 			</div>
 		) : null;
+	// On a proposal the guide steps do not apply, but the agent's status still does.
+	const statusOnlyStack = agentStatusOverlay ? <div style={stackStyle}>{agentStatusOverlay}</div> : null;
 
 	// The swap lives in whichever header is visible: beside the question in
 	// driven mode, or in the standard header's actions otherwise.
@@ -376,14 +372,35 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 			Overview
 		</button>
 	);
+	const backButton = (
+		<button
+			type="button"
+			onClick={closeProposal}
+			style={{
+				padding: "4px 10px",
+				borderRadius: 4,
+				border: `1px solid ${border}`,
+				background: "transparent",
+				color: muted,
+				fontFamily: mono,
+				fontSize: small,
+				cursor: "pointer",
+				whiteSpace: "nowrap",
+			}}
+		>
+			Back to walkthrough
+		</button>
+	);
 	const headerButtons = (
 		<span style={{ display: "inline-flex", gap: 8 }}>
+			{inProposal && backButton}
 			{overviewButton}
-			{swapHeaderButton}
+			{!inProposal && swapHeaderButton}
 		</span>
 	);
 
-	const drivenHeader = drivenHeaderMode ? (
+	// A proposal always gets the driven header: it carries Back and Overview.
+	const drivenHeader = drivenHeaderMode || inProposal ? (
 		<header
 			style={{
 				position: "relative",
@@ -423,7 +440,7 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 					pointerEvents: "none",
 				}}
 			>
-				{state.walkthrough?.question ?? graph.title}
+				{selectedProposal?.name ?? state.walkthrough?.question ?? graph.title}
 			</span>
 			<span style={{ marginLeft: "auto" }}>{headerButtons}</span>
 		</header>
@@ -441,7 +458,11 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 		>
 			<style>{animationStyles}</style>
 			{overviewOpen && overview && (
-				<AgentOverviewPanel overview={overview} onClose={closeOverview} />
+				<AgentOverviewPanel
+					overview={overview}
+					onClose={closeOverview}
+					onSelectProposal={overview.change ? openProposal : undefined}
+				/>
 			)}
 			{state.modelOpen ? (
 				<div
@@ -450,6 +471,18 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 				>
 					{drivenHeader}
 					<div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+						{selectedProposal ? (
+							sourcesLoading ? (
+								<Centered color={muted}>Loading the models this proposal draws on…</Centered>
+							) : (
+								<ProposalContextView
+									proposal={selectedProposal}
+									sources={sources}
+									persistKey={`${graphId}:proposal:${selectedProposal.id}`}
+									canvasOverlay={statusOnlyStack}
+								/>
+							)
+						) : (
 						<SubsystemComponentGraph
 							{...walkthrough.graphProps}
 							canvasOverlay={graphCardStack}
@@ -464,6 +497,7 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 							description={state.walkthrough ? undefined : graph.description}
 							notes={state.walkthrough ? undefined : graph.notes}
 						/>
+						)}
 					</div>
 				</div>
 			) : (

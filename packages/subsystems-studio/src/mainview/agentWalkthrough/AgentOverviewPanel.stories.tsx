@@ -70,6 +70,11 @@ function Harness({ script, cursor }: HarnessProps) {
 		return deriveOverview(state, {
 			primary: { id: BOOKING_ID, title: fixtureModels[BOOKING_ID].title },
 			titles: { [PAYMENTS_ID]: fixtureModels[PAYMENTS_ID].title },
+			// The tab loads every cited model, so the cards show real trail titles.
+			trailTitle: (modelId, trailId) =>
+				Object.values(fixtureModels)
+					.find((m) => m.id === modelId)
+					?.trails.find((t) => t.id === trailId)?.title,
 		});
 	}, [script, cursor]);
 	return (
