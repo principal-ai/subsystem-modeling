@@ -23,7 +23,7 @@ Bin name: `principal-ai`.
 | `subsystem-model` | Create / open / list / get / audit / maintain / propose / accept / reject |
 | `open-studio` | Launch or focus Subsystems Studio |
 | `tour` | Author / validate / analyze / open introduction tours |
-| `topic` | Open a topic in the desktop app |
+| `topic` | Open a topic in the desktop app, or share one as an expiring browser link (`topic share <id>`, private testing) |
 | `opencode` | OpenCode session helpers |
 | `agent-sessions` / `agent-session` | Agent session views |
 

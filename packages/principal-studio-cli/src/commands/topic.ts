@@ -1,12 +1,23 @@
 /**
- * Topic command — open a topic in the running desktop app.
+ * Topic command — open a topic in the running desktop app, or share one as a
+ * browser link.
  *
  * Topics are created and browsed from the desktop app (backed by the local
- * Principal MCP bridge). The CLI only routes an id to that running app.
+ * Principal MCP bridge). `open` routes an id to that running app; `share` and
+ * `unshare` read the local topic store directly and talk to the topic-share
+ * service.
  */
 
 import { Command } from 'commander';
+import { TopicStore } from '@principal-ai/subsystems-core/node';
 import { handoffTopicToBridge } from '../lib/bridge-ipc.js';
+import {
+  TOPIC_SHARE_COMING_SOON,
+  loadTopicShareConfig,
+  shareTopic,
+  unshareTopic,
+  type TopicShareResult,
+} from '../lib/topic-share.js';
 
 /** Extract a topic id from a bare id or a `…/topic/<id>` URL. */
 function parseTopicId(input: string): string {
@@ -42,10 +53,65 @@ async function openTopic(input: string): Promise<void> {
   process.exit(1);
 }
 
+function expiryNote(expiresAt: string | null): string {
+  if (!expiresAt) return 'It is kept indefinitely.';
+  const days = Math.max(1, Math.round((Date.parse(expiresAt) - Date.now()) / 86_400_000));
+  return `It expires in ${days} day${days === 1 ? '' : 's'}; share the topic again to renew it.`;
+}
+
+/** Print the outcome and exit. Only a successful share writes to stdout (the link). */
+function reportShareResult(id: string, result: TopicShareResult): never {
+  switch (result.status) {
+    case 'shared':
+      process.stdout.write(`${result.url}\n`);
+      process.stderr.write(`Shared topic ${id}. ${expiryNote(result.expiresAt)}\n`);
+      process.exit(0);
+    case 'unshared':
+      process.stderr.write(`Removed the shared link for topic ${id}. The local topic is unchanged.\n`);
+      process.exit(0);
+    case 'not-configured':
+      process.stderr.write(`${TOPIC_SHARE_COMING_SOON}\n`);
+      process.exit(1);
+    case 'not-found':
+      process.stderr.write(`No topic ${id} was found.\n`);
+      process.exit(1);
+    case 'rejected':
+      process.stderr.write(
+        result.httpStatus === 401
+          ? 'The API key on this computer was not accepted by the topic-share service.\n'
+          : `Could not complete the request: ${result.message}\n`,
+      );
+      process.exit(1);
+    case 'unreachable':
+      process.stderr.write(`Could not reach the topic-share service: ${result.message}\n`);
+      process.exit(1);
+  }
+}
+
+async function shareTopicCommand(input: string): Promise<void> {
+  const id = parseTopicId(input);
+  if (!id) {
+    process.stderr.write('Invalid topic id\n');
+    process.exit(2);
+  }
+  const config = await loadTopicShareConfig();
+  const store = new TopicStore();
+  reportShareResult(id, await shareTopic(id, { config, getTopic: (topicId) => store.getTopic(topicId) }));
+}
+
+async function unshareTopicCommand(input: string): Promise<void> {
+  const id = parseTopicId(input);
+  if (!id) {
+    process.stderr.write('Invalid topic id\n');
+    process.exit(2);
+  }
+  reportShareResult(id, await unshareTopic(id, { config: await loadTopicShareConfig() }));
+}
+
 export function createTopicCommand(): Command {
   const command = new Command('topic');
 
-  command.description('Open a topic in the running desktop app');
+  command.description('Open a topic in the desktop app, or share one as a browser link');
 
   command
     .command('open')
@@ -53,6 +119,22 @@ export function createTopicCommand(): Command {
     .argument('<id-or-url>', 'Topic id or URL')
     .action(async (input: string) => {
       await openTopic(input);
+    });
+
+  command
+    .command('share')
+    .description('Share a local topic as a browser link that expires after a week (private testing: needs an API key)')
+    .argument('<id-or-url>', 'Topic id or URL')
+    .action(async (input: string) => {
+      await shareTopicCommand(input);
+    });
+
+  command
+    .command('unshare')
+    .description('Remove a shared topic link; the local topic is unchanged')
+    .argument('<id-or-url>', 'Topic id or URL')
+    .action(async (input: string) => {
+      await unshareTopicCommand(input);
     });
 
   return command;
