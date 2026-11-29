@@ -77,7 +77,18 @@ export type AgentWalkthroughEvent =
 	/** Plain narration. It clears the working indicator. */
 	| { kind: "agent"; id: string; text: string }
 	/** The agent starts working on a named part of the model. */
-	| { kind: "agent-working"; id: string; text: string; workingOn: string }
+	| {
+			kind: "agent-working";
+			id: string;
+			text: string;
+			workingOn: string;
+			/**
+			 * The proposal this work is about. Optional: omit it for work that is not about one
+			 * proposal, and the status shows on every view. With it, the status shows only on that
+			 * proposal's view (and on the model view), not on the other proposals'.
+			 */
+			proposalId?: string;
+	  }
 	/** Resolves the staged proposal, or the whole open change. */
 	| {
 			kind: "agent-decision";

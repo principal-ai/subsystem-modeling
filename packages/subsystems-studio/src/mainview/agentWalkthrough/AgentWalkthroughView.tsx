@@ -259,8 +259,27 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 
 	// The agent status lives on the graph itself. No pill is shown until the
 	// agent starts working or resolves a proposal.
-	const agentStatusOverlay =
-		state.agentWorkingOn || state.lastDecision ? (
+	/**
+	 * The agent's status pill. On the model view (`forProposal` null) it is the agent's overall
+	 * status. On a proposal it is that proposal's: working on it (or on something not tied to one
+	 * proposal), or its own decision. Work on a different proposal is not shown there, and a
+	 * proposal that is still staged and idle shows nothing.
+	 */
+	const renderAgentStatus = (forProposal: { id: string; status: "staged" | "accepted" | "rejected" } | null) => {
+		const working = state.agentWorkingOn;
+		const aboutId = state.agentWorkingProposalId;
+		const workingHere = working !== null && (forProposal === null || aboutId === null || aboutId === forProposal.id);
+		const decision = forProposal
+			? forProposal.status === "accepted"
+				? "accepted"
+				: forProposal.status === "rejected"
+					? "rejected"
+					: null
+			: state.lastDecision;
+		if (!workingHere && !decision) return null;
+		// A change has one decision for all of its proposals; on one proposal it is "this proposal".
+		const unit = forProposal ? "THIS PROPOSAL" : state.change ? "THE CHANGE" : "PROPOSAL";
+		return (
 			<div
 				aria-live="polite"
 				style={{
@@ -269,7 +288,7 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 					gap: 8,
 					padding: "6px 12px",
 					borderRadius: 999,
-					border: `1px solid ${state.agentWorkingOn ? accent : proposal}`,
+					border: `1px solid ${workingHere ? accent : proposal}`,
 					background: theme.colors.backgroundSecondary ?? theme.colors.background,
 					boxShadow: "0 6px 20px rgba(0,0,0,0.35)",
 					fontFamily: mono,
@@ -277,7 +296,7 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 					whiteSpace: "nowrap",
 				}}
 			>
-				{state.agentWorkingOn ? (
+				{workingHere ? (
 					<>
 						<span
 							className="agent-working-dot"
@@ -290,17 +309,17 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 							}}
 						/>
 						<span style={{ color: accent, fontWeight: 600 }}>AGENT WORKING ON</span>
-						<span style={{ color: theme.colors.text }}>{state.agentWorkingOn}</span>
+						<span style={{ color: theme.colors.text }}>{working}</span>
 					</>
 				) : (
 					<span style={{ color: proposal, fontWeight: 600 }}>
-						{state.lastDecision === "accepted"
-							? "AGENT COMMITTED PROPOSAL"
-							: "AGENT DECLINED PROPOSAL"}
+						{decision === "accepted" ? `AGENT COMMITTED ${unit}` : `AGENT DECLINED ${unit}`}
 					</span>
 				)}
 			</div>
-		) : null;
+		);
+	};
+	const agentStatusOverlay = renderAgentStatus(null);
 
 	const stackStyle: CSSProperties = {
 		position: "absolute",
@@ -326,7 +345,8 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 			</div>
 		) : null;
 	// On a proposal the guide steps do not apply, but the agent's status still does.
-	const statusOnlyStack = agentStatusOverlay ? <div style={stackStyle}>{agentStatusOverlay}</div> : null;
+	const proposalAgentStatus = renderAgentStatus(selectedProposal ?? null);
+	const statusOnlyStack = proposalAgentStatus ? <div style={stackStyle}>{proposalAgentStatus}</div> : null;
 
 	// The swap lives in whichever header is visible: beside the question in
 	// driven mode, or in the standard header's actions otherwise.
@@ -476,6 +496,8 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 								<Centered color={muted}>Loading the models this proposal draws on…</Centered>
 							) : (
 								<ProposalContextView
+									// A new proposal starts clean: no carried-over hover, selection or graph focus.
+									key={selectedProposal.id}
 									proposal={selectedProposal}
 									sources={sources}
 									persistKey={`${graphId}:proposal:${selectedProposal.id}`}

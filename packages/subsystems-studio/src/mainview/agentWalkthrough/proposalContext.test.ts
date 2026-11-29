@@ -168,4 +168,41 @@ describe("projectProposal", () => {
 		expect(p.unresolved).toContain("gone/nope");
 		expect(p.citations).toEqual([{ modelId: "gone", modelTitle: "gone", label: "x" }]);
 	});
+
+	describe("trailChanges: what the proposal does to each trail, as in the overview", () => {
+		const changes = (p: ReturnType<typeof projectProposal>) => Object.fromEntries(p.trailChanges);
+
+		test("a staged replacement: the old trail is changed, the new one is added", () => {
+			expect(changes(projectProposal(proposal("p-cancel-trail"), sources))).toEqual({
+				[`${BOOKING_ID}::wt-cancel`]: "changed",
+				[`${BOOKING_ID}::wt-cancel-refund`]: "added",
+			});
+		});
+
+		test("an accepted replacement: what replaced it reads as the trail, changed", () => {
+			expect(changes(projectProposal(proposal("p-cancel-trail", "accepted"), sources))).toEqual({
+				[`${BOOKING_ID}::wt-cancel-refund`]: "changed",
+			});
+		});
+
+		test("a component add brings an added trail, before and after the decision", () => {
+			for (const status of ["staged", "accepted"] as const) {
+				expect(changes(projectProposal(proposal("p-refund-audit", status), sources))).toEqual({
+					[`${PAYMENTS_ID}::pt-refund-audit`]: "added",
+				});
+			}
+		});
+
+		test("a component removal shortens a trail, the same staged and accepted", () => {
+			for (const status of ["staged", "accepted"] as const) {
+				expect(changes(projectProposal(proposal("p-retire-mailer", status), sources))).toEqual({
+					[`${BOOKING_ID}::wt-book`]: "changed", // store→mailer was one of its three steps
+				});
+			}
+		});
+
+		test("a declined proposal changes nothing", () => {
+			expect(projectProposal(proposal("p-cancel-trail", "rejected"), sources).trailChanges.size).toBe(0);
+		});
+	});
 });

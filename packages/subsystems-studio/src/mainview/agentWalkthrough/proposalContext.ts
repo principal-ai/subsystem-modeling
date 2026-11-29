@@ -40,12 +40,20 @@ export type ProposalCitation = {
 	label: string;
 };
 
+/**
+ * What the proposal does to a trail in this view, as in the overview: it is new, gone, or
+ * changed (replaced, a step changed, a component removal shortened it). Deliberately coarse.
+ */
+export type TrailChange = "added" | "removed" | "changed";
+
 export type ProjectedProposal = {
 	title: string;
 	description: string;
 	components: SubsystemComponent[];
 	trails: SubsystemTrail[];
 	proposedTrailIds: Set<string>;
+	/** What the proposal does to each trail it touches, by projected trail id. */
+	trailChanges: Map<string, TrailChange>;
 	proposedComponentAliases: Set<string>;
 	removedComponentAliases: Set<string>;
 	stepHistory: SubsystemTrailStepHistory[];
@@ -76,6 +84,7 @@ export function projectProposal(
 	const components = new Map<string, SubsystemComponent>();
 	const trails = new Map<string, SubsystemTrail>();
 	const proposedTrailIds = new Set<string>();
+	const trailChanges = new Map<string, TrailChange>();
 	const proposedComponentAliases = new Set<string>();
 	const removedComponentAliases = new Set<string>();
 	const stepHistory: SubsystemTrailStepHistory[] = [];
@@ -189,8 +198,13 @@ export function projectProposal(
 				stepHistory.push({ trailId: after.id, stepIndex, previous: step, kind: "changed" });
 			});
 			trails.delete(beforeId);
+			// What replaced the old trail reads as that trail, changed.
+			trailChanges.set(after.id, "changed");
 		} else {
 			proposedTrailIds.add(after.id);
+			// While staged both are on screen: the old one is being changed away, the new one is new.
+			if (trails.has(beforeId)) trailChanges.set(beforeId, "changed");
+			trailChanges.set(after.id, "added");
 		}
 		trails.set(after.id, after);
 	} else if (delta.kind === "component-add" && (accepted || preview)) {
@@ -199,16 +213,24 @@ export function projectProposal(
 		ensureComponent(ns);
 		const added = namespaceTrail(delta.trail, delta.modelId).trail;
 		trails.set(added.id, added);
+		trailChanges.set(added.id, "added");
 		if (preview) {
 			proposedTrailIds.add(added.id);
 			proposedComponentAliases.add(ns);
 		}
-	} else if (delta.kind === "component-remove" && accepted) {
+	} else if (delta.kind === "component-remove" && (accepted || preview)) {
 		const ns = resolve(delta.componentAlias, delta.modelId);
 		if (ns) {
-			ensureComponent(ns);
-			removedComponentAliases.add(ns);
-			for (const [id, trail] of trails) {
+			if (accepted) {
+				ensureComponent(ns);
+				removedComponentAliases.add(ns);
+			}
+			for (const [id, trail] of [...trails]) {
+				const touching = trail.steps.filter((step) => step.from === ns || step.to === ns);
+				if (touching.length === 0) continue;
+				// Gone if every step touched the component, otherwise shortened.
+				trailChanges.set(id, touching.length === trail.steps.length ? "removed" : "changed");
+				if (!accepted) continue; // staged: mark it, leave the steps in place
 				const kept: SubsystemTrailStep[] = [];
 				trail.steps.forEach((step, stepIndex) => {
 					if (step.from === ns || step.to === ns) {
@@ -235,6 +257,7 @@ export function projectProposal(
 		components: [...components.values()],
 		trails: [...trails.values()],
 		proposedTrailIds,
+		trailChanges,
 		proposedComponentAliases,
 		removedComponentAliases,
 		stepHistory,

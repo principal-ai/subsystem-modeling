@@ -50,6 +50,8 @@ export type WalkthroughState = {
 	walkRun: { stepIds: string[]; pauseMs: number; index: number } | null;
 	/** Narrated focus from the latest `agent-working` event. */
 	agentWorkingOn: string | null;
+	/** The proposal that work is about, when the agent said so; null = not tied to one. */
+	agentWorkingProposalId: string | null;
 	lastDecision: "accepted" | "rejected" | null;
 	/** Comparison for an accepted step change. */
 	stepChange: StepChange | null;
@@ -97,6 +99,7 @@ export const initialWalkthroughState = (seed: {
 	pendingStep: null,
 	walkRun: null,
 	agentWorkingOn: null,
+	agentWorkingProposalId: null,
 	lastDecision: null,
 	stepChange: null,
 	stepHistory: [],
@@ -278,9 +281,13 @@ function reduceEvent(
 		case "prompt":
 			return { ...state, prompt: event.text };
 		case "agent":
-			return { ...state, agentWorkingOn: null };
+			return { ...state, agentWorkingOn: null, agentWorkingProposalId: null };
 		case "agent-working":
-			return { ...state, agentWorkingOn: event.workingOn };
+			return {
+				...state,
+				agentWorkingOn: event.workingOn,
+				agentWorkingProposalId: event.proposalId ?? null,
+			};
 		case "agent-decision": {
 			if (state.change) {
 				// One decision resolves every proposal in the open change.
@@ -288,6 +295,7 @@ function reduceEvent(
 					...state,
 					lastDecision: event.decision,
 					agentWorkingOn: null,
+					agentWorkingProposalId: null,
 					change: {
 						...state.change,
 						status: event.decision,
@@ -298,7 +306,11 @@ function reduceEvent(
 					},
 				};
 			}
-			return { ...resolveProposal(state, event.decision), agentWorkingOn: null };
+			return {
+				...resolveProposal(state, event.decision),
+				agentWorkingOn: null,
+				agentWorkingProposalId: null,
+			};
 		}
 		case "guide":
 			return {
@@ -436,6 +448,7 @@ function reduceEvent(
 				sourceModelId: event.sourceModelId,
 				sourceTrailId: event.sourceTrailId,
 				agentWorkingOn: null,
+				agentWorkingProposalId: null,
 			};
 		case "return-to-proposal":
 			return { ...state, view: "proposal", sourceModelId: null, sourceTrailId: null };

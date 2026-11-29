@@ -433,6 +433,8 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				body: {
 					kind: "string (required): open-model | prompt | agent | agent-working | agent-decision | guide | walk-steps | propose-trail | propose-step | propose-component | propose-component-removal | open-proposal-context | activate-proposal | open-source-model | return-to-proposal.",
 					id: "string (required): unique event id.",
+					proposalId:
+						"agent-working only, optional: the proposal the work is about. Omit it for work that is not about one proposal. With it, the status shows only on that proposal's view (and the model view), not on other proposals'.",
 					change:
 						"open-proposal-context only: { id, name, rationale, status, proposals[] }. Each proposal's `delta` must carry `modelId`, the model the change lands on. In a step, name a component in another model as `modelId::alias`.",
 				},

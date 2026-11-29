@@ -5,8 +5,9 @@
  * supplies the graph, with the proposal's rationale as its description.
  *
  * The models behind the trails are shown by hover, not by decorating titles:
- * hover a model in "Draws on" and the graph dims every trail outside it; hover
- * a trail and the models it is not part of dim in the list.
+ * hover a model in "Draws on" and the graph dims every trail outside it. The trail
+ * on screen — the selected one, else the one under the pointer — dims the models it
+ * is not part of in the list.
  */
 
 import { useMemo, useState, type ReactNode } from "react";
@@ -37,6 +38,10 @@ export function ProposalContextView({
 	/** The model under the pointer in "Draws on", and the trail under it in the graph. */
 	const [hoveredModelId, setHoveredModelId] = useState<string | null>(null);
 	const [hoveredTrailId, setHoveredTrailId] = useState<string | null>(null);
+	/** The trail the graph is showing: the cited one on mount, then whatever is selected. */
+	const [selectedTrailId, setSelectedTrailId] = useState<string | null>(
+		projected.focusedTrailStep?.trailId ?? null,
+	);
 
 	// Every model that has a trail in this synthetic view — what it cites and where it
 	// lands — in trail order, each once.
@@ -57,7 +62,11 @@ export function ProposalContextView({
 				: undefined,
 		[hoveredModelId, projected.trails],
 	);
-	const hoveredTrailModelId = hoveredTrailId ? modelOfTrail(hoveredTrailId) : null;
+	// While a trail is selected it is the one on screen, so it alone decides which models
+	// dim; hovering its steps neither adds to that nor clears it on leave. Hover only
+	// applies when no trail is selected (a collapsed row in the list).
+	const activeTrailId = selectedTrailId ?? hoveredTrailId;
+	const activeTrailModelId = activeTrailId ? modelOfTrail(activeTrailId) : null;
 
 	// The models it draws on, and anything we could not resolve, below the description.
 	const afterDescription = (
@@ -79,8 +88,8 @@ export function ProposalContextView({
 								color: theme.colors.text,
 								lineHeight: 1.5,
 								cursor: "default",
-								// A hovered trail dims the models it is not part of.
-								opacity: hoveredTrailModelId !== null && hoveredTrailModelId !== m.id ? DIM_OPACITY : 1,
+								// The visible trail dims the models it is not part of.
+								opacity: activeTrailModelId !== null && activeTrailModelId !== m.id ? DIM_OPACITY : 1,
 								transition: "opacity 120ms",
 							}}
 						>
@@ -110,6 +119,7 @@ export function ProposalContextView({
 			stepHistory={projected.stepHistory}
 			highlightedTrailIds={highlightedTrailIds}
 			onTrailHover={setHoveredTrailId}
+			onTrailSelect={(ref) => setSelectedTrailId(ref?.trailId ?? null)}
 			canvasOverlay={canvasOverlay}
 			trailFocusDurationMs={600}
 			focusVerticalBiasPx={96}
