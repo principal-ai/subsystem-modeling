@@ -702,6 +702,7 @@ import type {
 	SubsystemC4Projection,
 	C4Sketch,
 	C4SketchSummary,
+	C4DeploymentObservation,
 } from "@principal-ai/subsystems-react";
 export type {
 	SubsystemC4Source,
@@ -2272,6 +2273,15 @@ export type StudioRequests = {
 	deleteC4Sketch: {
 		params: { sketchId: string };
 		response: { ok: boolean; error?: string };
+	};
+	/**
+	 * Live-deployment observations for the given resource keys — what the
+	 * container cards join to their `deployment` anchors. Keys with no stored
+	 * observation are simply absent from the result.
+	 */
+	getDeploymentObservations: {
+		params: { resourceKeys: string[] };
+		response: { ok: boolean; observations: C4DeploymentObservation[] };
 	};
 	deleteSubsystemModel: {
 		params: { graphId: string };

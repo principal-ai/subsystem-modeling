@@ -207,6 +207,21 @@ export function validateC4SketchModel(model: unknown): string[] {
 					`nodes[${index}].containerKind must be application or data-store`,
 				);
 			}
+			// The configured anchor is optional, but a malformed one would draw a
+			// badge that joins to no observation.
+			const deployment = node["deployment"];
+			if (deployment !== undefined) {
+				if (!isRecord(deployment)) {
+					problems.push(`nodes[${index}].deployment must be an object`);
+				} else {
+					for (const field of ["resourceKey", "provider", "resourceType", "name"]) {
+						const value = deployment[field];
+						if (typeof value !== "string" || !value.trim()) {
+							problems.push(`nodes[${index}].deployment.${field} is required`);
+						}
+					}
+				}
+			}
 		}
 		if (kind === "component") {
 			const container = node["container"];

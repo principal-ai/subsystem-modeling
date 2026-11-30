@@ -66,6 +66,7 @@ import {
 	setC4SketchChangeListener,
 	startC4SketchDirWatcher,
 } from "./c4-sketch-store";
+import { listDeploymentObservations } from "./deployment-observation-store";
 import { mergeSubsystemModels, type MergeInputModel } from "./merge-submodel-models";
 import type { ModelProvenanceSnapshot } from "../shared/contract";
 import {
@@ -2756,6 +2757,10 @@ const requests: RequestHandlers = {
 				if (!sketch) return { ok: false, error: `unknown sketch: ${sketchId}` };
 				return { ok: true, sketch, path: c4SketchFilePath(sketchId) };
 			},
+			getDeploymentObservations: async ({ resourceKeys }) => ({
+				ok: true,
+				observations: await listDeploymentObservations(resourceKeys),
+			}),
 			openC4Sketch: async ({ sketchId }) => {
 				const tabId = await openC4SketchTab(sketchId);
 				if (!tabId) return { ok: false, error: `unknown sketch: ${sketchId}` };

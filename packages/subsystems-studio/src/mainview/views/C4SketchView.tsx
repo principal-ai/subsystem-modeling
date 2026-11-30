@@ -12,6 +12,7 @@ import { Check, Copy, GitPullRequest } from "lucide-react";
 import { useTheme } from "@principal-ade/industry-theme";
 import { C4SketchView as SketchView } from "@principal-ai/subsystems-react";
 import { electrobun } from "../rpc";
+import { useContainerDeployments } from "../useContainerDeployments";
 import { CenteredMessage } from "../ui";
 import type { C4Sketch } from "../../shared/contract";
 
@@ -31,6 +32,7 @@ export function C4SketchView({
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const { deployments, onOpenExternal } = useContainerDeployments(sketch?.model);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -105,6 +107,8 @@ export function C4SketchView({
 			<SketchView
 				sketch={sketch}
 				persistKey={`c4-sketch-notes-${sketch.id}`}
+				deployments={deployments}
+				onOpenExternal={onOpenExternal}
 				headerActions={
 					<>
 						<button

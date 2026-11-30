@@ -16,6 +16,7 @@ import { Boxes, RefreshCw } from "lucide-react";
 import { useTheme } from "@principal-ade/industry-theme";
 import { C4ProjectionView } from "@principal-ai/subsystems-react";
 import { electrobun, subsystemModelChangeSubscribers } from "../rpc";
+import { useContainerDeployments } from "../useContainerDeployments";
 import { CenteredMessage } from "../ui";
 import { ShareSubsystemModelModal } from "../components/ShareSubsystemModelModal";
 import type {
@@ -36,6 +37,7 @@ export function SubsystemC4View({
 	const { theme } = useTheme();
 	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
 	const [projection, setProjection] = useState<SubsystemC4Projection | null>(null);
+	const { deployments, onOpenExternal } = useContainerDeployments(projection?.model);
 	const [graph, setGraph] = useState<StoredSubsystemModel | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -125,6 +127,8 @@ export function SubsystemC4View({
 				description={graph.description}
 				notes={graph.notes}
 				persistKey={graphId}
+				deployments={deployments}
+				onOpenExternal={onOpenExternal}
 				onShare={() => setShareOpen(true)}
 				headerActions={
 					<>

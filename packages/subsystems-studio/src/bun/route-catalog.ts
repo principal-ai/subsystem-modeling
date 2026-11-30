@@ -564,6 +564,54 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				errors: { "400": "Invalid sketch." },
 			},
 			{
+				method: "POST",
+				path: "/api/c4-sketches/from-infra",
+				summary:
+					"Create a C4 sketch from the infrastructure repos declare (wrangler configs, terraform show -json output). Each container carries its declared resource; nothing is checked live.",
+				body: {
+					repos:
+						'Array<{ path: string, repoKey?: string, wrangler?: string[], terraform?: string[] }> (required). path is the absolute checkout path. wrangler lists repo-relative config paths; omit it to read wrangler.jsonc or wrangler.json at the repo root. terraform lists repo-relative files holding saved "terraform show -json" output; never auto-detected.',
+					title: "string (optional).",
+					systemLabel: "string (optional): label of the system frame; defaults to the title.",
+					author: "string (optional).",
+					description: "string (optional).",
+					notes: "string (optional).",
+				},
+				response: "201 { ok: true, sketch, manifest, filesRead }",
+				errors: {
+					"400":
+						"No infrastructure declared, an unreadable or unparseable file, a path outside its repo, or two resources that project to the same container id.",
+				},
+			},
+			{
+				method: "GET",
+				path: "/api/deployments/observations",
+				summary:
+					"Read live-deployment observations, keyed by resource. These decide whether a container's provider badge shows as deployed and where its links go.",
+				query: { key: "string (optional, repeatable): resource key, e.g. cloudflare:worker:my-worker. Omit for all." },
+				response: "{ ok: true, observations }",
+			},
+			{
+				method: "PUT",
+				path: "/api/deployments/observations",
+				summary:
+					"Record observations, replacing any earlier one per resource. All or nothing. Only the listed fields are stored.",
+				body: {
+					observations:
+						'Array<{ resourceKey: string, status: "deployed" | "not-found" | "unknown", resourceId?: string, liveUrls?: string[], consoleUrl?: string, version?: string, deployedAt?: string, observedAt?: string, source?: string }> (required). URLs must be http(s). observedAt defaults to now; source defaults to "authored". "unknown" means the check could not be made and is never treated as not-found.',
+				},
+				response: "{ ok: true, observations }",
+				errors: { "400": "Invalid observation." },
+			},
+			{
+				method: "DELETE",
+				path: "/api/deployments/observations",
+				summary: "Forget the observation for one resource.",
+				query: { key: "string (required): the resource key." },
+				response: "{ ok: true }",
+				errors: { "400": "Missing or repeated key.", "404": "No observation for that key." },
+			},
+			{
 				method: "GET",
 				path: "/api/c4-sketches/:id",
 				summary: "Read one C4 sketch.",

@@ -73,6 +73,12 @@ import {
 	type C4SketchCreateInput,
 	type C4SketchPatch,
 } from "./c4-sketch-store";
+import { buildInfraSketch, type InfraSketchRepo } from "./infra-sketch";
+import {
+	deleteDeploymentObservation,
+	listDeploymentObservations,
+	putDeploymentObservations,
+} from "./deployment-observation-store";
 import type { SubsystemModelProposalChange, SubsystemC4Source } from "../shared/contract";
 import { resolveStudioHttpPort } from "./studio-http-port";
 import {
@@ -828,6 +834,53 @@ export async function handleSubsystemModelRequest(
 		});
 		if (!result.ok) return error(result.error, 400);
 		return json({ ok: true, sketch: result.sketch }, 201);
+	}
+
+	// Propose a sketch from declared infrastructure (wrangler / terraform). Must
+	// sit before the `:id` routes, which would otherwise read "from-infra" as an id.
+	if (path === "/api/c4-sketches/from-infra" && method === "POST") {
+		const body = (await parseBody(req)) as Record<string, unknown> | null;
+		if (!body) return error("Invalid JSON body");
+		const text = (key: string) =>
+			typeof body[key] === "string" ? (body[key] as string) : undefined;
+		const built = await buildInfraSketch({
+			repos: body["repos"] as InfraSketchRepo[],
+			title: text("title"),
+			systemLabel: text("systemLabel"),
+			author: text("author"),
+			description: text("description"),
+			notes: text("notes"),
+		});
+		if (!built.ok) return error(built.error, 400);
+		const result = await createC4Sketch(built.input);
+		if (!result.ok) return error(result.error, 400);
+		return json(
+			{ ok: true, sketch: result.sketch, manifest: built.manifest, filesRead: built.filesRead },
+			201,
+		);
+	}
+
+	// Deployment observations — what was seen running, keyed by resource. Kept
+	// apart from sketches and accepted elements: runtime state, not architecture.
+	if (path === "/api/deployments/observations") {
+		const keys = url.searchParams.getAll("key").map((k) => k.trim()).filter(Boolean);
+		if (method === "GET") {
+			const observations = await listDeploymentObservations(keys.length > 0 ? keys : undefined);
+			return json({ ok: true, observations });
+		}
+		if (method === "PUT") {
+			const body = (await parseBody(req)) as Record<string, unknown> | null;
+			if (!body) return error("Invalid JSON body");
+			const result = await putDeploymentObservations(body["observations"]);
+			if (!result.ok) return error(result.error, 400);
+			return json({ ok: true, observations: result.observations });
+		}
+		if (method === "DELETE") {
+			if (keys.length !== 1) return error("exactly one key query parameter is required", 400);
+			const removed = await deleteDeploymentObservation(keys[0]!);
+			if (!removed) return error(`no observation for ${keys[0]}`, 404);
+			return json({ ok: true });
+		}
 	}
 
 	const c4SketchOpenMatch = path.match(/^\/api\/c4-sketches\/([^/]+)\/open$/);
