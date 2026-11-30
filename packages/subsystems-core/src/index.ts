@@ -24,6 +24,10 @@ export { formatTopicReferenceLink, parseTopicReferenceLink } from './storage/top
 export { toSharedTopic } from './storage/topic-share';
 export type { SharedTopic, SharedTopicAsset, SharedTopicProjection } from './storage/topic-share';
 
+// Infrastructure-as-code read side: what wrangler / terraform declare, and the
+// shape a live-deployment observation takes. Pure — text and JSON in.
+export * from './infra';
+
 // Cross-field validation (the rules the JSON Schema can't express). Structural
 // (schema) validation is enforced per surface against
 // `schemas/subsystem-model.schema.json`.
