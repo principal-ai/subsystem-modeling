@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { toSharedTopic } from '@principal-ai/subsystems-core';
-import type { DraftTopic } from '@principal-ai/subsystems-core';
+import type { DraftTopic, SharedTopic } from '@principal-ai/subsystems-core';
 
 export const DEFAULT_TOPIC_SHARE_URL = 'https://topic-share.dev-feed.workers.dev';
 export const TOPIC_SHARE_CONFIG_PATH = join(homedir(), '.principal', 'topic-share.json');
@@ -64,7 +64,9 @@ export async function loadTopicShareConfig(
 }
 
 export type TopicShareResult =
-  | { status: 'shared'; url: string; expiresAt: string | null; revision: string }
+  | { status: 'shared'; url: string; expiresAt: string | null; revision: string; org: string | null }
+  | { status: 'listed'; orgs: string[]; topics: SharedTopicListing[] }
+  | { status: 'fetched'; topic: SharedTopic; org: string | null; publishedBy: string | null; expiresAt: string | null }
   | { status: 'unshared' }
   /** No GitHub token on this computer. */
   | { status: 'no-github-login' }
@@ -74,6 +76,16 @@ export type TopicShareResult =
   | { status: 'rejected'; httpStatus: number; message: string }
   | { status: 'unreachable'; message: string };
 
+/** One private topic shared with an organization the caller belongs to. */
+export interface SharedTopicListing {
+  id: string;
+  title: string;
+  org: string;
+  publishedBy: string | null;
+  updatedAt: string;
+  expiresAt: string | null;
+}
+
 export interface TopicShareDeps {
   config: TopicShareConfig;
   getTopic: (id: string) => Promise<DraftTopic | null>;
@@ -81,9 +93,9 @@ export interface TopicShareDeps {
 }
 
 async function send(
-  deps: TopicShareDeps,
-  method: 'PUT' | 'DELETE',
-  id: string,
+  deps: Pick<TopicShareDeps, 'config' | 'fetch'>,
+  method: 'GET' | 'PUT' | 'DELETE',
+  path: string,
   body?: unknown,
 ): Promise<{ status: number; data: Record<string, unknown> } | { error: string }> {
   const doFetch = deps.fetch ?? fetch;
@@ -91,10 +103,10 @@ async function send(
     return { error: `refusing to send a GitHub token to ${deps.config.url}: the address must be HTTPS` };
   }
   try {
-    const res = await doFetch(`${deps.config.url}/api/topics/${encodeURIComponent(id)}`, {
+    const res = await doFetch(`${deps.config.url}${path}`, {
       method,
       headers: {
-        authorization: `Bearer ${deps.config.githubToken}`,
+        ...(deps.config.githubToken ? { authorization: `Bearer ${deps.config.githubToken}` } : {}),
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -130,32 +142,89 @@ function rejected(status: number, data: Record<string, unknown>): TopicShareResu
   return { status: 'rejected', httpStatus: status, message };
 }
 
+const topicPath = (id: string) => `/api/topics/${encodeURIComponent(id)}`;
+
+export interface ShareOptions {
+  /**
+   * Who may read it: an organization name makes it private to that org's
+   * members, `null` makes it public, and leaving it out keeps the current
+   * setting (public for a topic shared for the first time).
+   */
+  org?: string | null;
+}
+
 /** Upload the topic `id` and return its link. Nothing leaves the machine without a GitHub token. */
-export async function shareTopic(id: string, deps: TopicShareDeps): Promise<TopicShareResult> {
+export async function shareTopic(id: string, deps: TopicShareDeps, options: ShareOptions = {}): Promise<TopicShareResult> {
   if (!deps.config.githubToken) return { status: 'no-github-login' };
   const local = await deps.getTopic(id);
   if (!local) return { status: 'not-found' };
 
   const { topic, uploads } = toSharedTopic(local);
-  const res = await send(deps, 'PUT', id, { topic, uploads });
+  const res = await send(deps, 'PUT', topicPath(id), {
+    topic,
+    uploads,
+    ...(options.org === undefined ? {} : { org: options.org }),
+  });
   if ('error' in res) return { status: 'unreachable', message: res.error };
   if (res.status !== 200 && res.status !== 201) return rejected(res.status, res.data);
 
-  const { url, revision, expiresAt } = res.data;
+  const { url, revision, expiresAt, org } = res.data;
   if (typeof url !== 'string' || typeof revision !== 'string') {
     return { status: 'rejected', httpStatus: res.status, message: 'The service sent an unexpected answer.' };
   }
-  return { status: 'shared', url, revision, expiresAt: typeof expiresAt === 'string' ? expiresAt : null };
+  return {
+    status: 'shared',
+    url,
+    revision,
+    expiresAt: typeof expiresAt === 'string' ? expiresAt : null,
+    org: typeof org === 'string' ? org : null,
+  };
 }
 
 /** Remove a shared topic's link. The local topic is untouched. */
 export async function unshareTopic(id: string, deps: Omit<TopicShareDeps, 'getTopic'>): Promise<TopicShareResult> {
   if (!deps.config.githubToken) return { status: 'no-github-login' };
-  const res = await send({ ...deps, getTopic: async () => null }, 'DELETE', id);
+  const res = await send(deps, 'DELETE', topicPath(id));
   if ('error' in res) return { status: 'unreachable', message: res.error };
   if (res.status === 404) return { status: 'not-found' };
   if (res.status !== 200) return rejected(res.status, res.data);
   return { status: 'unshared' };
+}
+
+/** List the private topics shared with the caller's organizations, or with one of them. */
+export async function listSharedTopics(
+  deps: Omit<TopicShareDeps, 'getTopic'>,
+  org?: string,
+): Promise<TopicShareResult> {
+  if (!deps.config.githubToken) return { status: 'no-github-login' };
+  const res = await send(deps, 'GET', org ? `/api/topics?org=${encodeURIComponent(org)}` : '/api/topics');
+  if ('error' in res) return { status: 'unreachable', message: res.error };
+  if (res.status !== 200 || !Array.isArray(res.data.topics)) return rejected(res.status, res.data);
+  return {
+    status: 'listed',
+    orgs: Array.isArray(res.data.orgs) ? (res.data.orgs as string[]) : [],
+    topics: res.data.topics as SharedTopicListing[],
+  };
+}
+
+/**
+ * Read one shared topic. Public topics need no login; a topic private to an
+ * organization needs a member's GitHub token, and answers `not-found` otherwise.
+ */
+export async function fetchSharedTopic(id: string, deps: Omit<TopicShareDeps, 'getTopic'>): Promise<TopicShareResult> {
+  const res = await send(deps, 'GET', topicPath(id));
+  if ('error' in res) return { status: 'unreachable', message: res.error };
+  if (res.status === 404) return { status: 'not-found' };
+  const topic = res.data.topic as SharedTopic | undefined;
+  if (res.status !== 200 || !topic || typeof topic.title !== 'string') return rejected(res.status, res.data);
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  return {
+    status: 'fetched',
+    topic,
+    org: text(res.data.org),
+    publishedBy: text(res.data.publishedBy),
+    expiresAt: text(res.data.expiresAt),
+  };
 }
 
 /** What to tell someone whose computer has no GitHub login. */

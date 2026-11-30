@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { DraftTopic } from '@principal-ai/subsystems-core';
 import {
   DEFAULT_TOPIC_SHARE_URL,
+  fetchSharedTopic,
+  listSharedTopics,
   loadTopicShareConfig,
   shareTopic,
   unshareTopic,
@@ -104,6 +106,7 @@ describe('shareTopic', () => {
       url: 'https://share.example/t/topic-1-abc',
       revision: 'r1',
       expiresAt: '2026-12-06T00:00:00.000Z',
+      org: null,
     });
     expect(calls[0]!.url).toBe('https://share.example/api/topics/topic-1-abc');
     expect(calls[0]!.init.method).toBe('PUT');
@@ -113,6 +116,19 @@ describe('shareTopic', () => {
     expect(body.topic).not.toHaveProperty('references');
     expect(body.topic.assets).toEqual([{ id: 'hash-a', mime: 'image/png' }]);
     expect(body.uploads).toEqual([{ id: 'hash-a', mime: 'image/png', data: 'AAAA' }]);
+    expect(body).not.toHaveProperty('org');
+  });
+
+  test('sends the org only when asked, and null to make a topic public', async () => {
+    const answer = { ok: true, url: 'https://share.example/t/topic-1-abc', revision: 'r1', expiresAt: null, org: 'acme' };
+    const priv = fakeFetch(200, answer);
+    const result = await shareTopic(topic.id, { config, getTopic, fetch: priv.impl }, { org: 'acme' });
+    expect(JSON.parse(priv.calls[0]!.init.body as string).org).toBe('acme');
+    expect(result).toMatchObject({ status: 'shared', org: 'acme' });
+
+    const pub = fakeFetch(200, { ...answer, org: null });
+    await shareTopic(topic.id, { config, getTopic, fetch: pub.impl }, { org: null });
+    expect(JSON.parse(pub.calls[0]!.init.body as string).org).toBeNull();
   });
 
   test('passes on the service’s reason when it refuses', async () => {
@@ -145,5 +161,44 @@ describe('unshareTopic', () => {
   test('reports a topic that was never shared', async () => {
     const { impl } = fakeFetch(404, { ok: false, error: 'No shared topic here.' });
     expect(await unshareTopic(topic.id, { config, fetch: impl })).toEqual({ status: 'not-found' });
+  });
+});
+
+describe('listSharedTopics', () => {
+  const listing = { id: 't1', title: 'One', org: 'acme', publishedBy: 'octocat', updatedAt: 'u', expiresAt: null };
+
+  test('lists nothing without a GitHub login', async () => {
+    const { impl, calls } = fakeFetch(200, {});
+    expect(await listSharedTopics({ config: { ...config, githubToken: null }, fetch: impl })).toEqual({ status: 'no-github-login' });
+    expect(calls).toHaveLength(0);
+  });
+
+  test('returns the topics shared with the caller\u2019s organizations', async () => {
+    const { impl, calls } = fakeFetch(200, { ok: true, orgs: ['acme'], topics: [listing] });
+    expect(await listSharedTopics({ config, fetch: impl })).toEqual({ status: 'listed', orgs: ['acme'], topics: [listing] });
+    expect(calls[0]!.url).toBe('https://share.example/api/topics');
+    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer k');
+  });
+
+  test('narrows to one organization', async () => {
+    const { impl, calls } = fakeFetch(200, { ok: true, orgs: ['acme'], topics: [] });
+    await listSharedTopics({ config, fetch: impl }, 'acme');
+    expect(calls[0]!.url).toBe('https://share.example/api/topics?org=acme');
+  });
+});
+
+describe('fetchSharedTopic', () => {
+  const shared = { id: 't1', title: 'One', description: 'Body', createdAt: 'c', updatedAt: 'u' };
+
+  test('reads a public topic without a GitHub login', async () => {
+    const { impl, calls } = fakeFetch(200, { ok: true, topic: shared, org: null, publishedBy: 'octocat', expiresAt: null });
+    const result = await fetchSharedTopic('t1', { config: { ...config, githubToken: null }, fetch: impl });
+    expect(result).toEqual({ status: 'fetched', topic: shared, org: null, publishedBy: 'octocat', expiresAt: null });
+    expect(calls[0]!.init.headers).not.toHaveProperty('authorization');
+  });
+
+  test('a private topic the caller cannot read looks missing', async () => {
+    const { impl } = fakeFetch(404, { ok: false, error: 'No shared topic here.' });
+    expect(await fetchSharedTopic('t1', { config, fetch: impl })).toEqual({ status: 'not-found' });
   });
 });

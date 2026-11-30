@@ -13,6 +13,8 @@ import { TopicStore } from '@principal-ai/subsystems-core/node';
 import { handoffTopicToBridge } from '../lib/bridge-ipc.js';
 import {
   TOPIC_SHARE_NEEDS_GITHUB,
+  fetchSharedTopic,
+  listSharedTopics,
   loadTopicShareConfig,
   shareTopic,
   topicShareComingSoon,
@@ -65,7 +67,33 @@ function reportShareResult(id: string, result: TopicShareResult): never {
   switch (result.status) {
     case 'shared':
       process.stdout.write(`${result.url}\n`);
-      process.stderr.write(`Shared topic ${id}. ${expiryNote(result.expiresAt)}\n`);
+      process.stderr.write(
+        `Shared topic ${id}. ${expiryNote(result.expiresAt)}\n` +
+          (result.org
+            ? `It is private to members of ${result.org}: they can read it with \`topic shared ${id}\`. The link does not open in a browser.\n`
+            : 'Anyone with the link can read it.\n'),
+      );
+      process.exit(0);
+    case 'fetched': {
+      const { topic } = result;
+      const by = result.publishedBy ? ` by @${result.publishedBy}` : '';
+      const where = result.org ? `private to ${result.org}` : 'public';
+      process.stderr.write(`Shared${by}, ${where}. ${expiryNote(result.expiresAt)}\n`);
+      process.stdout.write(`# ${topic.title}\n\n${topic.description ?? ''}\n`);
+      process.exit(0);
+    }
+    case 'listed':
+      if (result.topics.length === 0) {
+        process.stderr.write(
+          result.orgs.length
+            ? `No topics are shared with ${result.orgs.join(', ')} right now.\n`
+            : 'No organizations were found for your GitHub login, so there is nothing shared to list.\n',
+        );
+      }
+      for (const topic of result.topics) {
+        const by = topic.publishedBy ? `@${topic.publishedBy}` : 'unknown';
+        process.stdout.write(`${topic.id}\t${topic.org}\t${by}\t${topic.title}\n`);
+      }
       process.exit(0);
     case 'unshared':
       process.stderr.write(`Removed the shared link for topic ${id}. The local topic is unchanged.\n`);
@@ -77,7 +105,9 @@ function reportShareResult(id: string, result: TopicShareResult): never {
       process.stderr.write(`${topicShareComingSoon(result.login)}\n`);
       process.exit(1);
     case 'not-found':
-      process.stderr.write(`No topic ${id} was found.\n`);
+      process.stderr.write(
+        `No topic ${id} was found. If it was shared privately, it may have expired or belong to an organization your GitHub login is not in.\n`,
+      );
       process.exit(1);
     case 'rejected':
       process.stderr.write(
@@ -90,7 +120,11 @@ function reportShareResult(id: string, result: TopicShareResult): never {
   }
 }
 
-async function shareTopicCommand(input: string): Promise<void> {
+async function shareTopicCommand(input: string, options: { org?: string; public?: boolean }): Promise<void> {
+  if (options.org && options.public) {
+    process.stderr.write('Use either --org or --public, not both.\n');
+    process.exit(2);
+  }
   const id = parseTopicId(input);
   if (!id) {
     process.stderr.write('Invalid topic id\n');
@@ -98,7 +132,8 @@ async function shareTopicCommand(input: string): Promise<void> {
   }
   const config = await loadTopicShareConfig();
   const store = new TopicStore();
-  reportShareResult(id, await shareTopic(id, { config, getTopic: (topicId) => store.getTopic(topicId) }));
+  const org = options.public ? null : options.org;
+  reportShareResult(id, await shareTopic(id, { config, getTopic: (topicId) => store.getTopic(topicId) }, { org }));
 }
 
 async function unshareTopicCommand(input: string): Promise<void> {
@@ -127,8 +162,26 @@ export function createTopicCommand(): Command {
     .command('share')
     .description('Share a local topic as a browser link that expires after a week (private testing: needs a listed GitHub login)')
     .argument('<id-or-url>', 'Topic id or URL')
-    .action(async (input: string) => {
-      await shareTopicCommand(input);
+    .option('--org <org>', 'Make it private to active members of this GitHub organization')
+    .option('--public', 'Make a topic that was private to an organization public again')
+    .action(async (input: string, options: { org?: string; public?: boolean }) => {
+      await shareTopicCommand(input, options);
+    });
+
+  command
+    .command('shared')
+    .description(
+      'List the private topics shared with your GitHub organizations (id, org, sharer, title), or print one shared topic as Markdown',
+    )
+    .argument('[id-or-url]', 'Shared topic to print; omit to list')
+    .option('--org <org>', 'When listing, only this organization')
+    .action(async (input: string | undefined, options: { org?: string }) => {
+      const config = await loadTopicShareConfig();
+      if (input) {
+        const id = parseTopicId(input);
+        reportShareResult(id, await fetchSharedTopic(id, { config }));
+      }
+      reportShareResult('', await listSharedTopics({ config }, options.org));
     });
 
   command
