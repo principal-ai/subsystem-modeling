@@ -10,6 +10,8 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { Command } from 'commander';
+import { addShareCommands } from './share-commands.js';
+import { toPortableModel } from '../lib/topic-share.js';
 import { tryResolveViewerLaunch } from '../lib/viewer-launch.js';
 import { handoffToRunning } from '../lib/viewer-ipc.js';
 import {
@@ -930,6 +932,16 @@ export function createSubsystemModelCommand(): Command {
     .argument('<id>', 'Model id (sg-…)')
     .argument('<proposalId>', 'Proposal id (sp-…)')
     .action(rejectAction);
+
+  addShareCommands(cmd, {
+    kind: 'model',
+    noun: 'subsystem model',
+    idHint: 'sg-…',
+    loadLocal: async (id) => {
+      const stored = await getSubsystemModel(id);
+      return stored ? toPortableModel(stored as unknown as Record<string, unknown>) : null;
+    },
+  });
 
   return cmd;
 }

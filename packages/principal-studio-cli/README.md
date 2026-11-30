@@ -24,6 +24,7 @@ Bin name: `principal-ai`.
 | `open-studio` | Launch or focus Subsystems Studio |
 | `tour` | Author / validate / analyze / open introduction tours |
 | `topic` | Open a topic in the desktop app, or share one as an expiring browser link (`topic share <id> [--org <org>]`, `topic shared`; private testing, needs a listed GitHub login) |
+| `c4-sketch` | Share a C4 sketch as an expiring link, or read sketches shared with your GitHub organizations (`share`, `shared`, `unshare`) |
 | `opencode` | OpenCode session helpers |
 | `agent-sessions` / `agent-session` | Agent session views |
 

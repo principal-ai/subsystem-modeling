@@ -5,10 +5,15 @@ import { join } from 'node:path';
 import type { DraftTopic } from '@principal-ai/subsystems-core';
 import {
   DEFAULT_TOPIC_SHARE_URL,
+  fetchSharedDocument,
   fetchSharedTopic,
+  listSharedDocuments,
   listSharedTopics,
   loadTopicShareConfig,
+  shareDocument,
   shareTopic,
+  toPortableModel,
+  unshareDocument,
   unshareTopic,
   type TopicShareConfig,
 } from './topic-share';
@@ -200,5 +205,60 @@ describe('fetchSharedTopic', () => {
   test('a private topic the caller cannot read looks missing', async () => {
     const { impl } = fakeFetch(404, { ok: false, error: 'No shared topic here.' });
     expect(await fetchSharedTopic('t1', { config, fetch: impl })).toEqual({ status: 'not-found' });
+  });
+});
+
+describe('shared models and sketches', () => {
+  const stored = {
+    id: 'sg-1-abc',
+    title: 'Model',
+    components: [{ alias: 'a' }],
+    trails: [],
+    lastOpenedAt: 'x',
+    gist: { id: 'g' },
+    verification: {},
+    createdAtCommits: {},
+  };
+
+  test('toPortableModel keeps only portable fields', () => {
+    expect(toPortableModel(stored)).toEqual({ title: 'Model', components: [{ alias: 'a' }], trails: [] });
+  });
+
+  test('uploads a model under its own route and key', async () => {
+    const { impl, calls } = fakeFetch(201, { ok: true, url: 'https://share.example/m/sg-1-abc', revision: 'r', expiresAt: null, org: 'acme' });
+    const result = await shareDocument('model', 'sg-1-abc', toPortableModel(stored), { config, fetch: impl }, { org: 'acme' });
+    expect(result).toMatchObject({ status: 'shared', url: 'https://share.example/m/sg-1-abc', org: 'acme' });
+    expect(calls[0]!.url).toBe('https://share.example/api/models/sg-1-abc');
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(body.model.title).toBe('Model');
+    expect(body.org).toBe('acme');
+  });
+
+  test('uploads nothing without a login or without a local document', async () => {
+    const { impl, calls } = fakeFetch(201, {});
+    expect(await shareDocument('sketch', 'c4s-1-a', {}, { config: { ...config, githubToken: null }, fetch: impl })).toEqual({ status: 'no-github-login' });
+    expect(await shareDocument('sketch', 'c4s-1-a', null, { config, fetch: impl })).toEqual({ status: 'not-found' });
+    expect(calls).toHaveLength(0);
+  });
+
+  test('lists sketches from the sketches route', async () => {
+    const item = { id: 'c4s-1-a', title: 'S', org: 'acme', publishedBy: null, updatedAt: 'u', expiresAt: null };
+    const { impl, calls } = fakeFetch(200, { ok: true, orgs: ['acme'], sketches: [item] });
+    expect(await listSharedDocuments('sketch', { config, fetch: impl })).toEqual({ status: 'listed', orgs: ['acme'], topics: [item] });
+    expect(calls[0]!.url).toBe('https://share.example/api/sketches');
+  });
+
+  test('reads and unshares a model', async () => {
+    const read = fakeFetch(200, { ok: true, model: { title: 'Model' }, org: null, publishedBy: 'octocat', expiresAt: null });
+    expect(await fetchSharedDocument('model', 'sg-1-abc', { config, fetch: read.impl })).toEqual({
+      status: 'fetched-document',
+      document: { title: 'Model' },
+      org: null,
+      publishedBy: 'octocat',
+      expiresAt: null,
+    });
+    const gone = fakeFetch(200, { ok: true });
+    expect(await unshareDocument('model', 'sg-1-abc', { config, fetch: gone.impl })).toEqual({ status: 'unshared' });
+    expect(gone.calls[0]!.init.method).toBe('DELETE');
   });
 });

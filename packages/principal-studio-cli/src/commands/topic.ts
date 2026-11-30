@@ -82,6 +82,9 @@ function reportShareResult(id: string, result: TopicShareResult): never {
       process.stdout.write(`# ${topic.title}\n\n${topic.description ?? ''}\n`);
       process.exit(0);
     }
+    case 'fetched-document':
+      // Models and sketches only; never produced by topic calls.
+      process.exit(1);
     case 'listed':
       if (result.topics.length === 0) {
         process.stderr.write(

@@ -67,6 +67,13 @@ export type TopicShareResult =
   | { status: 'shared'; url: string; expiresAt: string | null; revision: string; org: string | null }
   | { status: 'listed'; orgs: string[]; topics: SharedTopicListing[] }
   | { status: 'fetched'; topic: SharedTopic; org: string | null; publishedBy: string | null; expiresAt: string | null }
+  | {
+      status: 'fetched-document';
+      document: Record<string, unknown>;
+      org: string | null;
+      publishedBy: string | null;
+      expiresAt: string | null;
+    }
   | { status: 'unshared' }
   /** No GitHub token on this computer. */
   | { status: 'no-github-login' }
@@ -227,17 +234,126 @@ export async function fetchSharedTopic(id: string, deps: Omit<TopicShareDeps, 'g
   };
 }
 
+// ---------------------------------------------------------------------------
+// Subsystem models and C4 sketches: one JSON document each, same rules.
+// ---------------------------------------------------------------------------
+
+export type SharedDocumentKind = 'model' | 'sketch';
+
+const DOCUMENT_SEGMENT: Record<SharedDocumentKind, string> = {
+  model: 'models',
+  sketch: 'sketches',
+};
+
+/** Fields of a stored subsystem model that are portable; host bindings stay on this machine. */
+const MODEL_PORTABLE_FIELDS = ['$schema', 'title', 'description', 'notes', 'components', 'trails'] as const;
+
+/** Keep only the portable fields of a stored subsystem model. */
+export function toPortableModel(stored: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of MODEL_PORTABLE_FIELDS) {
+    if (stored[field] !== undefined) out[field] = stored[field];
+  }
+  return out;
+}
+
+type DocumentDeps = Omit<TopicShareDeps, 'getTopic'>;
+const documentPath = (kind: SharedDocumentKind, id: string) =>
+  `/api/${DOCUMENT_SEGMENT[kind]}/${encodeURIComponent(id)}`;
+
+/** Upload a model or sketch and return its link. `document` is null when it was not found locally. */
+export async function shareDocument(
+  kind: SharedDocumentKind,
+  id: string,
+  document: Record<string, unknown> | null,
+  deps: DocumentDeps,
+  options: ShareOptions = {},
+): Promise<TopicShareResult> {
+  if (!deps.config.githubToken) return { status: 'no-github-login' };
+  if (!document) return { status: 'not-found' };
+  const res = await send(deps, 'PUT', documentPath(kind, id), {
+    [kind]: document,
+    ...(options.org === undefined ? {} : { org: options.org }),
+  });
+  if ('error' in res) return { status: 'unreachable', message: res.error };
+  if (res.status !== 200 && res.status !== 201) return rejected(res.status, res.data);
+  const { url, revision, expiresAt, org } = res.data;
+  if (typeof url !== 'string' || typeof revision !== 'string') {
+    return { status: 'rejected', httpStatus: res.status, message: 'The service sent an unexpected answer.' };
+  }
+  return {
+    status: 'shared',
+    url,
+    revision,
+    expiresAt: typeof expiresAt === 'string' ? expiresAt : null,
+    org: typeof org === 'string' ? org : null,
+  };
+}
+
+export async function unshareDocument(
+  kind: SharedDocumentKind,
+  id: string,
+  deps: DocumentDeps,
+): Promise<TopicShareResult> {
+  if (!deps.config.githubToken) return { status: 'no-github-login' };
+  const res = await send(deps, 'DELETE', documentPath(kind, id));
+  if ('error' in res) return { status: 'unreachable', message: res.error };
+  if (res.status === 404) return { status: 'not-found' };
+  if (res.status !== 200) return rejected(res.status, res.data);
+  return { status: 'unshared' };
+}
+
+/** List the private models or sketches shared with the caller's organizations. */
+export async function listSharedDocuments(
+  kind: SharedDocumentKind,
+  deps: DocumentDeps,
+  org?: string,
+): Promise<TopicShareResult> {
+  if (!deps.config.githubToken) return { status: 'no-github-login' };
+  const segment = DOCUMENT_SEGMENT[kind];
+  const res = await send(deps, 'GET', org ? `/api/${segment}?org=${encodeURIComponent(org)}` : `/api/${segment}`);
+  if ('error' in res) return { status: 'unreachable', message: res.error };
+  const items = res.data[segment];
+  if (res.status !== 200 || !Array.isArray(items)) return rejected(res.status, res.data);
+  return {
+    status: 'listed',
+    orgs: Array.isArray(res.data.orgs) ? (res.data.orgs as string[]) : [],
+    topics: items as SharedTopicListing[],
+  };
+}
+
+/** Read one shared model or sketch. Private ones need a member's GitHub token. */
+export async function fetchSharedDocument(
+  kind: SharedDocumentKind,
+  id: string,
+  deps: DocumentDeps,
+): Promise<TopicShareResult> {
+  const res = await send(deps, 'GET', documentPath(kind, id));
+  if ('error' in res) return { status: 'unreachable', message: res.error };
+  if (res.status === 404) return { status: 'not-found' };
+  const document = res.data[kind];
+  if (res.status !== 200 || !document || typeof document !== 'object') return rejected(res.status, res.data);
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  return {
+    status: 'fetched-document',
+    document: document as Record<string, unknown>,
+    org: text(res.data.org),
+    publishedBy: text(res.data.publishedBy),
+    expiresAt: text(res.data.expiresAt),
+  };
+}
+
 /** What to tell someone whose computer has no GitHub login. */
 export const TOPIC_SHARE_NEEDS_GITHUB =
-  'Sharing a topic needs a GitHub login on this computer.\n' +
+  'Sharing needs a GitHub login on this computer.\n' +
   'Run `gh auth login` (or set GH_TOKEN) and try again. Nothing was uploaded.';
 
 /** What to tell someone whose GitHub account is not on the publisher list yet. */
 export function topicShareComingSoon(login: string | null): string {
   const who = login ? `@${login} is` : 'your GitHub account is';
   return (
-    'Topic sharing is coming soon.\n' +
+    'Sharing is coming soon.\n' +
     `It is in private testing, and ${who} not on the list yet. Nothing was uploaded.\n` +
-    'Shared links still open for anyone: when someone sends you one, you can read the topic in a browser.'
+    'Public shared links still open for anyone: when someone sends you one, you can read it in a browser.'
   );
 }

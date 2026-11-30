@@ -5,6 +5,7 @@
 import { Command } from 'commander';
 import { createTourCommand } from './commands/tour.js';
 import { createTopicCommand } from './commands/topic.js';
+import { createC4SketchCommand } from './commands/c4-sketch.js';
 import { createOpencodeCommand } from './commands/opencode/index.js';
 import { createAgentSessionsCommand } from './commands/agent-sessions.js';
 import { createAgentSessionCommand } from './commands/agent-session.js';
@@ -29,6 +30,7 @@ program.addCommand(createSubsystemModelCommand());
 program.addCommand(createOpenStudioCommand());
 program.addCommand(createTourCommand());
 program.addCommand(createTopicCommand());
+program.addCommand(createC4SketchCommand());
 program.addCommand(createOpencodeCommand());
 program.addCommand(createAgentSessionsCommand());
 program.addCommand(createAgentSessionCommand());
