@@ -64,6 +64,7 @@ import {
   TOGGLE_SIZE,
 } from "./containerCard";
 import { MORPH_MS } from "./graphMorph";
+import { trailChangeColor, type TrailChange } from "./TrailIcon";
 import { TechMark, technologyBrand } from "./techIcons";
 import {
   DEPRECATED_ICON,
@@ -73,13 +74,13 @@ import {
 } from "./nodeIconography";
 import {
   AppWindow,
-  CirclePlus,
-  CircleX,
   Component,
   Database,
   Maximize2,
   Minimize2,
+  Minus,
   Package,
+  Plus,
   TriangleAlert,
   WandSparkles,
 } from "lucide-react";
@@ -219,6 +220,60 @@ function NodeStateMarker({
   );
 }
 
+const COMPONENT_CHANGE_LABEL: Record<TrailChange, string> = {
+  added: "Added component",
+  removed: "Removed component",
+  changed: "Changed component",
+};
+
+/**
+ * A component's change, as the same filled badge a trail carries — green + for added, red −
+ * for removed, a yellow dot for changed — at the node's scale. Anchored like the other state
+ * markers, so it moves to the top-left while the working marker holds the top-right.
+ */
+function NodeChangeMarker({
+  change,
+  anchor,
+}: {
+  change: TrailChange;
+  anchor: "top-right" | "top-left";
+}) {
+  const { theme } = useTheme();
+  const tone = trailChangeColor(theme, change);
+  const ring = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const label = COMPONENT_CHANGE_LABEL[change];
+  return (
+    <div
+      title={label}
+      aria-label={label}
+      style={{
+        position: "absolute",
+        zIndex: 2,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: 22,
+        height: 22,
+        borderRadius: "50%",
+        background: tone,
+        color: ring,
+        boxShadow: `0 0 0 2px ${ring}`,
+        pointerEvents: "none",
+        top: -10,
+        ...(anchor === "top-right" ? { right: -8 } : { left: -8 }),
+      }}
+    >
+      {change === "added" ? (
+        <Plus size={14} strokeWidth={3.5} aria-hidden="true" />
+      ) : change === "removed" ? (
+        <Minus size={14} strokeWidth={3.5} aria-hidden="true" />
+      ) : (
+        <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: ring }} />
+      )}
+    </div>
+  );
+}
+
 /**
  * The shared severity chip: a severity-colored ring around the finding's icon,
  * with a count when there is more than one. Component nodes and region frames
@@ -287,6 +342,9 @@ export function SubsystemComponentNode(
   const workingColor = theme.colors.accent ?? theme.colors.primary ?? "#a78bfa";
   const removed = data.removed === true;
   const removedColor = DEPRECATED_COLOR;
+  // The host's explicit change wins; the older flags read as added / removed.
+  const change: TrailChange | undefined =
+    data.change ?? (removed ? "removed" : proposed ? "added" : undefined);
   const issue = data.issue;
   const issueColor =
     issue?.severity === "error"
@@ -470,19 +528,9 @@ export function SubsystemComponentNode(
           count={issue.count}
         />
       )}
-      {proposed && (
-        <NodeStateMarker
-          label="proposed"
-          color={proposalColor}
-          Icon={CirclePlus}
-          anchor={working ? "top-left" : "top-right"}
-        />
-      )}
-      {removed && (
-        <NodeStateMarker
-          label="removed"
-          color={removedColor}
-          Icon={CircleX}
+      {change && (
+        <NodeChangeMarker
+          change={change}
           anchor={working ? "top-left" : "top-right"}
         />
       )}

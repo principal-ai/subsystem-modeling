@@ -140,8 +140,9 @@ describe('SubsystemComponentNode iconography', () => {
     cleanup();
 
     const proposed = renderNode(component({ name: 'newOrderFlow', symbol: undefined }), { proposed: true });
-    const proposedMarker = proposed.getByLabelText('proposed') as HTMLElement;
-    expect(proposedMarker.querySelector('.lucide-circle-plus')).not.toBeNull();
+    // A proposed component reads as added: the same green + badge a new trail carries.
+    const proposedMarker = proposed.getByLabelText('Added component') as HTMLElement;
+    expect(proposedMarker.querySelector('.lucide-plus')).not.toBeNull();
     expect(proposedMarker.style.top).toBe('-10px');
     const root = proposed.container.firstElementChild as HTMLElement;
     const primary = proposed.getByLabelText('function') as HTMLElement;
@@ -153,9 +154,44 @@ describe('SubsystemComponentNode iconography', () => {
     cleanup();
 
     const removed = renderNode(component({ name: 'legacyCheckout' }), { removed: true });
-    const removedMarker = removed.getByLabelText('removed') as HTMLElement;
-    expect(removedMarker.querySelector('.lucide-circle-x')).not.toBeNull();
+    const removedMarker = removed.getByLabelText('Removed component') as HTMLElement;
+    expect(removedMarker.querySelector('.lucide-minus')).not.toBeNull();
     expect(removedMarker.style.top).toBe('-10px');
+  });
+
+  test('the change marker is the trail badge at node scale: + added, − removed, a dot for changed', () => {
+    const added = renderNode(component(), { change: 'added' });
+    const addedMarker = added.getByLabelText('Added component') as HTMLElement;
+    expect(addedMarker.querySelector('.lucide-plus')).not.toBeNull();
+    cleanup();
+    const removed = renderNode(component(), { change: 'removed' });
+    const removedMarker = removed.getByLabelText('Removed component') as HTMLElement;
+    expect(removedMarker.querySelector('.lucide-minus')).not.toBeNull();
+    cleanup();
+    const changed = renderNode(component(), { change: 'changed' });
+    const changedMarker = changed.getByLabelText('Changed component') as HTMLElement;
+    expect(changedMarker.querySelector('svg')).toBeNull(); // a plain dot, no glyph
+    // Three changes, three colours.
+    expect(new Set([addedMarker, removedMarker, changedMarker].map((m) => m.style.background)).size).toBe(3);
+  });
+
+  test('an explicit change wins over the older flags, and moves left while the working marker holds the corner', () => {
+    const { getByLabelText, queryByLabelText } = renderNode(component(), {
+      proposed: true,
+      working: true,
+      change: 'removed',
+    });
+    expect(queryByLabelText('Added component')).toBeNull();
+    const marker = getByLabelText('Removed component') as HTMLElement;
+    expect(marker.style.left).toBe('-8px');
+    expect(marker.style.right).toBe('');
+  });
+
+  test('a component with no change and no flags has no change marker', () => {
+    const { queryByLabelText } = renderNode(component());
+    for (const label of ['Added component', 'Removed component', 'Changed component']) {
+      expect(queryByLabelText(label)).toBeNull();
+    }
   });
 
   test('issue marker stays bottom-right without changing the border style', () => {

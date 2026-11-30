@@ -1247,6 +1247,11 @@ export interface SubsystemGraphNodeData extends Record<string, unknown> {
   working?: boolean;
   /** Host-local removal ghost: the component was removed but stays dimmed in place. */
   removed?: boolean;
+  /**
+   * What the host says is happening to this component, drawn as the corner badge (green +,
+   * red −, yellow dot) used on trails. Defaults from `removed` (removed) and `proposed` (added).
+   */
+  change?: 'added' | 'removed' | 'changed';
   /** Diagnostics badge — see `SubsystemNodeIssue`. Absent when no findings. */
   issue?: SubsystemNodeIssue;
   /**
