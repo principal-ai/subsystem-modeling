@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { TECH_BRANDS, technologyBrand } from './index';
+import { PROVIDER_BRANDS, TECH_BRANDS, providerBrand, technologyBrand } from './index';
 
 describe('technologyBrand', () => {
   test('matches the brand named in the technology string', () => {
@@ -28,12 +28,22 @@ describe('technologyBrand', () => {
   });
 
   test('every vendored brand carries a source and an SVG', () => {
-    for (const brand of TECH_BRANDS) {
+    for (const brand of [...TECH_BRANDS, ...PROVIDER_BRANDS]) {
       expect(brand.source).toMatch(/^https?:\/\//);
       expect(brand.svg.startsWith('<svg')).toBe(true);
       // Root sized to 100%, so the card wrapper controls the box.
       expect(brand.svg).toContain('width="100%"');
       expect(brand.svg).toContain('height="100%"');
     }
+  });
+
+  test('a provider is matched by exact id, and is not a technology', () => {
+    expect(providerBrand('cloudflare')?.name).toBe('Cloudflare');
+    expect(providerBrand('Cloudflare')?.name).toBe('Cloudflare');
+    expect(providerBrand('aws')).toBeUndefined();
+    expect(providerBrand(undefined)).toBeUndefined();
+    // A container built for Workers still gets no technology mark: the
+    // provider logo belongs to the deployment slot, not the technology row.
+    expect(technologyBrand('Cloudflare Worker')).toBeUndefined();
   });
 });

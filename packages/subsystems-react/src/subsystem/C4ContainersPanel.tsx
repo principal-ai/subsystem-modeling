@@ -15,12 +15,15 @@ import { useTheme } from '@principal-ade/industry-theme';
 import { ChevronRight, Component, Database, AppWindow } from 'lucide-react';
 import { Fragment } from 'react';
 import type { CSSProperties } from 'react';
-import type { C4Component, C4Container } from './c4';
+import type { C4Component, C4Container, C4DeploymentObservation } from './c4';
+import { elementStanding } from './c4Deployment';
 import { nodeKindIcon, nodeStyle, nodeTechnology } from './C4NodeCard';
-import { TechMark, technologyBrand } from './techIcons';
+import { TechMark, providerBrand, technologyBrand } from './techIcons';
 
 /** One row height for containers and their members, so the dropdown stays tabular. */
 const ROW_HEIGHT = 38;
+/** A container row that also states its technology: two stacked lines. */
+const STACKED_ROW_HEIGHT = 50;
 
 export interface C4ContainerListItem {
   /** Element id — the container the canvas toggles and frames. */
@@ -41,6 +44,68 @@ export interface C4ContainersPanelProps {
   onSelect: (id: string) => void;
   onOpenAll: () => void;
   onCloseAll: () => void;
+  /**
+   * Live-deployment observations keyed by `resourceKey`. Containers observed
+   * running are grouped under the provider they run on.
+   */
+  deployments?: ReadonlyMap<string, C4DeploymentObservation>;
+}
+
+/**
+ * One section of the list.
+ *
+ *   - `provider` — containers observed running there. Where it runs is the
+ *     heading, so the rows need no per-row tag.
+ *   - `proposed` — unconfirmed hypotheses running nowhere we have observed.
+ *   - `settled`  — accepted (or rejected) and not observed running. Drawn
+ *     first and without a heading: nothing about it needs calling out.
+ */
+export interface C4ContainerGroup {
+  key: string;
+  kind: 'settled' | 'provider' | 'proposed';
+  /** The provider id, on a `provider` group. */
+  provider?: string;
+  items: C4ContainerListItem[];
+}
+
+/**
+ * Group containers by where they are deployed.
+ *
+ * Only an observation that says `deployed` places a container under a
+ * provider: one that is merely configured for Cloudflare is still a
+ * hypothesis and stays under `proposed`. Order within a group is the caller's;
+ * provider groups appear in first-seen order.
+ */
+export function groupContainersByDeployment(
+  containers: readonly C4ContainerListItem[],
+  deployments?: ReadonlyMap<string, C4DeploymentObservation>,
+): C4ContainerGroup[] {
+  const settled: C4ContainerListItem[] = [];
+  const proposed: C4ContainerListItem[] = [];
+  const providers = new Map<string, C4ContainerListItem[]>();
+  for (const item of containers) {
+    const deployment = item.container.deployment;
+    const observation = deployment ? deployments?.get(deployment.resourceKey) : undefined;
+    if (deployment && observation?.status === 'deployed') {
+      const list = providers.get(deployment.provider) ?? [];
+      list.push(item);
+      providers.set(deployment.provider, list);
+    } else if (elementStanding(item.container, observation) === 'proposed') {
+      proposed.push(item);
+    } else {
+      settled.push(item);
+    }
+  }
+  return [
+    ...(settled.length > 0 ? [{ key: 'settled', kind: 'settled' as const, items: settled }] : []),
+    ...[...providers].map(([provider, items]) => ({
+      key: `provider:${provider}`,
+      kind: 'provider' as const,
+      provider,
+      items,
+    })),
+    ...(proposed.length > 0 ? [{ key: 'proposed', kind: 'proposed' as const, items: proposed }] : []),
+  ];
 }
 
 export function C4ContainersPanel({
@@ -50,6 +115,7 @@ export function C4ContainersPanel({
   onSelect,
   onOpenAll,
   onCloseAll,
+  deployments,
 }: C4ContainersPanelProps) {
   const { theme } = useTheme();
   const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
@@ -124,29 +190,64 @@ export function C4ContainersPanel({
         aria-label="Containers"
         style={{ listStyle: 'none', margin: 0, padding: '6px 0', overflow: 'auto', minHeight: 0 }}
       >
-        {containers.map((item) => {
-          const canToggle = item.members.length > 0;
-          return (
-            <Fragment key={item.container.id}>
-              <ContainerRow
-                item={item}
-                active={item.container.id === activeId}
-                canToggle={canToggle}
-                onActivate={() =>
-                  canToggle
-                    ? onActivate(item.container.id)
-                    : onSelect(item.container.id)
-                }
-              />
-              {item.open &&
-                item.members.map((member) => (
-                  <ContainerMemberRow key={member.id} component={member} />
-                ))}
-            </Fragment>
-          );
-        })}
+        {groupContainersByDeployment(containers, deployments).map((group) => (
+          <Fragment key={group.key}>
+            <GroupHeading group={group} />
+            {group.items.map((item) => {
+              const canToggle = item.members.length > 0;
+              return (
+                <Fragment key={item.container.id}>
+                  <ContainerRow
+                    item={item}
+                    active={item.container.id === activeId}
+                    canToggle={canToggle}
+                    onActivate={() =>
+                      canToggle ? onActivate(item.container.id) : onSelect(item.container.id)
+                    }
+                  />
+                  {item.open &&
+                    item.members.map((member) => (
+                      <ContainerMemberRow key={member.id} component={member} />
+                    ))}
+                </Fragment>
+              );
+            })}
+          </Fragment>
+        ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * The line above a group: the provider's mark and name for a deployed group,
+ * or "Proposed". A settled group has none.
+ */
+function GroupHeading({ group }: { group: C4ContainerGroup }) {
+  const { theme } = useTheme();
+  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  if (group.kind === 'settled') return null;
+  const brand = group.kind === 'provider' ? providerBrand(group.provider) : undefined;
+  const label = group.kind === 'provider' ? brand?.name ?? group.provider! : 'Proposed';
+  return (
+    <li
+      data-container-group={group.key}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '10px 12px 4px',
+        fontFamily: theme.fonts.monospace,
+        fontSize: theme.fontSizes[0],
+        letterSpacing: 0.5,
+        textTransform: 'uppercase',
+        color: group.kind === 'proposed' ? '#e3b341' : theme.colors.textSecondary,
+      }}
+    >
+      {brand && <TechMark brand={brand} size={16} showTitle={false} />}
+      <span style={{ flex: 1 }}>{label}</span>
+      <span style={{ color: muted }}>{group.items.length}</span>
+    </li>
   );
 }
 
@@ -166,7 +267,7 @@ function ContainerRow({
   const { container, open } = item;
   const Icon = nodeKindIcon(container) ?? (container.containerKind === 'data-store' ? Database : AppWindow);
   const brand = technologyBrand(nodeTechnology(container) ?? container.containerKind);
-  const proposed = container.state === 'proposed';
+  const technology = nodeTechnology(container)?.trim();
 
   return (
     <li
@@ -177,7 +278,7 @@ function ContainerRow({
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          height: ROW_HEIGHT,
+          height: technology ? STACKED_ROW_HEIGHT : ROW_HEIGHT,
           boxSizing: 'border-box',
           padding: '0 12px',
         } as CSSProperties
@@ -226,8 +327,9 @@ function ContainerRow({
             gridColumn: 2,
             gridRow: 1,
             display: 'flex',
-            alignItems: 'center',
-            gap: 6,
+            flexDirection: 'column',
+            justifyContent: 'center',
+            gap: 2,
             fontSize: theme.fontSizes[2],
             fontWeight: 600,
             lineHeight: 1.35,
@@ -243,21 +345,26 @@ function ContainerRow({
           >
             {container.label}
           </span>
-          {proposed && (
+          {technology && (
+            // The technology under the name, as on the card's top row. It is what
+            // tells apart two containers that share a label (a Worker and the
+            // bucket named after it).
             <span
+              data-container-technology
               style={{
-                flexShrink: 0,
-                padding: '0 4px',
-                borderRadius: 3,
-                border: '1px solid #e3b34166',
-                color: '#e3b341',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                lineHeight: 1.2,
+                color: muted,
                 fontFamily: theme.fonts.monospace,
-                fontSize: 9,
+                fontSize: theme.fontSizes[0],
+                fontWeight: 400,
                 letterSpacing: 0.4,
                 textTransform: 'uppercase',
               }}
             >
-              proposed
+              {technology}
             </span>
           )}
         </span>

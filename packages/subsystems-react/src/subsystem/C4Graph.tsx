@@ -47,6 +47,14 @@ import {
 } from './C4NodeCard';
 import { TechMark, technologyBrand } from './techIcons';
 import {
+  C4DeploymentContext,
+  elementDeployment,
+  resolveDeploymentView,
+  useC4Deployments,
+} from './c4Deployment';
+import type { C4DeploymentContextValue } from './c4Deployment';
+import type { C4DeploymentObservation } from './c4';
+import {
   absoluteRectOf,
   diffLayoutRects,
   FADE_MS,
@@ -233,6 +241,17 @@ export interface C4GraphProps {
    * @default 28
    */
   gutter?: number;
+  /**
+   * Live-deployment observations keyed by `resourceKey`, joined to each
+   * container's `deployment` anchor. A container with an anchor and no
+   * observation still draws its provider mark, as configured-only.
+   */
+  deployments?: ReadonlyMap<string, C4DeploymentObservation>;
+  /**
+   * Open a deployment link outside the app. Without it the provider mark is
+   * drawn but no links are.
+   */
+  onOpenExternal?: C4DeploymentContextValue['onOpenExternal'];
 }
 
 function C4NodeView(
@@ -282,6 +301,14 @@ function C4NodeView(
     moveDelayMs = 0,
   } = props.data;
   const grown = open === true;
+
+  // Deployment state comes through context, not node data: an observation
+  // refreshing must not rebuild the nodes or re-run layout.
+  const { observations, onOpenExternal } = useC4Deployments();
+  const deployment = elementDeployment(element);
+  const deploymentView = deployment
+    ? resolveDeploymentView(deployment, observations?.get(deployment.resourceKey))
+    : undefined;
 
   // Position-only FLIP. The card resizes through its own `width`/`height`
   // transition, so scaling here would distort the text and fight that transition.
@@ -335,6 +362,18 @@ function C4NodeView(
           showDescription={showDescriptionFor(open, settled)}
           transitionDelayMs={moveDelayMs}
           sizeTransitionMs={MORPH_MS}
+          deploymentView={deploymentView}
+          onOpenDeployment={
+            deployment && onOpenExternal
+              ? (kind, url) =>
+                  onOpenExternal({
+                    url,
+                    kind,
+                    elementId: element.id,
+                    resourceKey: deployment.resourceKey,
+                  })
+              : undefined
+          }
           handles={
             <>
               <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
@@ -2725,9 +2764,16 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
 }
 
 export function C4Graph(props: C4GraphProps) {
+  const { deployments, onOpenExternal } = props;
+  const deploymentContext = useMemo(
+    () => ({ observations: deployments, onOpenExternal }),
+    [deployments, onOpenExternal],
+  );
   return (
-    <ReactFlowProvider>
-      <Inner {...props} />
-    </ReactFlowProvider>
+    <C4DeploymentContext.Provider value={deploymentContext}>
+      <ReactFlowProvider>
+        <Inner {...props} />
+      </ReactFlowProvider>
+    </C4DeploymentContext.Provider>
   );
 }

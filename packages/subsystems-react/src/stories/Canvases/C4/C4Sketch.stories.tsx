@@ -6,6 +6,11 @@ import { C4SketchView } from '../../../subsystem/C4SketchView';
 import type { C4Sketch } from '../../../subsystem/c4Sketch';
 import { SKETCH_FIXTURE } from '../../../subsystem/__fixtures__/c4Sketch';
 import {
+  DEPLOYMENT_OBSERVATIONS,
+  DEPLOYMENT_SKETCH,
+} from '../../../subsystem/__fixtures__/c4Deployments';
+import type { C4OpenExternalRequest } from '../../../subsystem/c4Deployment';
+import {
   CONTAINER_MATRIX_SKETCH,
   DESCRIPTION_BOUNDARY_SKETCH,
   MAINTENANCE_BRIDGE_SKETCH,
@@ -91,4 +96,50 @@ export const DescriptionBoundary: Story = {
 /** Legacy sketch with only notes: the sidebar falls back to a clamped preview. */
 export const NotesOnly: Story = {
   render: () => <Demo sketch={NOTES_ONLY_SKETCH} />,
+};
+
+function DeploymentsDemo({ observed }: { observed: boolean }) {
+  const [last, setLast] = React.useState<C4OpenExternalRequest | null>(null);
+  return (
+    <div style={{ width: '100%', height: '100vh', position: 'relative' }}>
+      <C4SketchView
+        sketch={DEPLOYMENT_SKETCH}
+        deployments={observed ? DEPLOYMENT_OBSERVATIONS : undefined}
+        onOpenExternal={setLast}
+      />
+      {last && (
+        <pre
+          style={{
+            position: 'absolute',
+            right: 12,
+            bottom: 12,
+            margin: 0,
+            padding: '8px 10px',
+            borderRadius: 6,
+            background: 'rgba(0,0,0,0.75)',
+            color: '#fff',
+            fontSize: 11,
+          }}
+        >
+          {`onOpenExternal(${JSON.stringify(last, null, 2)})`}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Containers proposed from wrangler configs, with live observations joined in.
+ * Every badge state is on screen: deployed with live + console links, deployed
+ * store with a console link only, declared-but-missing, could-not-check, never
+ * checked, and a provider we hold no mark for. The story stands in for the
+ * host: a click reports the request instead of opening a browser.
+ */
+export const Deployments: Story = {
+  render: () => <DeploymentsDemo observed />,
+};
+
+/** The same sketch before any credentialed check has run: every mark is configured-only. */
+export const DeploymentsConfiguredOnly: Story = {
+  render: () => <DeploymentsDemo observed={false} />,
 };

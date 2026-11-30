@@ -315,10 +315,11 @@ export type { C4ProjectionViewProps } from './subsystem/C4ProjectionView';
 export { C4SketchView } from './subsystem/C4SketchView';
 export type { C4SketchViewProps } from './subsystem/C4SketchView';
 export { ShareButton } from './subsystem/ShareButton';
-export { C4ContainersPanel } from './subsystem/C4ContainersPanel';
+export { C4ContainersPanel, groupContainersByDeployment } from './subsystem/C4ContainersPanel';
 export type {
   C4ContainerListItem,
   C4ContainersPanelProps,
+  C4ContainerGroup,
 } from './subsystem/C4ContainersPanel';
 export { DescriptionPreview } from './subsystem/DescriptionPreview';
 export type { DescriptionPreviewProps } from './subsystem/DescriptionPreview';
@@ -345,6 +346,26 @@ export type { TechBrand } from './subsystem/techIcons';
 export type { C4NodeCardProps, NodeStyle, NodeShape, C4ShapeKind } from './subsystem/C4NodeCard';
 export { ContainerCardHeader, OPEN_HEADER_PAD, OPEN_SIDE_PAD, OPEN_FOOTER_PAD } from './subsystem/containerCard';
 export type { ContainerCardHeaderProps } from './subsystem/containerCard';
+// --- C4 deployment: configured anchor + live observation ---------------
+export {
+  C4DeploymentContext,
+  elementDeployment,
+  elementStanding,
+  resolveDeploymentView,
+  safeExternalUrl,
+  useC4Deployments,
+} from './subsystem/c4Deployment';
+export type {
+  C4DeploymentContextValue,
+  C4DeploymentLinkKind,
+  C4DeploymentPhase,
+  C4DeploymentView,
+  C4OpenExternalRequest,
+  C4Standing,
+} from './subsystem/c4Deployment';
+export { PROVIDER_BRANDS, providerBrand } from './subsystem/techIcons';
+export type { ProviderBrand } from './subsystem/techIcons';
+
 // --- C4 elements: authored, not derived -------------------------------
 export {
   labelFromPurl,
@@ -361,6 +382,9 @@ export type {
   C4Model,
   C4ContainerKind,
   C4Container,
+  C4Deployment,
+  C4DeploymentObservation,
+  C4DeploymentStatus,
   C4Component,
   C4ExternalSystem,
   C4Person,

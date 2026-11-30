@@ -19,6 +19,7 @@ import { GraphWithSidebar } from './GraphWithSidebar';
 import type { C4Component, C4Container } from './c4';
 import { C4_SKETCH_DESCRIPTION_MAX } from './c4Sketch';
 import type { C4Sketch } from './c4Sketch';
+import type { C4GraphProps } from './C4Graph';
 
 export interface C4SketchViewProps {
   sketch: C4Sketch;
@@ -33,6 +34,13 @@ export interface C4SketchViewProps {
   persistKey?: string;
   /** Outer style for the flex fill. */
   style?: CSSProperties;
+  /**
+   * Live-deployment observations keyed by `resourceKey`, joined to each
+   * container's `deployment` anchor.
+   */
+  deployments?: C4GraphProps['deployments'];
+  /** Open a deployment link outside the app. Without it no links are drawn. */
+  onOpenExternal?: C4GraphProps['onOpenExternal'];
 }
 
 export function C4SketchView({
@@ -43,6 +51,8 @@ export function C4SketchView({
   onShare,
   persistKey,
   style,
+  deployments,
+  onOpenExternal,
 }: C4SketchViewProps) {
   const { theme } = useTheme();
   const [internalOpenIds, setInternalOpenIds] = useState<string[]>(() =>
@@ -244,6 +254,7 @@ export function C4SketchView({
               onSelect={selectContainer}
               onOpenAll={openAll}
               onCloseAll={collapseAll}
+              deployments={deployments}
             />
           }
         >
@@ -260,6 +271,8 @@ export function C4SketchView({
             model={model}
             onToggleContainer={toggleContainer}
             containerFocus={focus}
+            deployments={deployments}
+            onOpenExternal={onOpenExternal}
           />
         </GraphWithSidebar>
       </div>

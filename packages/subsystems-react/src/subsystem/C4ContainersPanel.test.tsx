@@ -3,7 +3,12 @@ import { createElement } from 'react';
 import { Window } from 'happy-dom';
 import { cleanup, fireEvent, render } from '@testing-library/react/pure';
 import { ThemeProvider, defaultEditorTheme } from '@principal-ade/industry-theme';
-import { C4ContainersPanel, type C4ContainerListItem } from './C4ContainersPanel';
+import {
+  C4ContainersPanel,
+  groupContainersByDeployment,
+  type C4ContainerListItem,
+} from './C4ContainersPanel';
+import type { C4DeploymentObservation } from './c4';
 
 // Bun's happy-dom test environment isn't registered (no @happy-dom/global-
 // registrator), so wire the DOM primitives React DOM needs before rendering.
@@ -86,7 +91,13 @@ describe('C4ContainersPanel', () => {
     expect(view.getByText('2 containers')).toBeTruthy();
     expect(view.getByText('Host')).toBeTruthy();
     expect(view.getByText('Session store')).toBeTruthy();
-    expect(view.getByText('proposed')).toBeTruthy();
+    // The proposed container sits under a Proposed heading; the accepted one
+    // needs no heading and is listed first.
+    expect(view.getByText('Proposed')).toBeTruthy();
+    const labels = [...view.container.querySelectorAll('li')].map((li) => li.textContent);
+    expect(labels[0]).toContain('Host');
+    expect(labels[1]).toContain('Proposed');
+    expect(labels[2]).toContain('Session store');
     expect(view.queryByText('Host API')).toBeNull();
     const row = view.getByText('Host').closest('li');
     expect(row?.className).toContain('c4-containers-row');
@@ -147,5 +158,82 @@ describe('C4ContainersPanel', () => {
   test('an empty model says so instead of drawing an empty list', () => {
     const view = renderPanel([]);
     expect(view.getByText('No containers.')).toBeTruthy();
+  });
+});
+
+describe('groupContainersByDeployment', () => {
+  const worker = (name: string, state: 'proposed' | 'accepted' = 'proposed'): C4ContainerListItem => ({
+    container: {
+      kind: 'container',
+      id: `container:${name}`,
+      label: name,
+      containerKind: 'application',
+      technology: 'Cloudflare Worker',
+      state,
+      deployment: {
+        resourceKey: `cloudflare:worker:${name}`,
+        provider: 'cloudflare',
+        resourceType: 'worker',
+        name,
+      },
+    },
+    open: false,
+    members: [],
+  });
+  const observed = (name: string, status: C4DeploymentObservation['status']) =>
+    [
+      `cloudflare:worker:${name}`,
+      {
+        resourceKey: `cloudflare:worker:${name}`,
+        status,
+        observedAt: '2026-11-29T00:00:00.000Z',
+        source: 'cloudflare-api',
+      },
+    ] as const;
+
+  test('observed-running containers group under their provider; the rest are proposed', () => {
+    const groups = groupContainersByDeployment(
+      [worker('live'), worker('declared'), worker('missing'), worker('unchecked')],
+      new Map([observed('live', 'deployed'), observed('missing', 'not-found'), observed('unchecked', 'unknown')]),
+    );
+    expect(groups.map((g) => [g.kind, g.provider, g.items.map((i) => i.container.label)])).toEqual([
+      ['provider', 'cloudflare', ['live']],
+      ['proposed', undefined, ['declared', 'missing', 'unchecked']],
+    ]);
+  });
+
+  test('an accepted container that is running still groups by where it runs', () => {
+    const groups = groupContainersByDeployment(
+      [worker('live', 'accepted'), worker('idle', 'accepted')],
+      new Map([observed('live', 'deployed')]),
+    );
+    expect(groups.map((g) => [g.kind, g.items.map((i) => i.container.label)])).toEqual([
+      ['settled', ['idle']],
+      ['provider', ['live']],
+    ]);
+  });
+
+  test('with no observations nothing is under a provider', () => {
+    expect(groupContainersByDeployment([worker('a')]).map((g) => g.kind)).toEqual(['proposed']);
+  });
+
+  test('the panel draws the provider heading with its mark, and no per-row tags', () => {
+    const view = renderPanel([worker('live'), worker('declared')], {
+      deployments: new Map([observed('live', 'deployed')]),
+    });
+    const heading = view.container.querySelector('[data-container-group="provider:cloudflare"]')!;
+    expect(heading.textContent).toContain('Cloudflare');
+    expect(heading.querySelector('[aria-label="Cloudflare"]')).not.toBeNull();
+    expect(view.queryByText('deployed')).toBeNull();
+    expect(view.queryByText('proposed')).toBeNull();
+    expect(view.getByText('Proposed')).toBeTruthy();
+  });
+});
+
+describe('C4ContainersPanel technology', () => {
+  test('each row names its technology under the label', () => {
+    const view = renderPanel(ITEMS);
+    const row = view.getByText('Host').closest('li')!;
+    expect(row.querySelector('[data-container-technology]')?.textContent).toBe('Bun');
   });
 });

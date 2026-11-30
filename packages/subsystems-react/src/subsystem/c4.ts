@@ -94,6 +94,63 @@ interface C4MemberList {
  */
 export type C4ContainerKind = 'application' | 'data-store';
 
+/**
+ * Which declared piece of infrastructure a container is — the *configured*
+ * anchor, read from a wrangler config or terraform JSON at a commit.
+ *
+ * It says where the container is meant to run, which is enough to draw the
+ * provider's mark. It holds no live fact: whether the thing is actually
+ * running, and at what URL, is a {@link C4DeploymentObservation} supplied
+ * separately and joined on `resourceKey`. Architecture identity and runtime
+ * state are kept apart on purpose — accepting a container never implies it is
+ * deployed.
+ *
+ * Structurally identical to `InfraC4Deployment` in `subsystems-core`, which
+ * produces these.
+ */
+export interface C4Deployment {
+  /** `<provider>:<resourceType>:<identifier>`, e.g. `cloudflare:worker:topic-share`. */
+  resourceKey: string;
+  /** Hosting provider, lowercase: `cloudflare`. */
+  provider: string;
+  /** `worker`, `r2_bucket`, `d1_database`, `kv_namespace`, … */
+  resourceType: string;
+  /** The provider's own name or id for the resource. */
+  name: string;
+  /** Where it was declared. Absent on a hand-authored anchor. */
+  source?: { tool: string; file: string; pointer: string };
+}
+
+/**
+ * Whether a declared resource was found live. `unknown` means the check could
+ * not be made — never treat it as `not-found`.
+ */
+export type C4DeploymentStatus = 'deployed' | 'not-found' | 'unknown';
+
+/**
+ * One observation of one declared resource in a live account. Supplied by the
+ * host, never stored on the element. Carries no credential or secret.
+ *
+ * Structurally identical to `InfraDeploymentObservation` in `subsystems-core`.
+ */
+export interface C4DeploymentObservation {
+  /** Joins to {@link C4Deployment.resourceKey}. */
+  resourceKey: string;
+  status: C4DeploymentStatus;
+  resourceId?: string;
+  /** Where the running thing answers. The first is the one a reader is sent to. */
+  liveUrls?: string[];
+  /** The provider dashboard page for this resource. */
+  consoleUrl?: string;
+  version?: string;
+  /** When that version went live (ISO). */
+  deployedAt?: string;
+  /** When we looked (ISO). */
+  observedAt: string;
+  /** Who said so: `cloudflare-api`, `terraform-state`, `authored`. */
+  source: string;
+}
+
 /** A deployable unit or a store — the C4 level 2 box. */
 export interface C4Container extends C4ElementBase {
   kind: 'container';
@@ -107,6 +164,11 @@ export interface C4Container extends C4ElementBase {
    * the components inside resolve from the model document.
    */
   process?: string;
+  /**
+   * The declared infrastructure this container is, when a config file names
+   * it. Drives the provider mark on the card.
+   */
+  deployment?: C4Deployment;
 }
 
 /**

@@ -12,11 +12,13 @@
  * wants it: technology on the top row, description under the label.
  */
 
+import { useState } from 'react';
 import { useTheme } from '@principal-ade/industry-theme';
-import { AppWindow, Component, Database, Maximize2 } from 'lucide-react';
+import { AppWindow, CloudCog, Component, Database, Globe, Maximize2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { technologyBrand } from './techIcons';
+import { TechMark, providerBrand, technologyBrand } from './techIcons';
 import type { C4Element } from './c4';
+import type { C4DeploymentLinkKind, C4DeploymentView } from './c4Deployment';
 import {
   CARD_GAP,
   CARD_PAD_Y,
@@ -114,7 +116,7 @@ export function descriptionLineBudget(opts: {
   /** The card's border, which sits above the content and varies by kind. */
   borderWidth: number;
   hasTechRow: boolean;
-  /** Whether a collapse affordance is drawn at the bottom-right. */
+  /** Whether anything is drawn in the footer band — the expand affordance or the deployment badge. */
   reservesFooter: boolean;
 }): number {
   const { reservedHeight, lineHeight, borderWidth, hasTechRow, reservesFooter } = opts;
@@ -370,12 +372,45 @@ export interface C4NodeCardProps {
    * @default 420
    */
   sizeTransitionMs?: number;
+  /**
+   * Where this container is deployed, already resolved against the host's
+   * observation. Draws the provider mark bottom-left; absent → nothing drawn.
+   */
+  deploymentView?: C4DeploymentView;
+  /**
+   * Follow a deployment link. The card never navigates itself; without this
+   * the mark is drawn but the links are not.
+   */
+  onOpenDeployment?: (kind: C4DeploymentLinkKind, url: string) => void;
 }
 
-export function C4NodeCard({ node, selected = false, handles, onClick, componentCount = 0, onExpand, width, height, showDescription = true, children, transitionDelayMs = 0, sizeTransitionMs = 420 }: C4NodeCardProps) {
+/** One line saying what the deployment badge means, for its tooltip. */
+export function deploymentSummary(view: C4DeploymentView): string {
+  const { deployment, phase, observation } = view;
+  const provider = providerBrand(deployment.provider)?.name ?? deployment.provider;
+  const what = `${deployment.resourceType} ${deployment.name}`;
+  if (phase === 'deployed') {
+    return `Deployed on ${provider} · ${what} · observed ${observation!.observedAt}`;
+  }
+  if (phase === 'not-found') {
+    return `Declared for ${provider} but not found · ${what} · checked ${observation!.observedAt}`;
+  }
+  const where = deployment.source ? ` in ${deployment.source.file}` : '';
+  return `Configured for ${provider}${where} · ${what} · live state not checked`;
+}
+
+export function C4NodeCard({ node, selected = false, handles, onClick, componentCount = 0, onExpand, width, height, showDescription = true, children, transitionDelayMs = 0, sizeTransitionMs = 420, deploymentView, onOpenDeployment }: C4NodeCardProps) {
   const { theme } = useTheme();
   const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const style = nodeStyle(node, theme, selected);
+  // A proposed element observed running is no longer a hypothesis, so it draws
+  // with the solid border of something confirmed. Derived, never stored: the
+  // dash comes back by itself if the observation stops saying `deployed`.
+  const confirmedByDeployment = node.state === 'proposed' && deploymentView?.phase === 'deployed';
+  const style = nodeStyle(
+    confirmedByDeployment ? { ...node, state: 'accepted' } : node,
+    theme,
+    selected,
+  );
   const shape = nodeShape(node);
   const Icon = nodeKindIcon(node);
   const brand = technologyBrand(nodeTechnology(node));
@@ -403,8 +438,8 @@ export function C4NodeCard({ node, selected = false, handles, onClick, component
     lineHeight: descLineHeightPx,
     borderWidth: style.width,
     hasTechRow,
-    // The affordance is drawn exactly when the card can be expanded or collapsed.
-    reservesFooter: !!onExpand,
+    // The footer band holds the expand affordance and the deployment badge.
+    reservesFooter: !!onExpand || !!deploymentView,
   });
   const centered = shape.align === 'center';
   // The pill's inset is a separate concern from alignment, and a centred
@@ -512,7 +547,182 @@ export function C4NodeCard({ node, selected = false, handles, onClick, component
           <Maximize2 size={13} strokeWidth={2.25} />
         </button>
       )}
+      {deploymentView && (
+        <DeploymentBadge
+          view={deploymentView}
+          onOpen={onOpenDeployment}
+          surface={theme.colors.backgroundSecondary ?? theme.colors.background}
+          muted={muted}
+          error={theme.colors.error}
+        />
+      )}
       {handles}
     </div>
+  );
+}
+
+/**
+ * Where a container runs: the provider's mark, then a link for each place a
+ * reader can go. Bottom-left, mirroring the expand affordance's box so the two
+ * share one footer band.
+ *
+ * The links are inline rather than in a menu because the card clips its
+ * overflow (its height is a contract with the layout), so a popover anchored
+ * here would be cut off.
+ */
+function DeploymentBadge({
+  view,
+  onOpen,
+  surface,
+  muted,
+  error,
+}: {
+  view: C4DeploymentView;
+  onOpen?: (kind: C4DeploymentLinkKind, url: string) => void;
+  surface: string;
+  muted: string;
+  error: string;
+}) {
+  const brand = providerBrand(view.deployment.provider);
+  const live = view.phase === 'deployed';
+  const frame = live ? brand?.color ?? muted : view.phase === 'not-found' ? error : muted;
+  const links: Array<{ kind: C4DeploymentLinkKind; url: string; label: string; Icon: LucideIcon }> = [];
+  if (onOpen && view.liveUrl) {
+    links.push({ kind: 'live', url: view.liveUrl, label: 'Open live deployment', Icon: Globe });
+  }
+  if (onOpen && view.consoleUrl) {
+    links.push({
+      kind: 'console',
+      url: view.consoleUrl,
+      label: `Open in ${brand?.name ?? view.deployment.provider}`,
+      // Not `LayoutDashboard`: Studio uses that glyph for a subsystem model.
+      Icon: CloudCog,
+    });
+  }
+  // One joined pill, not a row of separate boxes: the provider's mark is the
+  // label of the group and the links are its actions, so they share a single
+  // frame. The mark sits on a tint and has no border of its own — it is
+  // context, and must not read as something to press.
+  const segment = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: '100%',
+    boxSizing: 'border-box',
+  } as const;
+  return (
+    <span
+      data-deployment-phase={view.phase}
+      style={{
+        position: 'absolute',
+        left: TOGGLE_INSET,
+        bottom: TOGGLE_INSET,
+        display: 'inline-flex',
+        alignItems: 'stretch',
+        height: TOGGLE_SIZE,
+        boxSizing: 'border-box',
+        borderRadius: 4,
+        overflow: 'hidden',
+        background: surface,
+        // Solid when observed live; dashed while it is only a declaration.
+        border: `1px ${view.phase === 'configured' ? 'dashed' : 'solid'} ${frame}`,
+      }}
+    >
+      <span
+        title={deploymentSummary(view)}
+        style={{
+          ...segment,
+          padding: brand ? '0 5px' : '0 6px',
+          background: `color-mix(in srgb, ${frame} 16%, transparent)`,
+          color: muted,
+          fontSize: 10,
+          lineHeight: 1,
+        }}
+      >
+        {brand ? (
+          <span
+            style={{
+              display: 'inline-flex',
+              // Full colour only for something observed running — a declared
+              // but unconfirmed deployment must not read the same as a live one.
+              filter: live ? 'none' : 'grayscale(1)',
+              opacity: live ? 1 : 0.6,
+            }}
+          >
+            {/* Larger than the technology row's mark: a provider logo is often wide,
+                and a square slot leaves it only a fraction of the height. */}
+            <TechMark brand={brand} size={20} showTitle={false} />
+          </span>
+        ) : (
+          // No official mark held: name the provider rather than draw a stand-in.
+          view.deployment.provider
+        )}
+      </span>
+      {links.map(({ kind, url, label, Icon }) => (
+        <DeploymentLinkButton
+          key={kind}
+          label={label}
+          Icon={Icon}
+          frame={frame}
+          onClick={() => onOpen!(kind, url)}
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * One action segment of the deployment pill. Hover and keyboard focus fill the
+ * segment with the frame colour and flip the glyph to the card surface, so the
+ * pressable segments answer the pointer and the provider mark beside them —
+ * which never changes — stays visibly inert.
+ */
+function DeploymentLinkButton({
+  label,
+  Icon,
+  frame,
+  onClick,
+}: {
+  label: string;
+  Icon: LucideIcon;
+  frame: string;
+  onClick: () => void;
+}) {
+  const { theme } = useTheme();
+  const [active, setActive] = useState(false);
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      onMouseEnter={() => setActive(true)}
+      onMouseLeave={() => setActive(false)}
+      onFocus={() => setActive(true)}
+      onBlur={() => setActive(false)}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100%',
+        boxSizing: 'border-box',
+        width: TOGGLE_SIZE,
+        padding: 0,
+        border: 'none',
+        // A hairline between segments instead of a gap between boxes.
+        borderLeft: `1px solid color-mix(in srgb, ${frame} 45%, transparent)`,
+        outline: 'none',
+        background: active ? frame : 'transparent',
+        color: active ? theme.colors.backgroundSecondary ?? theme.colors.background : frame,
+        cursor: 'pointer',
+        lineHeight: 1,
+        transition: 'background 120ms ease, color 120ms ease',
+      }}
+    >
+      <Icon size={13} strokeWidth={2.25} />
+    </button>
   );
 }

@@ -12,6 +12,7 @@
  */
 
 import { bunSvg } from './bun';
+import { cloudflareSvg } from './cloudflare';
 import { nodeSvg } from './node';
 import { reactSvg } from './react';
 
@@ -67,13 +68,41 @@ export function technologyBrand(technology: string | undefined): TechBrand | und
   return TECH_BRANDS.find((brand) => brand.match.test(technology));
 }
 
+/**
+ * A hosting provider's mark — where a container is deployed, as opposed to
+ * what it is built with. Kept out of `TECH_BRANDS` on purpose: "built with
+ * Bun" and "runs on Cloudflare" are different facts drawn in different slots,
+ * and a provider is matched by its exact id, not by scanning free text.
+ */
+export interface ProviderBrand extends Omit<TechBrand, 'match'> {
+  /** The provider id a deployment carries, lowercase: `cloudflare`. */
+  provider: string;
+}
+
+export const PROVIDER_BRANDS: readonly ProviderBrand[] = [
+  {
+    provider: 'cloudflare',
+    name: 'Cloudflare',
+    source: 'https://www.cloudflare.com/img/logo-web-badges/cf-logo-on-white-bg.svg',
+    svg: cloudflareSvg,
+    color: '#f48220',
+  },
+];
+
+/** The official mark for a provider id, or undefined when we hold none. */
+export function providerBrand(provider: string | undefined): ProviderBrand | undefined {
+  if (!provider) return undefined;
+  const id = provider.toLowerCase();
+  return PROVIDER_BRANDS.find((brand) => brand.provider === id);
+}
+
 /** A brand mark sized to the top row. Full-colour, not tinted by state. */
 export function TechMark({
   brand,
   size = 14,
   showTitle = true,
 }: {
-  brand: TechBrand;
+  brand: Pick<TechBrand, 'name' | 'source' | 'svg'>;
   size?: number;
   /** Render the attribution tooltip. Off inside rows that already explain themselves. */
   showTitle?: boolean;

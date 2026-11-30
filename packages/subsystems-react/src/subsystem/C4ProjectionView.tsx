@@ -83,6 +83,13 @@ export interface C4ProjectionViewProps {
   persistKey?: string;
   /** Outer style for the flex fill. */
   style?: CSSProperties;
+  /**
+   * Live-deployment observations keyed by `resourceKey`, joined to each
+   * container's `deployment` anchor.
+   */
+  deployments?: C4GraphProps['deployments'];
+  /** Open a deployment link outside the app. Without it no links are drawn. */
+  onOpenExternal?: C4GraphProps['onOpenExternal'];
 }
 
 function parentIdsOf(model: C4Model): Map<string, string> {
@@ -226,6 +233,8 @@ export function C4ProjectionView({
   hideDrawer = false,
   persistKey,
   style,
+  deployments,
+  onOpenExternal,
 }: C4ProjectionViewProps) {
   const { theme } = useTheme();
   const [notesOpen, setNotesOpen] = useState(false);
@@ -657,6 +666,7 @@ export function C4ProjectionView({
                 onSelect={selectContainer}
                 onOpenAll={openAll}
                 onCloseAll={collapseAll}
+                deployments={deployments}
               />
             )
           }
@@ -690,6 +700,8 @@ export function C4ProjectionView({
             renderFileViewer={renderFileViewer}
             renderTrailViewer={renderTrailViewer}
             hideDrawer={hideDrawer}
+            deployments={deployments}
+            onOpenExternal={onOpenExternal}
           />
         </GraphWithSidebar>
       </div>
