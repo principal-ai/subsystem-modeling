@@ -22,7 +22,7 @@ export type {
 } from './storage/topic-types';
 export { formatTopicReferenceLink, parseTopicReferenceLink } from './storage/topic-reference-links';
 export { toSharedTopic } from './storage/topic-share';
-export type { SharedTopic, SharedTopicAsset, SharedTopicProjection } from './storage/topic-share';
+export type { SharedTopic, SharedTopicAsset, SharedTopicProjection, SharedTopicReference } from './storage/topic-share';
 
 // Infrastructure-as-code read side: what wrangler / terraform declare, and the
 // shape a live-deployment observation takes. Pure — text and JSON in.

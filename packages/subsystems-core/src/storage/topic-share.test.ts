@@ -19,11 +19,31 @@ describe('toSharedTopic', () => {
     expect(uploads).toEqual([]);
   });
 
-  test('drops local store ids and references', () => {
+  test('keeps model, sketch and topic references by id and drops drawings', () => {
     const { topic } = toSharedTopic({
       ...base,
-      subsystemModels: [{ modelId: 'sg-1', trailIds: ['wt-a'] }],
-      references: [{ kind: 'c4-sketch', sketchId: 'c4s-1' }, { kind: 'topic', topicId: 'topic-2' }],
+      subsystemModels: [{ modelId: 'sg-1', trailIds: ['wt-a'] }, { modelId: 'sg-2', trailIds: [] }],
+      references: [
+        { kind: 'c4-sketch', sketchId: 'c4s-1' },
+        { kind: 'drawing', drawingId: 'd-1' },
+        { kind: 'topic', topicId: 'topic-2' },
+      ],
+    });
+    expect(topic.subsystemModels).toEqual([
+      { modelId: 'sg-1', trailIds: ['wt-a'] },
+      { modelId: 'sg-2' },
+    ]);
+    expect(topic.references).toEqual([
+      { kind: 'c4-sketch', sketchId: 'c4s-1' },
+      { kind: 'topic', topicId: 'topic-2' },
+    ]);
+  });
+
+  test('omits empty reference lists', () => {
+    const { topic } = toSharedTopic({
+      ...base,
+      subsystemModels: [],
+      references: [{ kind: 'drawing', drawingId: 'd-1' }],
     });
     expect(topic).not.toHaveProperty('subsystemModels');
     expect(topic).not.toHaveProperty('references');
