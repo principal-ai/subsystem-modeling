@@ -357,3 +357,78 @@ export function topicShareComingSoon(login: string | null): string {
     'Public shared links still open for anyone: when someone sends you one, you can read it in a browser.'
   );
 }
+
+// ---------------------------------------------------------------------------
+// A topic's references: share the models and sketches it points at with it.
+// ---------------------------------------------------------------------------
+
+export interface TopicReferenceOutcome {
+  kind: SharedDocumentKind;
+  id: string;
+  /**
+   * `shared`: published for the first time, with the topic's visibility.
+   * `renewed`: was already shared; republished with its own visibility kept.
+   * `already-shared`: readable on the service but not republished (no local copy, or someone else owns it).
+   * `missing`: no local copy and not readable on the service; the topic shows it as unavailable.
+   * `failed`: the service refused or could not be reached.
+   */
+  outcome: 'shared' | 'renewed' | 'already-shared' | 'missing' | 'failed';
+  /** Organization it is private to after this run, or null when public. Unset for `missing` and `failed`. */
+  org?: string | null;
+  message?: string;
+}
+
+export interface TopicReferenceDeps extends DocumentDeps {
+  /** Load a local model or sketch, already reduced to portable fields; null when unknown. */
+  loadLocal: (kind: SharedDocumentKind, id: string) => Promise<Record<string, unknown> | null>;
+}
+
+/** The models and sketches a topic references, in order, each once. Related topics are never shared along. */
+export function topicDocumentReferences(topic: DraftTopic): Array<{ kind: SharedDocumentKind; id: string }> {
+  const refs: Array<{ kind: SharedDocumentKind; id: string }> = [];
+  const seen = new Set<string>();
+  const add = (kind: SharedDocumentKind, id: string) => {
+    if (!id || seen.has(`${kind}:${id}`)) return;
+    seen.add(`${kind}:${id}`);
+    refs.push({ kind, id });
+  };
+  for (const ref of topic.subsystemModels ?? []) add('model', ref.modelId);
+  for (const ref of topic.references ?? []) if (ref.kind === 'c4-sketch') add('sketch', ref.sketchId);
+  return refs;
+}
+
+/**
+ * Share the models and sketches `topic` references so its readers can open
+ * them. A reference shared for the first time gets the topic's visibility
+ * (`topicOrg`: an organization, or null for public). One that is already
+ * shared is renewed and keeps its own visibility, so sharing a topic never
+ * makes an existing private share public or an existing public link private.
+ */
+export async function shareTopicReferences(
+  topic: DraftTopic,
+  topicOrg: string | null,
+  deps: TopicReferenceDeps,
+): Promise<TopicReferenceOutcome[]> {
+  const outcomes: TopicReferenceOutcome[] = [];
+  for (const { kind, id } of topicDocumentReferences(topic)) {
+    const existing = await fetchSharedDocument(kind, id, deps);
+    const current = existing.status === 'fetched-document' ? { org: existing.org } : null;
+    const document = await deps.loadLocal(kind, id);
+    if (!document) {
+      outcomes.push(current ? { kind, id, outcome: 'already-shared', org: current.org } : { kind, id, outcome: 'missing' });
+      continue;
+    }
+    const result = await shareDocument(kind, id, document, deps, current ? {} : { org: topicOrg });
+    if (result.status === 'shared') {
+      outcomes.push({ kind, id, outcome: current ? 'renewed' : 'shared', org: result.org });
+    } else if (current && result.status === 'rejected' && result.httpStatus === 403) {
+      // Someone else shared this id; their copy stays as it is.
+      outcomes.push({ kind, id, outcome: 'already-shared', org: current.org });
+    } else {
+      const message =
+        result.status === 'rejected' || result.status === 'unreachable' ? result.message : result.status;
+      outcomes.push({ kind, id, outcome: 'failed', message });
+    }
+  }
+  return outcomes;
+}

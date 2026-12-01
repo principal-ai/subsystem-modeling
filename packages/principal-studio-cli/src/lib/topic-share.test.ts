@@ -12,7 +12,9 @@ import {
   loadTopicShareConfig,
   shareDocument,
   shareTopic,
+  shareTopicReferences,
   toPortableModel,
+  topicDocumentReferences,
   unshareDocument,
   unshareTopic,
   type TopicShareConfig,
@@ -117,8 +119,9 @@ describe('shareTopic', () => {
     expect(calls[0]!.init.method).toBe('PUT');
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer k');
     const body = JSON.parse(calls[0]!.init.body as string);
-    expect(body.topic).not.toHaveProperty('subsystemModels');
-    expect(body.topic).not.toHaveProperty('references');
+    // References travel as ids; the reader looks them up on the service.
+    expect(body.topic.subsystemModels).toEqual([{ modelId: 'sg-local' }]);
+    expect(body.topic.references).toEqual([{ kind: 'topic', topicId: 'topic-2' }]);
     expect(body.topic.assets).toEqual([{ id: 'hash-a', mime: 'image/png' }]);
     expect(body.uploads).toEqual([{ id: 'hash-a', mime: 'image/png', data: 'AAAA' }]);
     expect(body).not.toHaveProperty('org');
@@ -260,5 +263,92 @@ describe('shared models and sketches', () => {
     const gone = fakeFetch(200, { ok: true });
     expect(await unshareDocument('model', 'sg-1-abc', { config, fetch: gone.impl })).toEqual({ status: 'unshared' });
     expect(gone.calls[0]!.init.method).toBe('DELETE');
+  });
+});
+
+describe('shareTopicReferences', () => {
+  const withRefs: DraftTopic = {
+    ...topic,
+    subsystemModels: [{ modelId: 'sg-new' }, { modelId: 'sg-old' }, { modelId: 'sg-new' }],
+    references: [
+      { kind: 'c4-sketch', sketchId: 'c4s-gone' },
+      { kind: 'drawing', drawingId: 'd1' },
+      { kind: 'topic', topicId: 'topic-2' },
+      { kind: 'c4-sketch', sketchId: 'c4s-theirs' },
+    ],
+  };
+
+  /** A service holding `shared` (path -> org); PUT answers with the org it ends up with. */
+  function service(shared: Record<string, string | null>, forbidden: string[] = []) {
+    const puts: Array<{ path: string; body: Record<string, unknown> }> = [];
+    const impl = (async (url: string | URL | Request, init?: RequestInit) => {
+      const path = String(url).replace('https://share.example', '');
+      if (init?.method === 'GET') {
+        return path in shared
+          ? new Response(JSON.stringify({ ok: true, model: {}, sketch: {}, org: shared[path] }), { status: 200 })
+          : new Response('{}', { status: 404 });
+      }
+      if (forbidden.includes(path)) {
+        return new Response(JSON.stringify({ ok: false, error: 'This id was shared by someone else.' }), { status: 403 });
+      }
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      puts.push({ path, body });
+      const org = 'org' in body ? (body.org as string | null) : (shared[path] ?? null);
+      return new Response(JSON.stringify({ ok: true, url: `u${path}`, revision: 'r', expiresAt: null, org }), { status: 200 });
+    }) as typeof fetch;
+    return { impl, puts };
+  }
+
+  const loadLocal = async (_kind: string, id: string) =>
+    id === 'c4s-gone' ? null : { title: id, components: [] };
+
+  test('lists each referenced model and sketch once, and no drawings or topics', () => {
+    expect(topicDocumentReferences(withRefs)).toEqual([
+      { kind: 'model', id: 'sg-new' },
+      { kind: 'model', id: 'sg-old' },
+      { kind: 'sketch', id: 'c4s-gone' },
+      { kind: 'sketch', id: 'c4s-theirs' },
+    ]);
+  });
+
+  test('new references take the topic visibility; existing ones keep their own', async () => {
+    const { impl, puts } = service(
+      { '/api/models/sg-old': null, '/api/sketches/c4s-theirs': 'acme' },
+      ['/api/sketches/c4s-theirs'],
+    );
+    const outcomes = await shareTopicReferences(withRefs, 'acme', { config, fetch: impl, loadLocal });
+    expect(outcomes).toEqual([
+      { kind: 'model', id: 'sg-new', outcome: 'shared', org: 'acme' },
+      { kind: 'model', id: 'sg-old', outcome: 'renewed', org: null },
+      { kind: 'sketch', id: 'c4s-gone', outcome: 'missing' },
+      { kind: 'sketch', id: 'c4s-theirs', outcome: 'already-shared', org: 'acme' },
+    ]);
+    // The new one is published private; the existing public one is republished without touching visibility.
+    expect(puts.map((p) => [p.path, 'org' in p.body ? p.body.org : 'kept'])).toEqual([
+      ['/api/models/sg-new', 'acme'],
+      ['/api/models/sg-old', 'kept'],
+    ]);
+  });
+
+  test('a public topic publishes new references as public', async () => {
+    const { impl, puts } = service({});
+    const outcomes = await shareTopicReferences(
+      { ...topic, subsystemModels: [{ modelId: 'sg-new' }], references: [] },
+      null,
+      { config, fetch: impl, loadLocal },
+    );
+    expect(outcomes).toEqual([{ kind: 'model', id: 'sg-new', outcome: 'shared', org: null }]);
+    expect(puts[0]?.body.org).toBeNull();
+  });
+
+  test('reports a refusal without stopping the rest', async () => {
+    const { impl } = service({}, ['/api/models/sg-new']);
+    const outcomes = await shareTopicReferences(
+      { ...topic, subsystemModels: [{ modelId: 'sg-new' }, { modelId: 'sg-two' }], references: [] },
+      null,
+      { config, fetch: impl, loadLocal },
+    );
+    expect(outcomes.map((o) => o.outcome)).toEqual(['failed', 'shared']);
+    expect(outcomes[0]?.message).toContain('someone else');
   });
 });

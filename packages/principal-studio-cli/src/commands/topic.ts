@@ -17,10 +17,16 @@ import {
   listSharedTopics,
   loadTopicShareConfig,
   shareTopic,
+  shareTopicReferences,
+  toPortableModel,
+  topicDocumentReferences,
   topicShareComingSoon,
   unshareTopic,
+  type TopicReferenceOutcome,
   type TopicShareResult,
 } from '../lib/topic-share.js';
+import { getSubsystemModel } from '../lib/subsystem-model-store.js';
+import { loadLocalSketch } from './c4-sketch.js';
 
 /** Extract a topic id from a bare id or a `…/topic/<id>` URL. */
 function parseTopicId(input: string): string {
@@ -123,7 +129,38 @@ function reportShareResult(id: string, result: TopicShareResult): never {
   }
 }
 
-async function shareTopicCommand(input: string, options: { org?: string; public?: boolean }): Promise<void> {
+const REFERENCE_NOUN = { model: 'Model', sketch: 'Sketch' } as const;
+
+/** One line per referenced model or sketch, saying whether the topic's readers can open it. */
+function describeReference(ref: TopicReferenceOutcome, topicOrg: string | null): string {
+  const label = `${REFERENCE_NOUN[ref.kind]} ${ref.id}`;
+  const visibility = ref.org ? `private to ${ref.org}` : 'public';
+  // A public topic whose reference is private (or private to another org) leaves some readers without it.
+  const narrower = ref.org && ref.org !== topicOrg ? '; not every reader of this topic can open it' : '';
+  switch (ref.outcome) {
+    case 'shared':
+      return `  ${label}: shared, ${visibility}.`;
+    case 'renewed':
+      return `  ${label}: was already shared, renewed and kept ${visibility}${narrower}.`;
+    case 'already-shared':
+      return `  ${label}: already shared (${visibility}), left as it is${narrower}.`;
+    case 'missing':
+      return `  ${label}: not found on this computer, so it was not shared. Readers will see it as unavailable.`;
+    case 'failed':
+      return `  ${label}: could not be shared: ${ref.message ?? 'unknown error'}`;
+  }
+}
+
+async function loadLocalReference(kind: 'model' | 'sketch', id: string): Promise<Record<string, unknown> | null> {
+  if (kind === 'sketch') return loadLocalSketch(id);
+  const stored = await getSubsystemModel(id);
+  return stored ? toPortableModel(stored as unknown as Record<string, unknown>) : null;
+}
+
+async function shareTopicCommand(
+  input: string,
+  options: { org?: string; public?: boolean; references?: boolean },
+): Promise<void> {
   if (options.org && options.public) {
     process.stderr.write('Use either --org or --public, not both.\n');
     process.exit(2);
@@ -136,7 +173,25 @@ async function shareTopicCommand(input: string, options: { org?: string; public?
   const config = await loadTopicShareConfig();
   const store = new TopicStore();
   const org = options.public ? null : options.org;
-  reportShareResult(id, await shareTopic(id, { config, getTopic: (topicId) => store.getTopic(topicId) }, { org }));
+  const result = await shareTopic(id, { config, getTopic: (topicId) => store.getTopic(topicId) }, { org });
+
+  // The topic is shared first so its references can follow the visibility it ended up with.
+  const local = result.status === 'shared' ? await store.getTopic(id) : null;
+  if (result.status === 'shared' && local) {
+    const count = topicDocumentReferences(local).length;
+    if (count && options.references === false) {
+      process.stderr.write(
+        `Skipped ${count} referenced model${count === 1 ? '' : 's'} or sketch${count === 1 ? '' : 'es'} (--no-references). Readers can open only those already shared.\n`,
+      );
+    } else if (count) {
+      const outcomes = await shareTopicReferences(local, result.org, { config, loadLocal: loadLocalReference });
+      process.stderr.write(`Referenced models and sketches:\n${outcomes.map((ref) => describeReference(ref, result.org)).join('\n')}\n`);
+    }
+    if ((local.references ?? []).some((ref) => ref.kind === 'topic')) {
+      process.stderr.write('Related topics are not shared along; share each one separately.\n');
+    }
+  }
+  reportShareResult(id, result);
 }
 
 async function unshareTopicCommand(input: string): Promise<void> {
@@ -167,7 +222,8 @@ export function createTopicCommand(): Command {
     .argument('<id-or-url>', 'Topic id or URL')
     .option('--org <org>', 'Make it private to active members of this GitHub organization')
     .option('--public', 'Make a topic that was private to an organization public again')
-    .action(async (input: string, options: { org?: string; public?: boolean }) => {
+    .option('--no-references', 'Do not also share the subsystem models and C4 sketches the topic references')
+    .action(async (input: string, options: { org?: string; public?: boolean; references?: boolean }) => {
       await shareTopicCommand(input, options);
     });
 
