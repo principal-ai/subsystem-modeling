@@ -112,6 +112,66 @@ describe('extractWranglerManifest', () => {
     expect(manifest.bindings[0]).toMatchObject({ to: 'cloudflare:worker:api', binding: 'API' });
   });
 
+  test('OpenBot: a Worker fronting a Container, reached through its Durable Object', () => {
+    const manifest = extractWranglerManifest(
+      `{
+        "name": "openbot",
+        "main": "src/index.ts",
+        // Postgres is external (DATABASE_URL, a secret).
+        "containers": [
+          { "class_name": "OpenBot", "image": "../../Dockerfile", "instance_type": "standard-1", "max_instances": 1 }
+        ],
+        "durable_objects": { "bindings": [{ "name": "OPENBOT", "class_name": "OpenBot" }] },
+        "vars": { "EMBEDDED_POSTGRES": "off" }
+      }`,
+      { file: 'deploy/cloudflare/wrangler.jsonc' },
+    );
+    expect(manifest.resources.map((r) => r.key)).toEqual([
+      'cloudflare:worker:openbot',
+      'cloudflare:container:openbot-openbot',
+    ]);
+    expect(manifest.resources[1]).toMatchObject({
+      label: 'OpenBot',
+      attributes: { image: '../../Dockerfile', instanceType: 'standard-1', maxInstances: '1' },
+      source: { pointer: '/containers/0' },
+    });
+    expect(manifest.bindings).toEqual([
+      {
+        from: 'cloudflare:worker:openbot',
+        to: 'cloudflare:container:openbot-openbot',
+        binding: 'OPENBOT',
+        source: {
+          tool: 'wrangler',
+          file: 'deploy/cloudflare/wrangler.jsonc',
+          pointer: '/durable_objects/bindings/0',
+        },
+      },
+    ]);
+    // Same-named Worker and Container stay distinct containers in the sketch.
+    const { nodes, edges } = infraToC4(manifest);
+    expect(nodes.map((n) => [n.id, n.containerKind, n.technology])).toEqual([
+      ['container:openbot', 'application', 'Cloudflare Worker'],
+      ['container:openbot-container', 'application', 'Cloudflare Container'],
+    ]);
+    expect(edges.map((e) => e.label)).toEqual(['env.OPENBOT']);
+  });
+
+  test('a named container keeps its name; a Durable Object of another Worker is not its path', () => {
+    const manifest = extractWranglerManifest(
+      {
+        name: 'web',
+        containers: [{ name: 'runner', class_name: 'Runner' }],
+        durable_objects: { bindings: [{ name: 'RUNNER', class_name: 'Runner', script_name: 'other' }] },
+      },
+      { file: 'wrangler.jsonc' },
+    );
+    expect(manifest.resources.map((r) => r.key)).toEqual([
+      'cloudflare:worker:web',
+      'cloudflare:container:runner',
+    ]);
+    expect(manifest.bindings).toEqual([]);
+  });
+
   test('a config with no Worker name declares nothing', () => {
     expect(extractWranglerManifest('{}', { file: 'wrangler.jsonc' })).toEqual({
       resources: [],

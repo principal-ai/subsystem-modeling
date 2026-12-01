@@ -52,10 +52,13 @@ const TECHNOLOGY: Record<string, string> = {
   'cloudflare:d1_database': 'Cloudflare D1',
   'cloudflare:kv_namespace': 'Cloudflare KV',
   'cloudflare:queue': 'Cloudflare Queue',
+  'cloudflare:container': 'Cloudflare Container',
+  // Not read from any config yet — here so a hand-declared resource reads well.
+  'neon:database': 'Neon Postgres',
 };
 
 /** Resource types that run code. Everything else is something code reads or writes. */
-const APPLICATION_TYPES = new Set(['worker']);
+const APPLICATION_TYPES = new Set(['worker', 'container']);
 
 /** Short suffix that keeps a store's id distinct from a same-named Worker. */
 const ID_SUFFIX: Record<string, string> = {
@@ -63,6 +66,8 @@ const ID_SUFFIX: Record<string, string> = {
   d1_database: 'd1',
   kv_namespace: 'kv',
   queue: 'queue',
+  container: 'container',
+  database: 'db',
 };
 
 function slug(text: string): string {

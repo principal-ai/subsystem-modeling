@@ -6,6 +6,14 @@
  * binding is the access path between them — named exactly as code names it
  * (`env.TOPIC_BLOBS`), which is what makes the binding a join to trail steps.
  *
+ * A `containers` entry is a second deployable unit: a Cloudflare Container the
+ * Worker starts and routes to through a Durable Object. The access path is the
+ * Durable Object binding of the same class, so that is the edge.
+ *
+ * Secrets are not in a wrangler config, so anything reached through one (an
+ * external Postgres behind `DATABASE_URL`, say) is not declared here and cannot
+ * be read from it.
+ *
  * Top-level config only. Named environments (`env.staging`) are not read yet.
  */
 
@@ -143,6 +151,53 @@ export function extractWranglerManifest(
       bindings.push({ from: workerKey, to: key, binding, source: source(pointer) });
     });
   }
+
+  // Containers. Wrangler names the application `<worker>-<class_name>`,
+  // lowercased with spaces dashed, unless the entry names it.
+  const durableBindings = isObject(root.durable_objects) ? root.durable_objects.bindings : undefined;
+  const containers = Array.isArray(root.containers) ? root.containers : [];
+  containers.forEach((entry, index) => {
+    if (!isObject(entry)) return;
+    const className = str(entry.class_name);
+    const name =
+      str(entry.name) ??
+      (className ? `${workerName}-${className}`.toLowerCase().replace(/ /g, '-') : undefined);
+    if (!name) return;
+    const pointer = `/containers/${index}`;
+    const key = infraResourceKey(PROVIDER, 'container', name);
+    const attributes: Record<string, string> = {};
+    const image = str(entry.image);
+    if (image) attributes.image = image;
+    const instanceType = str(entry.instance_type);
+    if (instanceType) attributes.instanceType = instanceType;
+    if (typeof entry.max_instances === 'number') {
+      attributes.maxInstances = String(entry.max_instances);
+    }
+    resources.push({
+      key,
+      provider: PROVIDER,
+      resourceType: 'container',
+      name,
+      label: className ?? name,
+      source: source(pointer),
+      ...(Object.keys(attributes).length > 0 ? { attributes } : {}),
+    });
+    if (!className || !Array.isArray(durableBindings)) return;
+    durableBindings.forEach((durable, durableIndex) => {
+      if (!isObject(durable) || str(durable.class_name) !== className) return;
+      // A binding with `script_name` reaches a class another Worker defines.
+      const script = str(durable.script_name);
+      if (script && script !== workerName) return;
+      const binding = str(durable.name);
+      if (!binding) return;
+      bindings.push({
+        from: workerKey,
+        to: key,
+        binding,
+        source: source(`/durable_objects/bindings/${durableIndex}`),
+      });
+    });
+  });
 
   return { resources, bindings };
 }
