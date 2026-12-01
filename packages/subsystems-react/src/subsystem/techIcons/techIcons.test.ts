@@ -40,6 +40,7 @@ describe('technologyBrand', () => {
   test('a provider is matched by exact id, and is not a technology', () => {
     expect(providerBrand('cloudflare')?.name).toBe('Cloudflare');
     expect(providerBrand('Cloudflare')?.name).toBe('Cloudflare');
+    expect(providerBrand('neon')?.name).toBe('Neon');
     expect(providerBrand('aws')).toBeUndefined();
     expect(providerBrand(undefined)).toBeUndefined();
     // A container built for Workers still gets no technology mark: the

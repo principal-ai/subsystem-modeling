@@ -13,6 +13,7 @@
 
 import { bunSvg } from './bun';
 import { cloudflareSvg } from './cloudflare';
+import { neonSvg } from './neon';
 import { nodeSvg } from './node';
 import { reactSvg } from './react';
 
@@ -86,6 +87,13 @@ export const PROVIDER_BRANDS: readonly ProviderBrand[] = [
     source: 'https://www.cloudflare.com/img/logo-web-badges/cf-logo-on-white-bg.svg',
     svg: cloudflareSvg,
     color: '#f48220',
+  },
+  {
+    provider: 'neon',
+    name: 'Neon',
+    source: 'https://neon.com/brand/neon-logomark-dark-color.svg',
+    svg: neonSvg,
+    color: '#34d59a',
   },
 ];
 
