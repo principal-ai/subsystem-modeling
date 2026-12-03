@@ -296,3 +296,35 @@ describe("parseDeploymentObservation", () => {
 		});
 	});
 });
+
+describe("/api/deployments/providers", () => {
+	test("lists what can be connected, with nothing connected and no token in sight", async () => {
+		const res = await call("/api/deployments/providers");
+		expect(res.status).toBe(200);
+		const body = (await res.json()) as {
+			providers: Array<{ provider: string; connected: boolean }>;
+			setup: Record<string, { tokenUrl: string }>;
+		};
+		expect(body.providers).toEqual([{ provider: "cloudflare", connected: false }]);
+		expect(body.setup["cloudflare"]!.tokenUrl).toStartWith("https://dash.cloudflare.com/");
+	});
+
+	test("refuses a malformed token and an unknown provider without storing anything", async () => {
+		const bad = await send("PUT", "/api/deployments/providers/cloudflare", { token: "not a token" });
+		expect(bad.status).toBe(400);
+		expect((await send("PUT", "/api/deployments/providers/aws", { token: "x" })).status).toBe(404);
+		const after = (await (await call("/api/deployments/providers")).json()) as {
+			providers: Array<{ connected: boolean }>;
+		};
+		expect(after.providers[0]!.connected).toBe(false);
+	});
+
+	test("a check with nothing connected is a 409, and needs keys", async () => {
+		expect((await send("POST", "/api/deployments/check", {})).status).toBe(400);
+		const res = await send("POST", "/api/deployments/check", {
+			resourceKeys: ["cloudflare:worker:api"],
+		});
+		expect(res.status).toBe(409);
+		expect(((await res.json()) as { error: string }).error).toContain("not connected");
+	});
+});

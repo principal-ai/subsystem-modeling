@@ -587,6 +587,49 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				method: "GET",
 				path: "/api/deployments/observations",
 				summary:
+			{
+				method: "GET",
+				path: "/api/deployments/providers",
+				summary:
+					"Which providers Studio can check live, whether each is connected, and where a person creates the credential. Never returns a token.",
+				response:
+					"{ ok: true, providers: Array<{ provider, connected, account?, accountId?, connectedAt?, checkedAt?, error? }>, setup }",
+			},
+			{
+				method: "PUT",
+				path: "/api/deployments/providers/:provider",
+				summary:
+					"Connect a provider. The token is verified, then stored in the OS keychain; it is write-only and no route reads it back. Only cloudflare is supported.",
+				parameters: { provider: "Provider id: cloudflare." },
+				body: {
+					token: "string (required): a read-only API token (Account · Workers Scripts · Read).",
+					accountId:
+						"string (optional): needed when the token sees several accounts or cannot list them.",
+				},
+				response: "{ ok: true, provider }",
+				errors: {
+					"400":
+						"Token rejected, lacks Workers read access, or sees several accounts (then the body carries accounts to choose from).",
+					"404": "Unsupported provider.",
+				},
+			},
+			{
+				method: "DELETE",
+				path: "/api/deployments/providers/:provider",
+				summary: "Disconnect a provider: remove its token from the keychain. Observations are kept.",
+				parameters: { provider: "Provider id: cloudflare." },
+				response: "{ ok: true }",
+				errors: { "404": "Unsupported provider." },
+			},
+			{
+				method: "POST",
+				path: "/api/deployments/check",
+				summary:
+					"Look at the named resources on their provider now and record what was seen as observations. Cloudflare Workers only; other resource types come back in skipped.",
+				body: { resourceKeys: "string[] (required): e.g. cloudflare:worker:my-worker." },
+				response: "{ ok, error?, observations, skipped: Array<{ resourceKey, reason }> }",
+				errors: { "400": "Missing resourceKeys.", "409": "Provider not connected, or the check failed." },
+			},
 					"Read live-deployment observations, keyed by resource. These decide whether a container's provider badge shows as deployed and where its links go.",
 				query: { key: "string (optional, repeatable): resource key, e.g. cloudflare:worker:my-worker. Omit for all." },
 				response: "{ ok: true, observations }",

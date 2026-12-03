@@ -30,11 +30,12 @@ const STATUSES: readonly InfraDeploymentStatus[] = ["deployed", "not-found", "un
  * `PRINCIPAL_DEPLOYMENTS_HOME` overrides the real `~/.principal`, so tests
  * redirect writes to a tmpdir (read at call time).
  */
-function storeRoot(override?: string): string {
+export function deploymentsRoot(override?: string): string {
 	if (override) return override;
 	const env = process.env["PRINCIPAL_DEPLOYMENTS_HOME"]?.trim();
 	return env ? env : ROOT;
 }
+const storeRoot = deploymentsRoot;
 
 interface ObservationFile {
 	version: 1;

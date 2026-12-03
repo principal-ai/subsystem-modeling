@@ -2283,6 +2283,33 @@ export type StudioRequests = {
 		params: { resourceKeys: string[] };
 		response: { ok: boolean; observations: C4DeploymentObservation[] };
 	};
+	/** Providers the host can check live, and whether each is connected. */
+	getDeploymentProviders: {
+		params: Record<string, never>;
+		response: { ok: boolean; providers: DeploymentProviderStatus[] };
+	};
+	/**
+	 * Verify a provider token and store it in the OS keychain. The token is
+	 * never sent back. `accounts` comes back when one must be chosen.
+	 */
+	connectDeploymentProvider: {
+		params: { provider: string; token: string; accountId?: string };
+		response: {
+			ok: boolean;
+			error?: string;
+			provider?: DeploymentProviderStatus;
+			accounts?: Array<{ id: string; name: string }>;
+		};
+	};
+	disconnectDeploymentProvider: {
+		params: { provider: string };
+		response: { ok: boolean; error?: string };
+	};
+	/** Look at the named resources now; the result lands in the observation store. */
+	checkDeployments: {
+		params: { resourceKeys: string[] };
+		response: { ok: boolean; error?: string; checked: number };
+	};
 	deleteSubsystemModel: {
 		params: { graphId: string };
 		response: { ok: boolean; error?: string };
@@ -3239,4 +3266,15 @@ export type StudioMessages = {
 export interface StudioSchema {
 	requests: StudioRequests;
 	messages: StudioMessages;
+}
+
+/** What is safe to show about a provider connection. Never a token. */
+export interface DeploymentProviderStatus {
+	provider: string;
+	connected: boolean;
+	account?: string;
+	accountId?: string;
+	connectedAt?: string;
+	checkedAt?: string;
+	error?: string;
 }

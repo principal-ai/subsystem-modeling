@@ -75,6 +75,14 @@ import {
 } from "./c4-sketch-store";
 import { buildInfraSketch, type InfraSketchRepo } from "./infra-sketch";
 import {
+	PROVIDER_SETUP,
+	checkCloudflare,
+	connectCloudflare,
+	disconnectProvider,
+	isDeploymentProvider,
+	listProviderStatuses,
+} from "./deployment-providers";
+import {
 	deleteDeploymentObservation,
 	listDeploymentObservations,
 	putDeploymentObservations,
@@ -862,6 +870,43 @@ export async function handleSubsystemModelRequest(
 
 	// Deployment observations — what was seen running, keyed by resource. Kept
 	// apart from sketches and accepted elements: runtime state, not architecture.
+	if (path === "/api/deployments/providers" && method === "GET") {
+		return json({ ok: true, providers: await listProviderStatuses(), setup: PROVIDER_SETUP });
+	}
+	const providerMatch = path.match(/^\/api\/deployments\/providers\/([^/]+)$/);
+	if (providerMatch) {
+		const provider = decodeURIComponent(providerMatch[1]!);
+		if (!isDeploymentProvider(provider)) return error(`unsupported provider: ${provider}`, 404);
+		if (method === "PUT") {
+			// Write-only: the token goes to the OS keychain and no route returns it.
+			const body = (await parseBody(req)) as Record<string, unknown> | null;
+			if (!body) return error("Invalid JSON body");
+			const result = await connectCloudflare({
+				token: body["token"],
+				accountId: body["accountId"],
+			});
+			if (!result.ok) {
+				return json(
+					{ ok: false, error: result.error, ...(result.accounts ? { accounts: result.accounts } : {}) },
+					400,
+				);
+			}
+			return json({ ok: true, provider: result.status });
+		}
+		if (method === "DELETE") {
+			await disconnectProvider(provider);
+			return json({ ok: true });
+		}
+	}
+	if (path === "/api/deployments/check" && method === "POST") {
+		const body = (await parseBody(req)) as Record<string, unknown> | null;
+		const keys = body?.["resourceKeys"];
+		if (!Array.isArray(keys) || !keys.every((k) => typeof k === "string") || keys.length === 0) {
+			return error("resourceKeys must be a non-empty array of strings", 400);
+		}
+		const result = await checkCloudflare(keys as string[]);
+		return json(result, result.ok || result.observations.length > 0 ? 200 : 409);
+	}
 	if (path === "/api/deployments/observations") {
 		const keys = url.searchParams.getAll("key").map((k) => k.trim()).filter(Boolean);
 		if (method === "GET") {

@@ -67,6 +67,13 @@ import {
 	startC4SketchDirWatcher,
 } from "./c4-sketch-store";
 import { listDeploymentObservations } from "./deployment-observation-store";
+import {
+	checkCloudflare,
+	connectCloudflare,
+	disconnectProvider,
+	isDeploymentProvider,
+	listProviderStatuses,
+} from "./deployment-providers";
 import { mergeSubsystemModels, type MergeInputModel } from "./merge-submodel-models";
 import type { ModelProvenanceSnapshot } from "../shared/contract";
 import {
@@ -2761,6 +2768,38 @@ const requests: RequestHandlers = {
 				ok: true,
 				observations: await listDeploymentObservations(resourceKeys),
 			}),
+			getDeploymentProviders: async () => ({
+				ok: true,
+				providers: await listProviderStatuses(),
+			}),
+			connectDeploymentProvider: async ({ provider, token, accountId }) => {
+				if (!isDeploymentProvider(provider)) {
+					return { ok: false, error: `unsupported provider: ${provider}` };
+				}
+				const result = await connectCloudflare({ token, accountId });
+				return result.ok
+					? { ok: true, provider: result.status }
+					: {
+							ok: false,
+							error: result.error,
+							...(result.accounts ? { accounts: result.accounts } : {}),
+						};
+			},
+			disconnectDeploymentProvider: async ({ provider }) => {
+				if (!isDeploymentProvider(provider)) {
+					return { ok: false, error: `unsupported provider: ${provider}` };
+				}
+				await disconnectProvider(provider);
+				return { ok: true };
+			},
+			checkDeployments: async ({ resourceKeys }) => {
+				const result = await checkCloudflare(resourceKeys);
+				return {
+					ok: result.ok,
+					...(result.error ? { error: result.error } : {}),
+					checked: result.observations.length,
+				};
+			},
 			openC4Sketch: async ({ sketchId }) => {
 				const tabId = await openC4SketchTab(sketchId);
 				if (!tabId) return { ok: false, error: `unknown sketch: ${sketchId}` };

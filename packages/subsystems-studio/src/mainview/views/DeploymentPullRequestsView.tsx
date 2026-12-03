@@ -12,6 +12,7 @@ import { useTheme } from "@principal-ade/industry-theme";
 import { C4SketchView as SketchView } from "@principal-ai/subsystems-react";
 import { c4SketchChangeSubscribers, electrobun } from "../rpc";
 import { useContainerDeployments } from "../useContainerDeployments";
+import { useDeploymentProviders } from "../useDeploymentProviders";
 import { CenteredMessage } from "../ui";
 import type { C4Sketch, MergedPullRequestRepo } from "../../shared/contract";
 import { MergedPullRequestsView } from "./MergedPullRequestsView";
@@ -26,7 +27,8 @@ export function DeploymentPullRequestsView({
 }) {
 	const { theme } = useTheme();
 	const [sketch, setSketch] = useState<C4Sketch | null>(null);
-	const { deployments, onOpenExternal } = useContainerDeployments(sketch?.model);
+	const { deployments, onOpenExternal, resourceKeys, reload } = useContainerDeployments(sketch?.model);
+	const { providers, connectModal } = useDeploymentProviders(resourceKeys, reload);
 	const [localRepos, setLocalRepos] = useState<readonly MergedPullRequestRepo[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -107,6 +109,7 @@ export function DeploymentPullRequestsView({
 					persistKey={`deployment-prs-sketch-${sketch.id}`}
 					deployments={deployments}
 					onOpenExternal={onOpenExternal}
+				providers={providers}
 				/>
 			</div>
 			<div
@@ -122,6 +125,7 @@ export function DeploymentPullRequestsView({
 			>
 				<MergedPullRequestsView scope={scope} />
 			</div>
+			{connectModal}
 		</div>
 	);
 }

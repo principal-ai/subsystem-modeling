@@ -13,6 +13,7 @@ import { useTheme } from "@principal-ade/industry-theme";
 import { C4SketchView as SketchView } from "@principal-ai/subsystems-react";
 import { electrobun } from "../rpc";
 import { useContainerDeployments } from "../useContainerDeployments";
+import { useDeploymentProviders } from "../useDeploymentProviders";
 import { CenteredMessage } from "../ui";
 import type { C4Sketch } from "../../shared/contract";
 
@@ -32,7 +33,8 @@ export function C4SketchView({
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const { deployments, onOpenExternal } = useContainerDeployments(sketch?.model);
+	const { deployments, onOpenExternal, resourceKeys, reload } = useContainerDeployments(sketch?.model);
+	const { providers, connectModal } = useDeploymentProviders(resourceKeys, reload);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -109,6 +111,7 @@ export function C4SketchView({
 				persistKey={`c4-sketch-notes-${sketch.id}`}
 				deployments={deployments}
 				onOpenExternal={onOpenExternal}
+				providers={providers}
 				headerActions={
 					<>
 						<button
@@ -172,6 +175,7 @@ export function C4SketchView({
 					</>
 				}
 			/>
+			{connectModal}
 		</div>
 	);
 }

@@ -19,6 +19,10 @@ export interface ContainerDeployments {
 	/** Observations keyed by resource key; undefined until one is known. */
 	deployments: ReadonlyMap<string, C4DeploymentObservation> | undefined;
 	onOpenExternal: (request: C4OpenExternalRequest) => void;
+	/** The resource keys the model's containers are anchored to. */
+	resourceKeys: string[];
+	/** Re-read the observations now (after a check wrote new ones). */
+	reload: () => void;
 }
 
 /** The resource keys a model's containers are anchored to, sorted and unique. */
@@ -39,6 +43,9 @@ export function useContainerDeployments(
 	const [deployments, setDeployments] = useState<
 		ReadonlyMap<string, C4DeploymentObservation> | undefined
 	>(undefined);
+
+	const [reloadTick, setReloadTick] = useState(0);
+	const reload = useCallback(() => setReloadTick((tick) => tick + 1), []);
 
 	useEffect(() => {
 		if (!keyList) {
@@ -71,11 +78,11 @@ export function useContainerDeployments(
 			cancelled = true;
 			window.removeEventListener("focus", onFocus);
 		};
-	}, [keyList]);
+	}, [keyList, reloadTick]);
 
 	const onOpenExternal = useCallback((request: C4OpenExternalRequest) => {
 		void electrobun.rpc!.request.openExternal({ url: request.url });
 	}, []);
 
-	return { deployments, onOpenExternal };
+	return { deployments, onOpenExternal, resourceKeys: keys, reload };
 }
