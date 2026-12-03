@@ -17,6 +17,7 @@ import { useTheme } from '@principal-ade/industry-theme';
 import { SUBSYSTEM_MODEL_DESCRIPTION_MAX } from '@principal-ai/subsystems-core';
 import { C4Graph } from './C4Graph';
 import type { C4ConstructGraph, C4GraphProps } from './C4Graph';
+import type { C4ProviderControls } from './c4Deployment';
 import { C4ContainersPanel } from './C4ContainersPanel';
 import { ShareButton } from './ShareButton';
 import { DescriptionOverlay } from './DescriptionOverlay';
@@ -90,6 +91,8 @@ export interface C4ProjectionViewProps {
   deployments?: C4GraphProps['deployments'];
   /** Open a deployment link outside the app. Without it no links are drawn. */
   onOpenExternal?: C4GraphProps['onOpenExternal'];
+  /** Connect / re-check controls for the providers the containers are declared on. */
+  providers?: C4ProviderControls;
 }
 
 function parentIdsOf(model: C4Model): Map<string, string> {
@@ -235,6 +238,7 @@ export function C4ProjectionView({
   style,
   deployments,
   onOpenExternal,
+  providers,
 }: C4ProjectionViewProps) {
   const { theme } = useTheme();
   const [notesOpen, setNotesOpen] = useState(false);
@@ -667,6 +671,7 @@ export function C4ProjectionView({
                 onOpenAll={openAll}
                 onCloseAll={collapseAll}
                 deployments={deployments}
+                providers={providers}
               />
             )
           }

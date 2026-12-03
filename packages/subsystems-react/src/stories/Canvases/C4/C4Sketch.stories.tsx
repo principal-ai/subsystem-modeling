@@ -9,7 +9,7 @@ import {
   DEPLOYMENT_OBSERVATIONS,
   DEPLOYMENT_SKETCH,
 } from '../../../subsystem/__fixtures__/c4Deployments';
-import type { C4OpenExternalRequest } from '../../../subsystem/c4Deployment';
+import type { C4OpenExternalRequest, C4ProviderStatus } from '../../../subsystem/c4Deployment';
 import {
   CONTAINER_MATRIX_SKETCH,
   DESCRIPTION_BOUNDARY_SKETCH,
@@ -135,6 +135,40 @@ function DeploymentsDemo({ observed }: { observed: boolean }) {
  * checked, and a provider we hold no mark for. The story stands in for the
  * host: a click reports the request instead of opening a browser.
  */
+/**
+ * The connect flow as the views see it: a strip per declared provider, and a
+ * host that owns the credential. Here the "host" is a stand-in that flips to
+ * connected and supplies the observations.
+ */
+function ConnectDemo() {
+  const [status, setStatus] = React.useState<C4ProviderStatus>({ connected: false });
+  const check = () => {
+    setStatus((prev) => ({ ...prev, connected: true, account: 'Acme', checking: true }));
+    window.setTimeout(
+      () =>
+        setStatus({ connected: true, account: 'Acme', checkedAt: new Date().toISOString() }),
+      900,
+    );
+  };
+  return (
+    <div style={{ width: '100%', height: '100vh' }}>
+      <C4SketchView
+        sketch={DEPLOYMENT_SKETCH}
+        deployments={status.checkedAt ? DEPLOYMENT_OBSERVATIONS : undefined}
+        onOpenExternal={() => {}}
+        providers={{
+          status: new Map([['cloudflare', status]]),
+          onConnect: check,
+          onCheck: check,
+        }}
+      />
+    </div>
+  );
+}
+
+export const DeploymentsConnect: Story = {
+  render: () => <ConnectDemo />,
+};
 export const Deployments: Story = {
   render: () => <DeploymentsDemo observed />,
 };

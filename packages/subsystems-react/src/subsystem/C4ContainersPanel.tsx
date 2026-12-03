@@ -13,10 +13,11 @@
 
 import { useTheme } from '@principal-ade/industry-theme';
 import { ChevronRight, Component, Database, AppWindow } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { C4Component, C4Container, C4DeploymentObservation } from './c4';
-import { elementStanding } from './c4Deployment';
+import { elementStanding, formatCheckedAgo } from './c4Deployment';
+import type { C4ProviderControls, C4ProviderStatus } from './c4Deployment';
 import { nodeKindIcon, nodeStyle, nodeTechnology } from './C4NodeCard';
 import { TechMark, providerBrand, technologyBrand } from './techIcons';
 
@@ -49,6 +50,21 @@ export interface C4ContainersPanelProps {
    * running are grouped under the provider they run on.
    */
   deployments?: ReadonlyMap<string, C4DeploymentObservation>;
+  /**
+   * Connect / re-check controls, one strip per provider these containers are
+   * declared on. Omit and no strip is drawn.
+   */
+  providers?: C4ProviderControls;
+}
+
+/** The providers these containers are declared on, in first-seen order. */
+export function declaredProviders(containers: readonly C4ContainerListItem[]): string[] {
+  const seen = new Set<string>();
+  for (const item of containers) {
+    const provider = item.container.deployment?.provider;
+    if (provider) seen.add(provider);
+  }
+  return [...seen];
 }
 
 /**
@@ -116,6 +132,7 @@ export function C4ContainersPanel({
   onOpenAll,
   onCloseAll,
   deployments,
+  providers,
 }: C4ContainersPanelProps) {
   const { theme } = useTheme();
   const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
@@ -185,6 +202,13 @@ export function C4ContainersPanel({
           Close all
         </button>
       </div>
+      {providers &&
+        declaredProviders(containers).map((provider) => {
+          const status = providers.status.get(provider);
+          return status ? (
+            <ProviderStrip key={provider} provider={provider} status={status} controls={providers} />
+          ) : null;
+        })}
       <ul
         role="list"
         aria-label="Containers"
@@ -223,6 +247,105 @@ export function C4ContainersPanel({
  * The line above a group: the provider's mark and name for a deployed group,
  * or "Proposed". A settled group has none.
  */
+/**
+ * One provider's connection, above the list: connect when the host holds no
+ * credential, otherwise when it last looked and a way to look again.
+ */
+function ProviderStrip({
+  provider,
+  status,
+  controls,
+}: {
+  provider: string;
+  status: C4ProviderStatus;
+  controls: C4ProviderControls;
+}) {
+  const { theme } = useTheme();
+  const [hover, setHover] = useState(false);
+  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const brand = providerBrand(provider);
+  const name = brand?.name ?? provider;
+  const ago = formatCheckedAgo(status.checkedAt);
+  const detail = status.error
+    ? status.error
+    : !status.connected
+      ? 'Not connected'
+      : status.checking
+        ? 'Checking…'
+        : ago
+          ? `Checked ${ago}`
+          : 'Connected';
+  const action = status.connected ? controls.onCheck : controls.onConnect;
+  const actionLabel = status.connected ? 'Check now' : 'Connect';
+  return (
+    <div
+      data-provider-strip={provider}
+      data-provider-connected={status.connected}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '8px 12px',
+        borderBottom: `1px solid ${theme.colors.border}`,
+        flexShrink: 0,
+        fontFamily: theme.fonts.monospace,
+        fontSize: theme.fontSizes[0],
+      }}
+    >
+      {brand && <TechMark brand={brand} size={16} showTitle={false} />}
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <span style={{ color: theme.colors.text }}>
+          {name}
+          {status.connected && status.account ? (
+            <span style={{ color: muted }}> · {status.account}</span>
+          ) : null}
+        </span>
+        <span
+          title={detail}
+          style={{
+            color: status.error ? theme.colors.error : muted,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {detail}
+        </span>
+      </span>
+      {action && (
+        <button
+          type="button"
+          disabled={status.checking}
+          onClick={() => action(provider)}
+          onMouseEnter={() => setHover(true)}
+          onMouseLeave={() => setHover(false)}
+          onFocus={() => setHover(true)}
+          onBlur={() => setHover(false)}
+          aria-label={`${actionLabel}: ${name}`}
+          style={{
+            flexShrink: 0,
+            padding: '3px 10px',
+            borderRadius: 4,
+            border: `1px solid ${status.connected ? theme.colors.border : theme.colors.primary}`,
+            background:
+              hover && !status.checking
+                ? `color-mix(in srgb, ${status.connected ? 'currentColor' : theme.colors.primary} 14%, transparent)`
+                : 'transparent',
+            color: status.connected ? theme.colors.textSecondary : theme.colors.primary,
+            fontFamily: theme.fonts.monospace,
+            fontSize: theme.fontSizes[0],
+            cursor: status.checking ? 'default' : 'pointer',
+            opacity: status.checking ? 0.5 : 1,
+            transition: 'background 120ms ease',
+          }}
+        >
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function GroupHeading({ group }: { group: C4ContainerGroup }) {
   const { theme } = useTheme();
   const muted = theme.colors.textMuted ?? theme.colors.textSecondary;

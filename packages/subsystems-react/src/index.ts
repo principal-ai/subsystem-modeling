@@ -315,7 +315,11 @@ export type { C4ProjectionViewProps } from './subsystem/C4ProjectionView';
 export { C4SketchView } from './subsystem/C4SketchView';
 export type { C4SketchViewProps } from './subsystem/C4SketchView';
 export { ShareButton } from './subsystem/ShareButton';
-export { C4ContainersPanel, groupContainersByDeployment } from './subsystem/C4ContainersPanel';
+export {
+  C4ContainersPanel,
+  declaredProviders,
+  groupContainersByDeployment,
+} from './subsystem/C4ContainersPanel';
 export type {
   C4ContainerListItem,
   C4ContainersPanelProps,
@@ -351,6 +355,7 @@ export {
   C4DeploymentContext,
   elementDeployment,
   elementStanding,
+  formatCheckedAgo,
   resolveDeploymentView,
   safeExternalUrl,
   useC4Deployments,
@@ -361,6 +366,8 @@ export type {
   C4DeploymentPhase,
   C4DeploymentView,
   C4OpenExternalRequest,
+  C4ProviderControls,
+  C4ProviderStatus,
   C4Standing,
 } from './subsystem/c4Deployment';
 export { PROVIDER_BRANDS, providerBrand } from './subsystem/techIcons';

@@ -230,6 +230,67 @@ describe('groupContainersByDeployment', () => {
   });
 });
 
+describe('C4ContainersPanel provider strip', () => {
+  const worker: C4ContainerListItem = {
+    container: {
+      kind: 'container',
+      id: 'container:api',
+      label: 'api',
+      containerKind: 'application',
+      technology: 'Cloudflare Worker',
+      state: 'proposed',
+      deployment: {
+        resourceKey: 'cloudflare:worker:api',
+        provider: 'cloudflare',
+        resourceType: 'worker',
+        name: 'api',
+      },
+    },
+    open: false,
+    members: [],
+  };
+
+  test('offers Connect for a declared provider the host holds no credential for', () => {
+    const calls: string[] = [];
+    const view = renderPanel([worker], {
+      providers: {
+        status: new Map([['cloudflare', { connected: false }]]),
+        onConnect: (provider: string) => calls.push(provider),
+      },
+    });
+    const strip = view.container.querySelector('[data-provider-strip="cloudflare"]')!;
+    expect(strip.textContent).toContain('Not connected');
+    fireEvent.click(view.getByLabelText('Connect: Cloudflare'));
+    expect(calls).toEqual(['cloudflare']);
+  });
+
+  test('once connected it shows the account and re-checks instead', () => {
+    const calls: string[] = [];
+    const view = renderPanel([worker], {
+      providers: {
+        status: new Map([
+          ['cloudflare', { connected: true, account: 'Acme', checkedAt: new Date().toISOString() }],
+        ]),
+        onConnect: () => calls.push('connect'),
+        onCheck: (provider: string) => calls.push(`check:${provider}`),
+      },
+    });
+    const strip = view.container.querySelector('[data-provider-strip="cloudflare"]')!;
+    expect(strip.textContent).toContain('Acme');
+    expect(strip.textContent).toContain('Checked just now');
+    fireEvent.click(view.getByLabelText('Check now: Cloudflare'));
+    expect(calls).toEqual(['check:cloudflare']);
+  });
+
+  test('draws nothing for a provider the host cannot check, or with no controls', () => {
+    const none = renderPanel([worker]);
+    expect(none.container.querySelector('[data-provider-strip]')).toBeNull();
+    cleanup();
+    const unsupported = renderPanel([worker], { providers: { status: new Map() } });
+    expect(unsupported.container.querySelector('[data-provider-strip]')).toBeNull();
+  });
+});
+
 describe('C4ContainersPanel technology', () => {
   test('each row names its technology under the label', () => {
     const view = renderPanel(ITEMS);

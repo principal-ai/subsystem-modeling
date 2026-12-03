@@ -20,6 +20,7 @@ import type { C4Component, C4Container } from './c4';
 import { C4_SKETCH_DESCRIPTION_MAX } from './c4Sketch';
 import type { C4Sketch } from './c4Sketch';
 import type { C4GraphProps } from './C4Graph';
+import type { C4ProviderControls } from './c4Deployment';
 
 export interface C4SketchViewProps {
   sketch: C4Sketch;
@@ -41,6 +42,8 @@ export interface C4SketchViewProps {
   deployments?: C4GraphProps['deployments'];
   /** Open a deployment link outside the app. Without it no links are drawn. */
   onOpenExternal?: C4GraphProps['onOpenExternal'];
+  /** Connect / re-check controls for the providers the containers are declared on. */
+  providers?: C4ProviderControls;
 }
 
 export function C4SketchView({
@@ -53,6 +56,7 @@ export function C4SketchView({
   style,
   deployments,
   onOpenExternal,
+  providers,
 }: C4SketchViewProps) {
   const { theme } = useTheme();
   const [internalOpenIds, setInternalOpenIds] = useState<string[]>(() =>
@@ -255,6 +259,7 @@ export function C4SketchView({
               onOpenAll={openAll}
               onCloseAll={collapseAll}
               deployments={deployments}
+              providers={providers}
             />
           }
         >

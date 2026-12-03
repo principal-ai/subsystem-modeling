@@ -128,6 +128,49 @@ export interface C4DeploymentContextValue {
   onOpenExternal?: (request: C4OpenExternalRequest) => void;
 }
 
+/**
+ * Whether the host can look at a provider's account, and when it last did.
+ * Present only for providers the host knows how to check; a provider absent
+ * from the map gets no control at all.
+ */
+export interface C4ProviderStatus {
+  connected: boolean;
+  /** The account the credential resolved to, for the reader to recognise. */
+  account?: string;
+  /** A check is running now. */
+  checking?: boolean;
+  /** ISO time of the last completed check. */
+  checkedAt?: string;
+  /** Why the last check or connection failed, in a sentence. */
+  error?: string;
+}
+
+/**
+ * Provider controls for the containers list. The views never hold or ask for
+ * a credential: `onConnect` hands off to the host, which owns that flow.
+ */
+export interface C4ProviderControls {
+  /** Keyed by provider id (`cloudflare`). */
+  status: ReadonlyMap<string, C4ProviderStatus>;
+  /** Start the host's connect flow for a provider. */
+  onConnect?: (provider: string) => void;
+  /** Re-check the provider's resources now. */
+  onCheck?: (provider: string) => void;
+}
+
+/** "just now", "5m ago", "3h ago", "2d ago" — coarse on purpose. */
+export function formatCheckedAgo(checkedAt: string | undefined, now: number = Date.now()): string | undefined {
+  if (!checkedAt) return undefined;
+  const time = Date.parse(checkedAt);
+  if (Number.isNaN(time)) return undefined;
+  const minutes = Math.floor(Math.max(0, now - time) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
 const EMPTY: C4DeploymentContextValue = {};
 
 export const C4DeploymentContext = createContext<C4DeploymentContextValue>(EMPTY);
