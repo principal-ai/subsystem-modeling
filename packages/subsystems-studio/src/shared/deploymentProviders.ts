@@ -17,6 +17,8 @@ export interface ProviderSetup {
 	tokenUrl: string;
 	/** What to grant it, as the provider's own UI names it. */
 	permissions: string[];
+	/** A ready-made read-only template on the provider's token page, if any. */
+	template?: string;
 	/** What Studio does with it, in a sentence. */
 	reads: string;
 }
@@ -26,6 +28,7 @@ export const PROVIDER_SETUP: Record<DeploymentProvider, ProviderSetup> = {
 		name: "Cloudflare",
 		tokenUrl: "https://dash.cloudflare.com/profile/api-tokens",
 		permissions: ["Account · Workers Scripts · Read"],
+		template: "Read all resources",
 		reads: "Studio only reads: whether each declared Worker exists, its URL and its latest version.",
 	},
 };

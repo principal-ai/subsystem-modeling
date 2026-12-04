@@ -602,7 +602,7 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 					"Connect a provider. The token is verified, then stored in the OS keychain; it is write-only and no route reads it back. Only cloudflare is supported.",
 				parameters: { provider: "Provider id: cloudflare." },
 				body: {
-					token: "string (required): a read-only API token (Account · Workers Scripts · Read).",
+					token: "string (required): a read-only API token. The \"Read all resources\" template works; the minimum is Account · Workers Scripts · Read.",
 					accountId:
 						"string (optional): needed when the token sees several accounts or cannot list them.",
 				},
