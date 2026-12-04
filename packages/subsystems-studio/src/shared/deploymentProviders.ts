@@ -27,8 +27,15 @@ export const PROVIDER_SETUP: Record<DeploymentProvider, ProviderSetup> = {
 	cloudflare: {
 		name: "Cloudflare",
 		tokenUrl: "https://dash.cloudflare.com/profile/api-tokens",
-		permissions: ["Account · Workers Scripts · Read"],
+		permissions: [
+			"Workers Scripts · Read",
+			"Workers R2 Storage · Read",
+			"Workers KV Storage · Read",
+			"D1 · Read",
+			"Queues · Read",
+			"Containers · Read",
+		],
 		template: "Read all resources",
-		reads: "Studio only reads: whether each declared Worker exists, its URL and its latest version.",
+		reads: "Studio only reads: whether each declared Worker, bucket, database, namespace, queue and container exists, and a Worker's URL and latest version.",
 	},
 };

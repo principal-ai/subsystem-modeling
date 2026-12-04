@@ -103,7 +103,7 @@ export function ConnectProviderModal({
 					<span style={stepLabel}>1. Create a read-only token</span>
 					<p style={{ margin: "0 0 8px", color: muted, fontSize: theme.fontSizes[1] }}>
 						{setup.template
-							? `Quickest: the "${setup.template}" template. Narrowest: a custom token with only ${setup.permissions.join(", ")}.`
+							? `Quickest: the "${setup.template}" template. Narrowest: a custom token with read access to only what you declared (${setup.permissions.join(", ")}).`
 							: `Use a custom token with only: ${setup.permissions.join(", ")}.`}
 					</p>
 					<ModalButton icon={ExternalLink} onClick={onOpenTokenPage}>

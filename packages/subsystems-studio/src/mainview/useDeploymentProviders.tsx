@@ -94,7 +94,11 @@ export function useDeploymentProviders(
 		() =>
 			status
 				? { status, onConnect: (provider: string) => setConnecting(provider),
-						onCheck: (provider: string) => void check(provider), }
+						onCheck: (provider: string) => void check(provider),
+						onDisconnect: (provider: string) =>
+							void electrobun
+								.rpc!.request.disconnectDeploymentProvider({ provider })
+								.then(() => loadStatus()), }
 				: undefined,
 		[status, check],
 	);

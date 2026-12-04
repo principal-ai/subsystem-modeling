@@ -585,10 +585,6 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 			},
 			{
 				method: "GET",
-				path: "/api/deployments/observations",
-				summary:
-			{
-				method: "GET",
 				path: "/api/deployments/providers",
 				summary:
 					"Which providers Studio can check live, whether each is connected, and where a person creates the credential. Never returns a token.",
@@ -602,7 +598,7 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 					"Connect a provider. The token is verified, then stored in the OS keychain; it is write-only and no route reads it back. Only cloudflare is supported.",
 				parameters: { provider: "Provider id: cloudflare." },
 				body: {
-					token: "string (required): a read-only API token. The \"Read all resources\" template works; the minimum is Account · Workers Scripts · Read.",
+					token: "string (required): a read-only API token. The \"Read all resources\" template works; the minimum is read access to the resource types you declare, Workers Scripts at least.",
 					accountId:
 						"string (optional): needed when the token sees several accounts or cannot list them.",
 				},
@@ -625,11 +621,15 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				method: "POST",
 				path: "/api/deployments/check",
 				summary:
-					"Look at the named resources on their provider now and record what was seen as observations. Cloudflare Workers only; other resource types come back in skipped.",
+					"Look at the named resources on their provider now and record what was seen as observations. Cloudflare Workers (with custom domains), R2 buckets, D1 databases, KV namespaces, Queues and Containers; anything else comes back in skipped.",
 				body: { resourceKeys: "string[] (required): e.g. cloudflare:worker:my-worker." },
 				response: "{ ok, error?, observations, skipped: Array<{ resourceKey, reason }> }",
 				errors: { "400": "Missing resourceKeys.", "409": "Provider not connected, or the check failed." },
 			},
+			{
+				method: "GET",
+				path: "/api/deployments/observations",
+				summary:
 					"Read live-deployment observations, keyed by resource. These decide whether a container's provider badge shows as deployed and where its links go.",
 				query: { key: "string (optional, repeatable): resource key, e.g. cloudflare:worker:my-worker. Omit for all." },
 				response: "{ ok: true, observations }",
