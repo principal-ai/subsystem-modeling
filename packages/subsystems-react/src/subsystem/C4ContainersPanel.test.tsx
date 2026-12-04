@@ -282,6 +282,24 @@ describe('C4ContainersPanel provider strip', () => {
     expect(calls).toEqual(['check:cloudflare']);
   });
 
+  test('disconnect takes two clicks and is only offered when connected', () => {
+    const calls: string[] = [];
+    const controls = (connected: boolean) => ({
+      providers: {
+        status: new Map([['cloudflare', { connected }]]),
+        onDisconnect: (provider: string) => calls.push(provider),
+      },
+    });
+    const off = renderPanel([worker], controls(false));
+    expect(off.queryByLabelText('Disconnect: Cloudflare')).toBeNull();
+    cleanup();
+    const view = renderPanel([worker], controls(true));
+    fireEvent.click(view.getByLabelText('Disconnect: Cloudflare'));
+    expect(calls).toEqual([]);
+    fireEvent.click(view.getByLabelText('Confirm disconnect: Cloudflare'));
+    expect(calls).toEqual(['cloudflare']);
+  });
+
   test('draws nothing for a provider the host cannot check, or with no controls', () => {
     const none = renderPanel([worker]);
     expect(none.container.querySelector('[data-provider-strip]')).toBeNull();

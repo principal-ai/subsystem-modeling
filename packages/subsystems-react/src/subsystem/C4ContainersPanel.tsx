@@ -12,8 +12,8 @@
  */
 
 import { useTheme } from '@principal-ade/industry-theme';
-import { ChevronRight, Component, Database, AppWindow } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { ChevronRight, Component, Database, AppWindow, Unplug } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { C4Component, C4Container, C4DeploymentObservation } from './c4';
 import { elementStanding, formatCheckedAgo } from './c4Deployment';
@@ -277,6 +277,15 @@ function ProviderStrip({
           : 'Connected';
   const action = status.connected ? controls.onCheck : controls.onConnect;
   const actionLabel = status.connected ? 'Check now' : 'Connect';
+  // Disconnecting throws the credential away, so it takes two clicks: the
+  // first arms the button, and it disarms by itself if left alone.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+  const onDisconnect = status.connected ? controls.onDisconnect : undefined;
   return (
     <div
       data-provider-strip={provider}
@@ -312,6 +321,36 @@ function ProviderStrip({
           {detail}
         </span>
       </span>
+      {onDisconnect && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!armed) return setArmed(true);
+            setArmed(false);
+            onDisconnect(provider);
+          }}
+          onBlur={() => setArmed(false)}
+          aria-label={armed ? `Confirm disconnect: ${name}` : `Disconnect: ${name}`}
+          title={armed ? 'Click again to remove the stored token' : `Disconnect ${name}`}
+          style={{
+            flexShrink: 0,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            padding: armed ? '3px 8px' : 3,
+            borderRadius: 4,
+            border: `1px solid ${armed ? theme.colors.error : 'transparent'}`,
+            background: 'transparent',
+            color: armed ? theme.colors.error : muted,
+            fontFamily: theme.fonts.monospace,
+            fontSize: theme.fontSizes[0],
+            cursor: 'pointer',
+          }}
+        >
+          <Unplug size={13} aria-hidden="true" />
+          {armed ? 'Remove?' : null}
+        </button>
+      )}
       {action && (
         <button
           type="button"

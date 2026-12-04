@@ -156,6 +156,8 @@ export interface C4ProviderControls {
   onConnect?: (provider: string) => void;
   /** Re-check the provider's resources now. */
   onCheck?: (provider: string) => void;
+  /** Forget the provider's credential. The strip asks once before calling. */
+  onDisconnect?: (provider: string) => void;
 }
 
 /** "just now", "5m ago", "3h ago", "2d ago" — coarse on purpose. */

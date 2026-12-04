@@ -160,6 +160,7 @@ function ConnectDemo() {
           status: new Map([['cloudflare', status]]),
           onConnect: check,
           onCheck: check,
+          onDisconnect: () => setStatus({ connected: false }),
         }}
       />
     </div>
