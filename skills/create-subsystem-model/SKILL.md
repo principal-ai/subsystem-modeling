@@ -287,6 +287,39 @@ hand-author `declaration` (`kind: "custom_entity"` + `attributes` as ordered
 group by `process` / `module` / `layer` and participate in trail steps
 exactly like code nodes.
 
+### `status` — planned work on the model
+
+When the model describes a plan, not only what exists, mark what the plan
+touches with `status` on the component (absent means built):
+
+- `"proposed-add"` — not built yet. Keep the **real** `construct` (`function`,
+  `store`, `custom_entity` with its real `entityKind`, …), `role` and
+  `declaration`, so the card draws as the thing it will be. Set `file` (and
+  `symbol`) to where it is meant to live; `file` may be `""` if undecided.
+  Verification skips it.
+- `"proposed-change"` — built, and the plan alters it. Still verified.
+- `"proposed-remove"` — built, and the plan deletes it. Still verified.
+
+Do **not** author planned code as `custom_entity` with an `entityKind` like
+"Proposed function" — that loses the construct, its icon and its badges.
+
+Trail steps follow their ends: a step into or out of a `proposed-add`
+component is itself a proposed addition (not verified, and a `calls` step
+needs no `site`), and a step touching a `proposed-remove` component is a
+proposed removal. Set `status` on a step only for a new or cut seam between
+two components that are otherwise unchanged. Say what the plan does in the
+step's `annotation`.
+
+```jsonc
+{ "alias": "index-trail", "name": "indexTrail", "construct": "function",
+  "status": "proposed-add",
+  "file": "src/worker/search.ts", "symbol": "indexTrail",
+  "purl": "pkg:github/owner/repo#src/worker/search.ts",
+  "purpose": "Turns a trail into a flat search record when it is written." }
+```
+
+Drop `status` once the code lands, and delete components the plan removed.
+
 ### `store` — a retained-state declaration
 
 Use `store` for **state that outlives a single call** — the thing a function
