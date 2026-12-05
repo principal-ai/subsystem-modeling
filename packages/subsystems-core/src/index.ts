@@ -24,8 +24,9 @@ export { formatTopicReferenceLink, parseTopicReferenceLink } from './storage/top
 export { toSharedTopic } from './storage/topic-share';
 export type { SharedTopic, SharedTopicAsset, SharedTopicProjection, SharedTopicReference } from './storage/topic-share';
 
-// Infrastructure-as-code read side: what wrangler / terraform declare, and the
-// shape a live-deployment observation takes. Pure — text and JSON in.
+// Infrastructure-as-code read side: what wrangler / terraform declare, the
+// shape a live-deployment observation takes, and the checks that produce one
+// from a credential the caller supplies. Browser-safe — no Node built-ins.
 export * from './infra';
 
 // Cross-field validation (the rules the JSON Schema can't express). Structural

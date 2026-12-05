@@ -8,11 +8,11 @@
  *     commit. No credentials, always available, verifiable like source.
  *   - **Deployed** ({@link InfraDeploymentObservation}) is an observation of
  *     the live account. It needs credentials, carries a timestamp, and goes
- *     stale. Nothing here fetches one; the tooling that does is separate and
- *     only has to produce this shape.
+ *     stale. `./observe` produces them from a credential its caller supplies;
+ *     any other tooling only has to produce this shape.
  *
- * Everything in this folder is pure and browser-safe: extractors take text or
- * parsed JSON, never a path.
+ * Everything in this folder is browser-safe: extractors take text or parsed
+ * JSON, never a path, and the checks reach the network only through `fetch`.
  */
 
 /** The tool whose file declared a resource. */

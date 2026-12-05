@@ -1,5 +1,7 @@
 /**
- * Infrastructure-as-code read side. Pure and browser-safe.
+ * Infrastructure-as-code read side. Browser-safe. Everything is pure except
+ * `./observe`, which asks a provider's API what is running, with a credential
+ * the caller supplies.
  */
 
 export { infraResourceKey, mergeInfraManifests } from './types';
@@ -19,3 +21,16 @@ export { extractTerraformManifest, terraformStateObservations } from './terrafor
 export type { ExtractTerraformOptions } from './terraform';
 export { infraContainerId, infraDeploymentRef, infraToC4 } from './c4';
 export type { InfraC4Container, InfraC4Deployment, InfraC4Edge } from './c4';
+export {
+  CLOUDFLARE_OBSERVED_TYPES,
+  observeCloudflare,
+  parseWranglerAuthToken,
+  resolveCloudflareAccount,
+  withoutUnknownOverwrites,
+} from './observe';
+export type {
+  CloudflareAccess,
+  CloudflareAccountResult,
+  InfraObserveDeps,
+  InfraObserveResult,
+} from './observe';
