@@ -65,6 +65,7 @@ export function DescriptionPreview({
           theme={theme}
           disableScroll={true}
           disableBasePadding
+          transparentBackground
           enableKeyboardScrolling={false}
           autoFocusOnVisible={false}
         />

@@ -742,6 +742,7 @@ function TrailFlow({
                       theme={theme}
                       disableScroll={true}
                       disableBasePadding
+                      transparentBackground
                       enableKeyboardScrolling={false}
                       autoFocusOnVisible={false}
                     />
