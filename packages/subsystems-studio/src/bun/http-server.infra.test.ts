@@ -305,7 +305,10 @@ describe("/api/deployments/providers", () => {
 			providers: Array<{ provider: string; connected: boolean }>;
 			setup: Record<string, { tokenUrl: string }>;
 		};
-		expect(body.providers).toEqual([{ provider: "cloudflare", connected: false }]);
+		expect(body.providers).toEqual([
+			{ provider: "cloudflare", connected: false },
+			{ provider: "neon", connected: false },
+		]);
 		expect(body.setup["cloudflare"]!.tokenUrl).toStartWith("https://dash.cloudflare.com/");
 	});
 
