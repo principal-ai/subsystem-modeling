@@ -53,6 +53,8 @@ function emptyReport(
 			anchorsExact: 0,
 			graphifyConfirmed: 0,
 			externalsSkipped: 0,
+			proposedSkipped: 0,
+			stepsProposed: 0,
 			missingFiles: 0,
 			missingSymbols: 0,
 			trailFailures: 0,

@@ -62,6 +62,7 @@ function audit(): SubsystemModelAuditReport {
 			components: 0, filesVerified: 0, symbolsVerified: 0, declarationsFresh: 0,
 			constructsMatched: 0, signaturesMatched: 0, anchorsExact: 0, graphifyConfirmed: 0,
 			externalsSkipped: 0, missingFiles: 0, missingSymbols: 0, trailFailures: 0,
+			proposedSkipped: 0, stepsProposed: 0,
 			stepsUnconfirmed: 0, stepsStale: 0, stepsVerified: 0, staleDeclarations: 0,
 			constructMismatches: 0, signatureMismatches: 0, weakAnchors: 0, unresolved: 0,
 			ok: 0, modulesClaimed: 0, moduleFileOk: 0, moduleFileMismatch: 0,

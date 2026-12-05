@@ -13,6 +13,8 @@ import { join } from "node:path";
 import {
 	deriveGraphEdges,
 	SUBSYSTEM_MODEL_DESCRIPTION_MAX,
+	isUnbuiltComponent,
+	isUnbuiltStep,
 } from "@principal-ai/subsystems-core";
 import { resolveRepoRootFromAlexandria } from "./alexandria";
 import { capturePurlCommits } from "./purl-commits";
@@ -532,6 +534,9 @@ export async function verifyModelFiles(
 			declarationsAuthored++;
 		}
 		if (!c.file) continue;
+		// Proposed for addition: `file` is where the code is meant to live, so
+		// there is nothing on disk to find yet.
+		if (isUnbuiltComponent(c)) continue;
 		const root = resolveRepoRootForComponent(c.purl);
 		if (!root) {
 			unresolvedCount++;
@@ -560,6 +565,10 @@ export async function verifyModelFiles(
 			if (!Array.isArray(tl.steps)) continue;
 			for (let i = 0; i < tl.steps.length; i++) {
 				const step = tl.steps[i];
+				// A proposed addition (its own status, or an end that is not built)
+				// is a seam that is not in the code yet: no span is owed and there
+				// is no line to check.
+				if (isUnbuiltStep(step, componentByAlias)) continue;
 				// Step spans are authored, not derived: count what the model
 				// carries so create surfaces the expected-to-fill gap.
 				if (step.span) stepsWithSpan++;

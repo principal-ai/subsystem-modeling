@@ -315,6 +315,43 @@ describe("verifyModelFiles", () => {
 		expect(result.missing).toEqual([{ componentAlias: "m1", file: "nope.ts" }]);
 	});
 });
+describe("verifyModelFiles proposals", () => {
+	test("skips a component proposed for addition and the steps that touch it", async () => {
+		const step = (from: string, to: string, file: string, startLine: number) => ({
+			from, to, mechanism: "uses" as const, file, purl: "pkg:github/a/repo-a", symbol: from,
+			span: { startLine, endLine: startLine, contentHash: "h" },
+		});
+		const result = await verifyModelFiles({
+			components: [
+				{ alias: "built", name: "A", construct: "function", file: "exists.ts", purl: "pkg:github/a/repo-a" },
+				// Not built: its file is where it is meant to live, and is not on disk.
+				{ alias: "planned", name: "P", construct: "function", file: "not-written-yet.ts", purl: "pkg:github/a/repo-a", status: "proposed-add" },
+				// Proposed for removal is still built, so a missing file is still a finding.
+				{ alias: "going", name: "G", construct: "function", file: "nope.ts", purl: "pkg:github/a/repo-a", status: "proposed-remove" },
+			],
+			trails: [
+				{
+					id: "t",
+					title: "t",
+					steps: [
+						// Into the planned component: no line to check, even an impossible one.
+						step("built", "planned", "exists.ts", 99999),
+						// An explicitly proposed seam between built components.
+						{ ...step("built", "built", "exists.ts", 99999), status: "proposed-add" as const },
+						// A built seam is still checked.
+						step("built", "going", "exists.ts", 99999),
+					],
+				},
+			],
+		});
+
+		expect(result.verifiedCount).toBe(1);
+		expect(result.missing).toEqual([{ componentAlias: "going", file: "nope.ts" }]);
+		expect(result.trailsFailed.map((f) => f.to)).toEqual(["going"]);
+		expect(result.stepsWithSpan).toBe(1);
+	});
+});
+
 describe("verifyModelFiles symbol pass", () => {
 	test("no longer text-checks symbols (graphify owns that)", async () => {
 		const result = await verifyModelFiles({
