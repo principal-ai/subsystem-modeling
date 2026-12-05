@@ -12,8 +12,9 @@
  * Fetch-only and browser-safe. The token travels only in the Authorization
  * header of requests to the provider's API, and never appears in a result.
  *
- * Cloudflare only: Workers, R2, D1, KV, Queues and Containers. A resource type
- * with no lookup is reported as skipped rather than guessed at.
+ * Cloudflare (Workers, R2, D1, KV, Queues and Containers) and Neon (projects
+ * and their databases). A resource type with no lookup is reported as skipped
+ * rather than guessed at.
  */
 
 import type { InfraDeploymentObservation } from './types';
@@ -336,59 +337,33 @@ export interface InfraObserveResult {
 }
 
 /**
- * Look at the named Cloudflare resources and say what was seen.
- *
- * Three outcomes per resource, kept apart on purpose:
- *   - it is there → `deployed`, with whatever address and dashboard page it has;
- *   - Cloudflare says it does not exist → `not-found`;
- *   - the question could not be asked (auth, network) → `unknown`.
- *
- * Failures are per resource: a token that cannot read R2 still gets the
- * Workers checked, and the R2 failure is reported in `failure`. Keys for other
- * providers are ignored.
+ * Run one provider's lookups over the keys that are its own. Keys for other
+ * providers are ignored; a type with no lookup is skipped, with the reason.
  */
-export async function observeCloudflare(
+async function runChecks<C>(
+  provider: string,
+  source: string,
   resourceKeys: readonly string[],
-  access: CloudflareAccess,
-  deps: InfraObserveDeps = {},
+  checks: Record<string, (identifier: string, ctx: C) => Promise<Seen>>,
+  ctx: C,
+  now: () => Date,
 ): Promise<InfraObserveResult> {
-  const doFetch = deps.fetch ?? fetch;
-  const now = deps.now ?? (() => new Date());
-  const { token, accountId } = access;
-
   const skipped: InfraObserveResult['skipped'] = [];
   const targets: Array<{ key: string; resourceType: string; identifier: string }> = [];
   for (const key of new Set(resourceKeys)) {
     const parsed = parseKey(key);
-    if (!parsed || parsed.provider !== 'cloudflare') continue;
-    if (CHECKS[parsed.resourceType]) targets.push({ key, ...parsed });
+    if (!parsed || parsed.provider !== provider) continue;
+    if (Object.prototype.hasOwnProperty.call(checks, parsed.resourceType)) targets.push({ key, ...parsed });
     else skipped.push({ resourceKey: key, reason: `${parsed.resourceType} is not checked yet` });
   }
 
   const observedAt = now().toISOString();
-  const source = 'cloudflare-api';
-  let subdomain: Promise<string | undefined> | undefined;
-  const ctx: CheckContext = {
-    accountId,
-    get: (path) => cloudflareGet(path, token, doFetch),
-    workersSubdomain: () => {
-      subdomain ??= cloudflareGet<{ subdomain?: string }>(
-        `/accounts/${accountId}/workers/subdomain`,
-        token,
-        doFetch,
-      ).then((sub) =>
-        sub.ok && typeof sub.result?.subdomain === 'string' ? sub.result.subdomain : undefined,
-      );
-      return subdomain;
-    },
-  };
-
   const observations: InfraDeploymentObservation[] = [];
   const failures = new Set<string>();
   for (const { key, resourceType, identifier } of targets) {
     let seen: Seen;
     try {
-      seen = await CHECKS[resourceType]!(identifier, ctx);
+      seen = await checks[resourceType]!(identifier, ctx);
     } catch {
       seen = { state: 'unknown', reason: `could not check ${resourceType}` };
     }
@@ -409,6 +384,46 @@ export async function observeCloudflare(
     skipped,
     ...(failures.size > 0 ? { failure: [...failures].join('; ') } : {}),
   };
+}
+
+/**
+ * Look at the named Cloudflare resources and say what was seen.
+ *
+ * Three outcomes per resource, kept apart on purpose:
+ *   - it is there → `deployed`, with whatever address and dashboard page it has;
+ *   - Cloudflare says it does not exist → `not-found`;
+ *   - the question could not be asked (auth, network) → `unknown`.
+ *
+ * Failures are per resource: a token that cannot read R2 still gets the
+ * Workers checked, and the R2 failure is reported in `failure`. Keys for other
+ * providers are ignored.
+ */
+export async function observeCloudflare(
+  resourceKeys: readonly string[],
+  access: CloudflareAccess,
+  deps: InfraObserveDeps = {},
+): Promise<InfraObserveResult> {
+  const doFetch = deps.fetch ?? fetch;
+  const now = deps.now ?? (() => new Date());
+  const { token, accountId } = access;
+
+  let subdomain: Promise<string | undefined> | undefined;
+  const ctx: CheckContext = {
+    accountId,
+    get: (path) => cloudflareGet(path, token, doFetch),
+    workersSubdomain: () => {
+      subdomain ??= cloudflareGet<{ subdomain?: string }>(
+        `/accounts/${accountId}/workers/subdomain`,
+        token,
+        doFetch,
+      ).then((sub) =>
+        sub.ok && typeof sub.result?.subdomain === 'string' ? sub.result.subdomain : undefined,
+      );
+      return subdomain;
+    },
+  };
+
+  return runChecks('cloudflare', 'cloudflare-api', resourceKeys, CHECKS, ctx, now);
 }
 
 /**
@@ -448,4 +463,279 @@ export function parseWranglerAuthToken(
   // A header value: refuse anything that could not have been a token.
   if (typeof token !== 'string' || !/^[\x21-\x7e]{20,4096}$/.test(token)) return null;
   return { token, type };
+}
+
+// ── Neon ─────────────────────────────────────────────────────────────────────
+
+const NEON_API = 'https://console.neon.tech/api/v2';
+const NEON_ORG_ID_SHAPE = /^[a-z0-9-]{1,60}$/;
+/** How many projects are opened to look for a database known only by name. */
+const NEON_PROJECTS_SEARCHED = 20;
+
+/** A credential for Neon: an API key, and the organization it is used in. */
+export interface NeonAccess {
+  /** A personal, organization or project-scoped API key; sent as a Bearer token. */
+  token: string;
+  /** Needed with a personal key whose owner belongs to an organization. */
+  orgId?: string;
+}
+
+type NeonResult<T> =
+  | { ok: true; result: T }
+  | { ok: false; status: number; message: string };
+
+/** One read against the Neon API. Failures come back as values. */
+async function neonGet<T>(path: string, token: string, doFetch: typeof fetch): Promise<NeonResult<T>> {
+  let response: Response;
+  try {
+    response = await doFetch(`${NEON_API}${path}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, status: 0, message: 'could not reach the Neon API' };
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return { ok: false, status: response.status, message: `Neon answered ${response.status}` };
+  }
+  if (response.ok) return { ok: true, result: body as T };
+  return {
+    ok: false,
+    status: response.status,
+    message:
+      isRecord(body) && typeof body['message'] === 'string' && body['message']
+        ? body['message']
+        : `Neon answered ${response.status}`,
+  };
+}
+
+export type NeonAccountResult =
+  | { ok: true; orgId?: string; account?: string }
+  | {
+      ok: false;
+      error: string;
+      /** Set when the key's owner is in several organizations and one must be chosen. */
+      accounts?: Array<{ id: string; name: string }>;
+    };
+
+/**
+ * Prove a Neon API key can do the job — list projects — and work out which
+ * organization it is used in. A personal key whose owner belongs to
+ * organizations has to name one; an organization or project key carries its
+ * own.
+ */
+export async function resolveNeonAccount(
+  input: { token: string; orgId?: string },
+  deps: InfraObserveDeps = {},
+): Promise<NeonAccountResult> {
+  const doFetch = deps.fetch ?? fetch;
+  const { token } = input;
+  let orgId = input.orgId?.trim() ?? '';
+  if (orgId && !NEON_ORG_ID_SHAPE.test(orgId)) {
+    return { ok: false, error: 'That does not look like a Neon organization id.' };
+  }
+
+  const probe = (org: string) =>
+    neonGet<unknown>(`/projects?limit=1${org ? `&org_id=${encodeURIComponent(org)}` : ''}`, token, doFetch);
+  let probed = await probe(orgId);
+  if (!probed.ok && !orgId && probed.status === 400 && /org_id/i.test(probed.message)) {
+    const listed = await neonGet<{ organizations?: Array<{ id?: string; name?: string }> }>(
+      '/users/me/organizations',
+      token,
+      doFetch,
+    );
+    const organizations = (listed.ok && Array.isArray(listed.result?.organizations)
+      ? listed.result.organizations
+      : []
+    )
+      .filter((o): o is { id: string; name?: string } => typeof o?.id === 'string')
+      .map((o) => ({ id: o.id, name: o.name ?? o.id }));
+    if (organizations.length > 1) {
+      return {
+        ok: false,
+        error: 'This key can see several organizations. Choose one.',
+        accounts: organizations,
+      };
+    }
+    if (organizations.length === 0) {
+      return {
+        ok: false,
+        error: 'This key needs an organization. Enter its organization id as the account id.',
+      };
+    }
+    orgId = organizations[0]!.id;
+    probed = await probe(orgId);
+    if (probed.ok) return { ok: true, orgId, account: organizations[0]!.name };
+  }
+  if (!probed.ok) {
+    return {
+      ok: false,
+      error:
+        probed.status === 0
+          ? probed.message
+          : probed.status === 401 || probed.status === 403
+            ? `Neon rejected the key: ${probed.message}`
+            : `The key cannot list projects: ${probed.message}`,
+    };
+  }
+
+  // Who it is, best effort: an organization's name, or the key owner's.
+  let account: string | undefined;
+  if (orgId) {
+    const org = await neonGet<{ name?: string }>(`/organizations/${encodeURIComponent(orgId)}`, token, doFetch);
+    if (org.ok && typeof org.result?.name === 'string') account = org.result.name;
+  } else {
+    const me = await neonGet<{ name?: string; last_name?: string; login?: string }>('/users/me', token, doFetch);
+    if (me.ok) {
+      const full = [me.result?.name, me.result?.last_name].filter((part) => typeof part === 'string' && part).join(' ');
+      account = full || (typeof me.result?.login === 'string' ? me.result.login : undefined);
+    }
+  }
+  return { ok: true, ...(orgId ? { orgId } : {}), ...(account ? { account } : {}) };
+}
+
+interface NeonProject {
+  id: string;
+  name?: string;
+}
+
+interface NeonContext {
+  get: <T>(path: string) => Promise<NeonResult<T>>;
+  /** `&org_id=…`, or nothing. */
+  org: string;
+}
+
+const neonConsole = (projectId: string) =>
+  `https://console.neon.tech/app/projects/${encodeURIComponent(projectId)}`;
+
+/** Projects whose name or id is exactly `wanted`. The search itself is partial. */
+async function neonProjectsNamed(wanted: string, ctx: NeonContext): Promise<NeonResult<NeonProject[]>> {
+  const listed = await ctx.get<{ projects?: NeonProject[] }>(
+    `/projects?limit=100&search=${encodeURIComponent(wanted)}${ctx.org}`,
+  );
+  if (!listed.ok) return listed;
+  if (!Array.isArray(listed.result?.projects)) {
+    return { ok: false, status: 200, message: 'unexpected answer for projects' };
+  }
+  return {
+    ok: true,
+    result: listed.result.projects.filter(
+      (p) => typeof p?.id === 'string' && (p.id === wanted || p.name === wanted),
+    ),
+  };
+}
+
+/** Whether the project's default branch holds a database of that name. */
+async function neonHasDatabase(
+  projectId: string,
+  database: string,
+  ctx: NeonContext,
+): Promise<{ found: boolean } | { reason: string }> {
+  const project = encodeURIComponent(projectId);
+  const branches = await ctx.get<{
+    branches?: Array<{ id?: string; default?: boolean; primary?: boolean }>;
+  }>(`/projects/${project}/branches`);
+  if (!branches.ok) return { reason: branches.message };
+  const list = Array.isArray(branches.result?.branches) ? branches.result.branches : [];
+  const branch = list.find((b) => b?.default === true) ?? list.find((b) => b?.primary === true);
+  if (typeof branch?.id !== 'string') return { reason: 'no default branch found' };
+  const databases = await ctx.get<{ databases?: Array<{ name?: string }> }>(
+    `/projects/${project}/branches/${encodeURIComponent(branch.id)}/databases`,
+  );
+  if (!databases.ok) return { reason: databases.message };
+  if (!Array.isArray(databases.result?.databases)) return { reason: 'unexpected answer for databases' };
+  return { found: databases.result.databases.some((d) => d?.name === database) };
+}
+
+/**
+ * Neon lookups. A key names a project by its name or id; a database is named
+ * either as `project/database`, or by one name alone, which is taken as the
+ * project's name first (people call the whole project "the database") and
+ * then as a database inside whichever project holds it. Every call is a read.
+ */
+const NEON_CHECKS: Record<string, (identifier: string, ctx: NeonContext) => Promise<Seen>> = {
+  project: async (wanted, ctx) => {
+    const found = await neonProjectsNamed(wanted, ctx);
+    if (!found.ok) return { state: 'unknown', reason: found.message };
+    const project = found.result[0];
+    if (!project) return { state: 'not-found' };
+    return { state: 'deployed', resourceId: project.id, consoleUrl: neonConsole(project.id) };
+  },
+
+  database: async (wanted, ctx) => {
+    const slash = wanted.indexOf('/');
+    const projectName = slash > 0 ? wanted.slice(0, slash) : wanted;
+    const databaseName = slash > 0 ? wanted.slice(slash + 1) : '';
+
+    const named = await neonProjectsNamed(projectName, ctx);
+    if (!named.ok) return { state: 'unknown', reason: named.message };
+    const project = named.result[0];
+    if (databaseName) {
+      if (!project) return { state: 'not-found' };
+      const held = await neonHasDatabase(project.id, databaseName, ctx);
+      if ('reason' in held) return { state: 'unknown', reason: held.reason };
+      return held.found
+        ? { state: 'deployed', resourceId: `${project.id}/${databaseName}`, consoleUrl: neonConsole(project.id) }
+        : { state: 'not-found' };
+    }
+    if (project) {
+      return { state: 'deployed', resourceId: project.id, consoleUrl: neonConsole(project.id) };
+    }
+
+    // No project of that name: look for a database of that name instead.
+    const all = await ctx.get<{ projects?: NeonProject[] }>(
+      `/projects?limit=${NEON_PROJECTS_SEARCHED + 1}${ctx.org}`,
+    );
+    if (!all.ok) return { state: 'unknown', reason: all.message };
+    const projects = (Array.isArray(all.result?.projects) ? all.result.projects : []).filter(
+      (p) => typeof p?.id === 'string',
+    );
+    let unread: string | undefined;
+    for (const candidate of projects.slice(0, NEON_PROJECTS_SEARCHED)) {
+      const held = await neonHasDatabase(candidate.id, wanted, ctx);
+      if ('reason' in held) {
+        unread ??= held.reason;
+        continue;
+      }
+      if (held.found) {
+        return {
+          state: 'deployed',
+          resourceId: `${candidate.id}/${wanted}`,
+          consoleUrl: neonConsole(candidate.id),
+        };
+      }
+    }
+    // "Not there" is only said when everywhere it could be was read.
+    if (unread) return { state: 'unknown', reason: unread };
+    if (projects.length > NEON_PROJECTS_SEARCHED) {
+      return {
+        state: 'unknown',
+        reason: `no project is named ${wanted}, and there are too many to search; name it as project/database`,
+      };
+    }
+    return { state: 'not-found' };
+  },
+};
+
+/** Neon resource types a check can look at. */
+export const NEON_OBSERVED_TYPES: readonly string[] = Object.keys(NEON_CHECKS);
+
+/**
+ * Look at the named Neon resources and say what was seen, with the same three
+ * outcomes as {@link observeCloudflare}. Keys for other providers are ignored.
+ */
+export async function observeNeon(
+  resourceKeys: readonly string[],
+  access: NeonAccess,
+  deps: InfraObserveDeps = {},
+): Promise<InfraObserveResult> {
+  const doFetch = deps.fetch ?? fetch;
+  const ctx: NeonContext = {
+    get: (path) => neonGet(path, access.token, doFetch),
+    org: access.orgId ? `&org_id=${encodeURIComponent(access.orgId)}` : '',
+  };
+  return runChecks('neon', 'neon-api', resourceKeys, NEON_CHECKS, ctx, deps.now ?? (() => new Date()));
 }

@@ -23,9 +23,12 @@ export { infraContainerId, infraDeploymentRef, infraToC4 } from './c4';
 export type { InfraC4Container, InfraC4Deployment, InfraC4Edge } from './c4';
 export {
   CLOUDFLARE_OBSERVED_TYPES,
+  NEON_OBSERVED_TYPES,
   observeCloudflare,
+  observeNeon,
   parseWranglerAuthToken,
   resolveCloudflareAccount,
+  resolveNeonAccount,
   withoutUnknownOverwrites,
 } from './observe';
 export type {
@@ -33,4 +36,6 @@ export type {
   CloudflareAccountResult,
   InfraObserveDeps,
   InfraObserveResult,
+  NeonAccess,
+  NeonAccountResult,
 } from './observe';
