@@ -82,3 +82,34 @@ describe('SubsystemComponentGraph componentChanges', () => {
     expect(await badgesFor({})).toEqual([]);
   });
 });
+
+describe('SubsystemComponentGraph model statuses in the Trails panel', () => {
+  async function trailMark(status: 'proposed-add' | 'proposed-change' | 'proposed-remove' | undefined) {
+    const { container } = render(
+      <ThemeProvider theme={defaultEditorTheme}>
+        <div style={{ width: 800, height: 600 }}>
+          <SubsystemComponentGraph
+            components={components.map((c) => (c.alias === 'b' ? { ...c, status } : c))}
+            trails={trails}
+            title="t"
+          />
+        </div>
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(container.querySelectorAll('.react-flow__node').length).toBeGreaterThan(0), { timeout: 4000 });
+    return ['Added trail', 'Removed trail', 'Changed trail'].filter(
+      (label) => container.querySelectorAll(`[aria-label="${label}"]`).length > 0,
+    );
+  }
+
+  test('a trail takes the mark of what the plan does to its steps', async () => {
+    expect(await trailMark('proposed-add')).toEqual(['Added trail']);
+    cleanup();
+    expect(await trailMark('proposed-remove')).toEqual(['Removed trail']);
+    cleanup();
+    // A step that runs through a component the plan changes counts as changed.
+    expect(await trailMark('proposed-change')).toEqual(['Changed trail']);
+    cleanup();
+    expect(await trailMark(undefined)).toEqual([]);
+  });
+});

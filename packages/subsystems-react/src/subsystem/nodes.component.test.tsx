@@ -199,7 +199,7 @@ describe('SubsystemComponentNode iconography', () => {
     expect(removedMarker.style.top).toBe('-10px');
   });
 
-  test('the change marker is the trail badge at node scale: + added, − removed, a dot for changed', () => {
+  test('the change marker is the trail badge at node scale: + added, − removed, ~ for changed', () => {
     const added = renderNode(component(), { change: 'added' });
     const addedMarker = added.getByLabelText('Added component') as HTMLElement;
     expect(addedMarker.querySelector('.lucide-plus')).not.toBeNull();
@@ -210,7 +210,7 @@ describe('SubsystemComponentNode iconography', () => {
     cleanup();
     const changed = renderNode(component(), { change: 'changed' });
     const changedMarker = changed.getByLabelText('Changed component') as HTMLElement;
-    expect(changedMarker.querySelector('svg')).toBeNull(); // a plain dot, no glyph
+    expect(changedMarker.querySelector('.change-tilde')).not.toBeNull();
     // Three changes, three colours.
     expect(new Set([addedMarker, removedMarker, changedMarker].map((m) => m.style.background)).size).toBe(3);
   });

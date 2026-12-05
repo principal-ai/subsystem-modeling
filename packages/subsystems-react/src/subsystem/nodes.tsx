@@ -69,6 +69,7 @@ import {
 import { MORPH_MS } from "./graphMorph";
 import {
   proposalActionColor,
+  Tilde,
   trailChangeColor,
   type TrailChange,
 } from "./TrailIcon";
@@ -247,7 +248,7 @@ const COMPONENT_CHANGE_LABEL: Record<TrailChange, string> = {
 
 /**
  * A component's change, as the same filled badge a trail carries — green + for added, red −
- * for removed, a yellow dot for changed — at the node's scale. Anchored like the other state
+ * for removed, a yellow ~ for changed — at the node's scale. Anchored like the other state
  * markers, so it moves to the top-left while the working marker holds the top-right.
  */
 function NodeChangeMarker({
@@ -287,7 +288,7 @@ function NodeChangeMarker({
       ) : change === "removed" ? (
         <Minus size={14} strokeWidth={3.5} aria-hidden="true" />
       ) : (
-        <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: ring }} />
+        <Tilde size={14} strokeWidth={3.5} />
       )}
     </div>
   );

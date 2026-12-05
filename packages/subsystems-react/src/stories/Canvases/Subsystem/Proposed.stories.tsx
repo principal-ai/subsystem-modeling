@@ -414,3 +414,21 @@ export const Graph: Story = {
     </div>
   ),
 };
+
+/**
+ * The same graph with one trail open, so the Trails panel shows each step's
+ * mark: + for a step the plan adds, a dot for a step that runs through a
+ * component the plan changes, and a plain number for a step left as it is.
+ */
+export const GraphTrailOpen: Story = {
+  render: () => (
+    <div style={{ width: '100%', height: '100vh' }}>
+      <SubsystemComponentGraph
+        components={graphComponents}
+        trails={graphTrails}
+        initialTrailId={graphTrails[0].id}
+        defaultFramesCollapsed={false}
+      />
+    </div>
+  ),
+};

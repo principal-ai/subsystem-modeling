@@ -934,21 +934,40 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     ? trailStepGraphEdgeId(proposedStep.step)
     : null;
   // Steps the model itself marks as proposed: a `proposed-*` status on the
-  // step, or implied by a component it joins. They draw dashed like a
-  // host-staged step, in the colour of what the proposal does.
+  // step, or implied by a component it joins. On the canvas they draw dashed
+  // like a host-staged step, in the colour of what the proposal does. In the
+  // Trails panel they wear the same change marks a host supplies: + added,
+  // − removed, a dot for changed. A step that runs through a component the
+  // plan changes counts as changed there, so the list shows where the plan
+  // lands; and a trail takes the mark its steps share, or "changed" when the
+  // plan touches only part of it.
   const modelProposedSteps = useMemo(() => {
     const byAlias = new Map(components.map((c) => [c.alias, c]));
+    const changesAt = (alias: string) => {
+      const comp = byAlias.get(alias);
+      return comp ? proposalAction(comp) === 'change' : false;
+    };
     const edgeColors = new Map<string, string>();
-    const stepKeys = new Set<string>();
+    const stepMarks = new Map<string, Map<number, TrailChange>>();
+    const trailMarks = new Map<string, TrailChange>();
     for (const trail of trails ?? []) {
-      for (const step of trail.steps) {
+      const marks = new Map<number, TrailChange>();
+      trail.steps.forEach((step, i) => {
         const action = stepProposalAction(step, byAlias);
-        if (!action) continue;
-        edgeColors.set(trailStepGraphEdgeId(step), proposalActionColor(theme, action));
-        stepKeys.add(emphasisKey(trail.id, step));
-      }
+        if (action) {
+          edgeColors.set(trailStepGraphEdgeId(step), proposalActionColor(theme, action));
+          marks.set(i, action === 'add' ? 'added' : action === 'remove' ? 'removed' : 'changed');
+        } else if (changesAt(step.from) || changesAt(step.to)) {
+          marks.set(i, 'changed');
+        }
+      });
+      if (marks.size === 0) continue;
+      stepMarks.set(trail.id, marks);
+      const kinds = new Set(marks.values());
+      const whole = marks.size === trail.steps.length && kinds.size === 1;
+      trailMarks.set(trail.id, whole ? [...kinds][0] : 'changed');
     }
-    return { edgeColors, stepKeys };
+    return { edgeColors, stepMarks, trailMarks };
   }, [components, trails, theme]);
   const proposalColorByEdgeId = modelProposedSteps.edgeColors;
   const proposedEdgeIds = useMemo(() => {
@@ -956,10 +975,19 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     if (proposedEdgeId) ids.add(proposedEdgeId);
     return ids;
   }, [proposedEdgeId, modelProposedSteps]);
-  const allProposedStepKeys = useMemo(() => {
-    if (modelProposedSteps.stepKeys.size === 0) return proposedStepKeys;
-    return new Set([...modelProposedSteps.stepKeys, ...(proposedStepKeys ?? [])]);
-  }, [modelProposedSteps, proposedStepKeys]);
+  // What the host says wins over what the model's statuses imply.
+  const panelTrailChanges = useMemo(() => {
+    if (modelProposedSteps.trailMarks.size === 0) return trailChanges;
+    return new Map([...modelProposedSteps.trailMarks, ...(trailChanges ?? [])]);
+  }, [modelProposedSteps, trailChanges]);
+  const panelStepChanges = useMemo(() => {
+    if (modelProposedSteps.stepMarks.size === 0) return stepChanges;
+    const merged = new Map<string, ReadonlyMap<number, TrailChange>>(modelProposedSteps.stepMarks);
+    for (const [trailId, marks] of stepChanges ?? []) {
+      merged.set(trailId, new Map([...(modelProposedSteps.stepMarks.get(trailId) ?? []), ...marks]));
+    }
+    return merged;
+  }, [modelProposedSteps, stepChanges]);
   // The staged step is a variation of the step it would replace, not the next
   // sequential step. Share that label with the panel and the canvas edge.
   const proposedStepLabel = proposedStep
@@ -3842,9 +3870,9 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       focusedStepIndex={!sidebarTrail || focusedTrailId === sidebarTrail.id ? focusedStepIndex : null}
       proposedTrailIds={proposedTrailIds}
       highlightedTrailIds={highlightedTrailIds}
-      trailChanges={trailChanges}
-      stepChanges={stepChanges}
-      proposedStepKeys={allProposedStepKeys}
+      trailChanges={panelTrailChanges}
+      stepChanges={panelStepChanges}
+      proposedStepKeys={proposedStepKeys}
       focusedVariationStepIndexes={panelFocusedVariationStepIndexes}
       stepNumberLabels={panelStepNumberLabels}
       stepChange={stepChange}
