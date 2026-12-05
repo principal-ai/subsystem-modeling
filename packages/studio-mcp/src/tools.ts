@@ -46,6 +46,33 @@ export function registerTools(server: McpServer, studio: StudioClient): void {
   );
 
   server.registerTool(
+    "list_c4_sketches",
+    {
+      title: "List C4 sketches",
+      description:
+        "List authored C4 sketches in Studio. Returns id, title, repo keys and node/edge counts. Use get_c4_sketch to read or show one.",
+      inputSchema: z.object({
+        repo: z
+          .string()
+          .optional()
+          .describe("Repo key to filter by, e.g. pkg:github/owner/name."),
+        query: z.string().optional().describe("Case-insensitive title filter."),
+        limit: z.number().int().min(1).max(200).default(50),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ repo, query, limit }) => {
+      const result = await studio.listC4Sketches(repo);
+      let sketches = result.sketches ?? [];
+      if (query) {
+        const needle = query.toLowerCase();
+        sketches = sketches.filter((sketch) => sketch.title.toLowerCase().includes(needle));
+      }
+      return text({ ok: result.ok, total: sketches.length, sketches: sketches.slice(0, limit) });
+    },
+  );
+
+  server.registerTool(
     "list_repo_owners",
     {
       title: "List repository owners",

@@ -8,17 +8,29 @@
   "scripts": {
     "dev": "bun run src/index.ts",
     "start": "bun run src/index.ts",
+    "build:ui": "bun run scripts/build-ui.ts",
+    "preview:ui": "bun run scripts/preview-ui.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "smoke:live": "bun run scripts/live-smoke.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/server": "^2.4.0",
     "zod": "^4.2.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
+    "@pierre/diffs": "^1.7.2",
+    "@principal-ade/industry-theme": "^0.1.28",
+    "@principal-ai/subsystems-core": "^0.53.2",
+    "@principal-ai/subsystems-react": "^0.57.1",
     "@types/bun": "latest",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@xyflow/react": "^12.11.3",
+    "react": "^19",
+    "react-dom": "^19",
     "typescript": "^5.9.3"
   }
 }

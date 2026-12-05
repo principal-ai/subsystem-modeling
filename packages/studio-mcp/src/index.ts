@@ -15,12 +15,14 @@ import {
   originValidationResponse,
 } from "@modelcontextprotocol/server";
 import { createStudioClient, type StudioClient } from "./studio";
+import { registerApps, type ViewLoader } from "./apps";
 import { registerTools } from "./tools";
 
-export function createFetch(studio: StudioClient) {
+export function createFetch(studio: StudioClient, loadView?: ViewLoader) {
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "studio-mcp", version: "0.1.0" });
     registerTools(server, studio);
+    registerApps(server, studio, loadView);
     return server;
   });
   const hosts = localhostAllowedHostnames();

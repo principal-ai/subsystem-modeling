@@ -13,6 +13,29 @@ export interface StudioModelSummary {
   updatedAt?: string;
 }
 
+export interface StudioC4SketchSummary {
+  id: string;
+  title: string;
+  repoKeys: string[];
+  author?: string;
+  createdAt: string;
+  updatedAt: string;
+  counts?: Record<string, number>;
+}
+
+/** An authored C4 sketch. `model` is passed through to the view untouched. */
+export interface StudioC4Sketch {
+  id: string;
+  title: string;
+  repoKeys: string[];
+  description?: string;
+  notes?: string;
+  author?: string;
+  model: { nodes: unknown[]; edges: unknown[]; [key: string]: unknown };
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudioPullRequest {
   owner: string;
   repo: string;
@@ -69,6 +92,15 @@ export function createStudioClient(options: StudioClientOptions = {}) {
 
     getModel<T = unknown>(modelId: string): Promise<T> {
       return request(`/api/subsystem-model/${encodeURIComponent(modelId)}`);
+    },
+
+    listC4Sketches(repo?: string): Promise<{ ok: boolean; sketches: StudioC4SketchSummary[] }> {
+      const suffix = repo ? `?${new URLSearchParams({ repo }).toString()}` : "";
+      return request(`/api/c4-sketches${suffix}`);
+    },
+
+    getC4Sketch(sketchId: string): Promise<{ ok: boolean; sketch: StudioC4Sketch }> {
+      return request(`/api/c4-sketches/${encodeURIComponent(sketchId)}`);
     },
 
     listRepos(): Promise<{
