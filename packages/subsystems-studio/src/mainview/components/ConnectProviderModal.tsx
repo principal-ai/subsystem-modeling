@@ -100,9 +100,13 @@ export function ConnectProviderModal({
 				<p style={{ margin: "0 0 16px", color: theme.colors.textSecondary }}>{setup.reads}</p>
 
 				<div style={{ marginBottom: 18 }}>
-					<span style={stepLabel}>1. Create a read-only token</span>
+					<span style={stepLabel}>
+						{setup.howTo ? "1. Create an API key" : "1. Create a read-only token"}
+					</span>
 					<p style={{ margin: "0 0 8px", color: muted, fontSize: theme.fontSizes[1] }}>
-						{setup.template
+						{setup.howTo
+							? setup.howTo
+							: setup.template
 							? `Quickest: the "${setup.template}" template. Narrowest: a custom token with read access to only what you declared (${setup.permissions.join(", ")}).`
 							: `Use a custom token with only: ${setup.permissions.join(", ")}.`}
 					</p>
@@ -153,7 +157,7 @@ export function ConnectProviderModal({
 							autoComplete="off"
 							spellCheck={false}
 							value={accountId}
-							placeholder="32-character account id"
+							placeholder="Account or organization id"
 							disabled={busy}
 							onChange={(e) => setAccountId(e.target.value)}
 							style={fieldStyle}

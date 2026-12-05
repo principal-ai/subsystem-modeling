@@ -68,8 +68,8 @@ import {
 } from "./c4-sketch-store";
 import { listDeploymentObservations } from "./deployment-observation-store";
 import {
-	checkCloudflare,
-	connectCloudflare,
+	checkDeployments,
+	connectProvider,
 	disconnectProvider,
 	isDeploymentProvider,
 	listProviderStatuses,
@@ -2776,7 +2776,7 @@ const requests: RequestHandlers = {
 				if (!isDeploymentProvider(provider)) {
 					return { ok: false, error: `unsupported provider: ${provider}` };
 				}
-				const result = await connectCloudflare({ token, accountId });
+				const result = await connectProvider(provider, { token, accountId });
 				return result.ok
 					? { ok: true, provider: result.status }
 					: {
@@ -2793,7 +2793,7 @@ const requests: RequestHandlers = {
 				return { ok: true };
 			},
 			checkDeployments: async ({ resourceKeys }) => {
-				const result = await checkCloudflare(resourceKeys);
+				const result = await checkDeployments(resourceKeys);
 				return {
 					ok: result.ok,
 					...(result.error ? { error: result.error } : {}),

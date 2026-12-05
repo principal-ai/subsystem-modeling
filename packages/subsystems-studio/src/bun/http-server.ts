@@ -76,8 +76,8 @@ import {
 import { buildInfraSketch, type InfraSketchRepo } from "./infra-sketch";
 import {
 	PROVIDER_SETUP,
-	checkCloudflare,
-	connectCloudflare,
+	checkDeployments,
+	connectProvider,
 	disconnectProvider,
 	isDeploymentProvider,
 	listProviderStatuses,
@@ -881,7 +881,7 @@ export async function handleSubsystemModelRequest(
 			// Write-only: the token goes to the OS keychain and no route returns it.
 			const body = (await parseBody(req)) as Record<string, unknown> | null;
 			if (!body) return error("Invalid JSON body");
-			const result = await connectCloudflare({
+			const result = await connectProvider(provider, {
 				token: body["token"],
 				accountId: body["accountId"],
 			});
@@ -904,7 +904,7 @@ export async function handleSubsystemModelRequest(
 		if (!Array.isArray(keys) || !keys.every((k) => typeof k === "string") || keys.length === 0) {
 			return error("resourceKeys must be a non-empty array of strings", 400);
 		}
-		const result = await checkCloudflare(keys as string[]);
+		const result = await checkDeployments(keys as string[]);
 		return json(result, result.ok || result.observations.length > 0 ? 200 : 409);
 	}
 	if (path === "/api/deployments/observations") {

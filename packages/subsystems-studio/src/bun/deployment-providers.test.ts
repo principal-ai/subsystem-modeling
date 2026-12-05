@@ -321,3 +321,98 @@ describe("checkCloudflare", () => {
 		expect(await listDeploymentObservations(undefined, root)).toHaveLength(1);
 	});
 });
+
+describe("neon", () => {
+	const KEY = `napi_${"k".repeat(64)}`;
+
+	/** A Neon API stand-in: path (with query, when given) → body. */
+	function fakeNeon(routes: Record<string, { status?: number; body: unknown }>) {
+		const seen: string[] = [];
+		const fetchImpl = (async (input: string | URL | Request) => {
+			const url = new URL(String(input));
+			const path = url.pathname.replace("/api/v2", "");
+			seen.push(`${url.host}${path}`);
+			const route = routes[`${path}${url.search}`] ?? routes[path];
+			if (!route) return Response.json({ code: "", message: "not found" }, { status: 404 });
+			return Response.json(route.body, { status: route.status ?? 200 });
+		}) as typeof fetch;
+		return { fetchImpl, seen };
+	}
+
+	test("connect stores the key in the keychain only, then a check records the database", async () => {
+		const { connectProvider, checkDeployments } = await import("./deployment-providers");
+		const secrets = memorySecrets();
+		const { fetchImpl, seen } = fakeNeon({
+			"/projects?limit=1": { body: { projects: [] } },
+			"/users/me": { body: { name: "Ada", last_name: "Lovelace" } },
+			"/projects?limit=100&search=openbot": {
+				body: { projects: [{ id: "calm-sea-2", name: "openbot" }] },
+			},
+		});
+		const connected = await connectProvider("neon", { token: KEY }, deps(secrets, fetchImpl));
+		expect(connected).toEqual({
+			ok: true,
+			status: {
+				provider: "neon",
+				connected: true,
+				account: "Ada Lovelace",
+				connectedAt: "2026-12-03T12:00:00.000Z",
+			},
+		});
+		expect(secrets.values.get("neon")).toBe(KEY);
+		expect(readFileSync(join(root, "connections.json"), "utf8")).not.toContain(KEY);
+
+		const checked = await checkDeployments(
+			["neon:database:openbot", "aws:lambda:thing"],
+			deps(secrets, fetchImpl),
+		);
+		expect(checked.ok).toBe(true);
+		expect(checked.observations.map((o) => [o.resourceKey, o.status, o.source])).toEqual([
+			["neon:database:openbot", "deployed", "neon-api"],
+		]);
+		// A provider with no check is named, not dropped.
+		expect(checked.skipped).toEqual([
+			{ resourceKey: "aws:lambda:thing", reason: "aws is not checked yet" },
+		]);
+		expect(seen.every((call) => call.startsWith("console.neon.tech/"))).toBe(true);
+		expect((await listDeploymentObservations(["neon:database:openbot"], root))[0]?.status).toBe(
+			"deployed",
+		);
+		const statuses = await listProviderStatuses(deps(secrets, fetchImpl));
+		expect(statuses.find((s) => s.provider === "neon")).toMatchObject({
+			connected: true,
+			checkedAt: "2026-12-03T12:00:00.000Z",
+		});
+	});
+
+	test("several organizations: asks which, and the choice is kept as the account id", async () => {
+		const { connectProvider } = await import("./deployment-providers");
+		const secrets = memorySecrets();
+		const { fetchImpl } = fakeNeon({
+			"/projects?limit=1": { status: 400, body: { code: "", message: "org_id is required" } },
+			"/projects?limit=1&org_id=org-b": { body: { projects: [] } },
+			"/users/me/organizations": {
+				body: { organizations: [{ id: "org-a", name: "A" }, { id: "org-b", name: "B" }] },
+			},
+			"/organizations/org-b": { body: { id: "org-b", name: "B" } },
+		});
+		const first = await connectProvider("neon", { token: KEY }, deps(secrets, fetchImpl));
+		expect(first.ok).toBe(false);
+		expect(!first.ok && first.accounts?.map((a) => a.id)).toEqual(["org-a", "org-b"]);
+		expect(secrets.values.size).toBe(0);
+
+		const second = await connectProvider(
+			"neon",
+			{ token: KEY, accountId: "org-b" },
+			deps(secrets, fetchImpl),
+		);
+		expect(second.ok && second.status).toMatchObject({ accountId: "org-b", account: "B" });
+	});
+
+	test("a check with Neon not connected says so and writes nothing", async () => {
+		const { checkDeployments } = await import("./deployment-providers");
+		const secrets = memorySecrets();
+		const result = await checkDeployments(["neon:database:openbot"], deps(secrets, fakeNeon({}).fetchImpl));
+		expect(result).toEqual({ ok: false, error: "Neon is not connected.", observations: [], skipped: [] });
+	});
+});

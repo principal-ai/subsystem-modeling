@@ -20,11 +20,19 @@ import { join } from "node:path";
 import {
 	CLOUDFLARE_OBSERVED_TYPES,
 	observeCloudflare,
+	observeNeon,
 	resolveCloudflareAccount,
+	resolveNeonAccount,
 	withoutUnknownOverwrites,
 	type InfraDeploymentObservation,
+	type InfraObserveResult,
 } from "@principal-ai/subsystems-core";
-import { DEPLOYMENT_PROVIDERS, type DeploymentProvider } from "../shared/deploymentProviders";
+import {
+	DEPLOYMENT_PROVIDERS,
+	PROVIDER_SETUP,
+	isDeploymentProvider,
+	type DeploymentProvider,
+} from "../shared/deploymentProviders";
 import {
 	deploymentsRoot,
 	listDeploymentObservations,
@@ -53,7 +61,8 @@ export interface ProviderStatus {
 }
 
 interface StoredConnection {
-	accountId: string;
+	/** The Cloudflare account, or the Neon organization when the key needs one. */
+	accountId?: string;
 	account?: string;
 	connectedAt: string;
 	checkedAt?: string;
@@ -135,7 +144,7 @@ export async function listProviderStatuses(deps: ProviderDeps = {}): Promise<Pro
 				? {
 						provider,
 						connected: true,
-						accountId: stored.accountId,
+						...(stored.accountId ? { accountId: stored.accountId } : {}),
 						...(stored.account ? { account: stored.account } : {}),
 						connectedAt: stored.connectedAt,
 						...(stored.checkedAt ? { checkedAt: stored.checkedAt } : {}),
@@ -147,7 +156,7 @@ export async function listProviderStatuses(deps: ProviderDeps = {}): Promise<Pro
 	return statuses;
 }
 
-/** Cloudflare API tokens are URL-safe text; anything else was a paste error. */
+/** API tokens and keys are URL-safe text; anything else was a paste error. */
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{20,200}$/;
 
 export type ConnectResult =
@@ -210,6 +219,64 @@ export async function connectCloudflare(
 	};
 }
 
+/**
+ * Verify a Neon API key and store it. It must be able to list projects; a
+ * personal key whose owner is in several organizations has to name one, which
+ * arrives here as `accountId`.
+ */
+export async function connectNeon(
+	input: { token?: unknown; accountId?: unknown },
+	deps: ProviderDeps = {},
+): Promise<ConnectResult> {
+	const secrets = deps.secrets ?? keychain;
+	const now = deps.now ?? (() => new Date());
+
+	const token = typeof input.token === "string" ? input.token.trim() : "";
+	if (!TOKEN_SHAPE.test(token)) {
+		return { ok: false, error: "That does not look like a Neon API key." };
+	}
+	const resolved = await resolveNeonAccount(
+		{
+			token,
+			...(typeof input.accountId === "string" && input.accountId.trim()
+				? { orgId: input.accountId }
+				: {}),
+		},
+		{ fetch: deps.fetch ?? fetch },
+	);
+	if (!resolved.ok) return resolved;
+	const { orgId, account } = resolved;
+
+	await secrets.set("neon", token);
+	const file = await readConnections(deps.root);
+	const stored: StoredConnection = {
+		...(orgId ? { accountId: orgId } : {}),
+		...(account ? { account } : {}),
+		connectedAt: now().toISOString(),
+	};
+	file.connections.neon = stored;
+	await writeConnections(file, deps.root);
+	return {
+		ok: true,
+		status: {
+			provider: "neon",
+			connected: true,
+			...(orgId ? { accountId: orgId } : {}),
+			...(account ? { account } : {}),
+			connectedAt: stored.connectedAt,
+		},
+	};
+}
+
+/** Verify and store a credential for whichever provider is named. */
+export function connectProvider(
+	provider: DeploymentProvider,
+	input: { token?: unknown; accountId?: unknown },
+	deps: ProviderDeps = {},
+): Promise<ConnectResult> {
+	return provider === "neon" ? connectNeon(input, deps) : connectCloudflare(input, deps);
+}
+
 /** Forget a provider's credential and its metadata. Observations are kept. */
 export async function disconnectProvider(
 	provider: DeploymentProvider,
@@ -238,36 +305,61 @@ export interface CheckResult {
 /** Resource types a check can look at. */
 export const CLOUDFLARE_CHECKED_TYPES = CLOUDFLARE_OBSERVED_TYPES;
 
+/** How each provider is asked, given its stored credential. */
+const OBSERVERS: Record<
+	DeploymentProvider,
+	(
+		resourceKeys: readonly string[],
+		token: string,
+		connection: StoredConnection,
+		deps: { fetch?: typeof fetch; now?: () => Date },
+	) => Promise<InfraObserveResult>
+> = {
+	cloudflare: (keys, token, connection, deps) =>
+		observeCloudflare(keys, { token, accountId: connection.accountId ?? "" }, deps),
+	neon: (keys, token, connection, deps) =>
+		observeNeon(
+			keys,
+			{ token, ...(connection.accountId ? { orgId: connection.accountId } : {}) },
+			deps,
+		),
+};
+
 /**
- * Look at the named Cloudflare resources with the stored token and record
- * what was seen.
+ * Look at one provider's resources with its stored credential and record what
+ * was seen. Keys for other providers are ignored.
  *
  * A resource the question could not be asked about (auth, network) is written
  * as `unknown` only when nothing is known about it yet: a failed check must
  * not erase what was known.
  */
-export async function checkCloudflare(
+export async function checkProvider(
+	provider: DeploymentProvider,
 	resourceKeys: readonly string[],
 	deps: ProviderDeps = {},
 ): Promise<CheckResult> {
 	const secrets = deps.secrets ?? keychain;
 	const file = await readConnections(deps.root);
-	const connection = file.connections.cloudflare;
+	const connection = file.connections[provider];
 	let token: string | null = null;
 	try {
-		token = connection ? await secrets.get("cloudflare") : null;
+		token = connection ? await secrets.get(provider) : null;
 	} catch {
 		token = null;
 	}
 	if (!connection || !token) {
-		return { ok: false, error: "Cloudflare is not connected.", observations: [], skipped: [] };
+		return {
+			ok: false,
+			error: `${PROVIDER_SETUP[provider].name} is not connected.`,
+			observations: [],
+			skipped: [],
+		};
 	}
 
-	const seen = await observeCloudflare(
-		resourceKeys,
-		{ token, accountId: connection.accountId },
-		{ ...(deps.fetch ? { fetch: deps.fetch } : {}), ...(deps.now ? { now: deps.now } : {}) },
-	);
+	const seen = await OBSERVERS[provider](resourceKeys, token, connection, {
+		...(deps.fetch ? { fetch: deps.fetch } : {}),
+		...(deps.now ? { now: deps.now } : {}),
+	});
 	const { skipped, failure } = seen;
 	const existing = new Set(
 		(
@@ -287,19 +379,64 @@ export async function checkCloudflare(
 	}
 
 	const after = await readConnections(deps.root);
-	if (after.connections.cloudflare) {
-		after.connections.cloudflare = {
-			...after.connections.cloudflare,
+	const current = after.connections[provider];
+	if (current) {
+		const next: StoredConnection = {
+			...current,
 			checkedAt: seen.observations[0]?.observedAt ?? (deps.now ?? (() => new Date()))().toISOString(),
 		};
-		if (failure) after.connections.cloudflare.error = failure;
-		else delete after.connections.cloudflare.error;
+		if (failure) next.error = failure;
+		else delete next.error;
+		after.connections[provider] = next;
 		await writeConnections(after, deps.root);
 	}
 	return {
 		ok: !failure,
 		...(failure ? { error: failure } : {}),
 		observations: written,
+		skipped,
+	};
+}
+
+/** Look at the named Cloudflare resources. See {@link checkProvider}. */
+export function checkCloudflare(
+	resourceKeys: readonly string[],
+	deps: ProviderDeps = {},
+): Promise<CheckResult> {
+	return checkProvider("cloudflare", resourceKeys, deps);
+}
+
+/**
+ * Look at the named resources, each on its own provider. A key for a provider
+ * that has no check comes back in `skipped` rather than being dropped; a
+ * provider that is not connected is an error, and does not stop the others.
+ */
+export async function checkDeployments(
+	resourceKeys: readonly string[],
+	deps: ProviderDeps = {},
+): Promise<CheckResult> {
+	const byProvider = new Map<DeploymentProvider, string[]>();
+	const skipped: CheckResult["skipped"] = [];
+	for (const key of new Set(resourceKeys)) {
+		const provider = key.split(":")[0] ?? "";
+		if (isDeploymentProvider(provider)) {
+			byProvider.set(provider, [...(byProvider.get(provider) ?? []), key]);
+		} else {
+			skipped.push({ resourceKey: key, reason: `${provider || "this provider"} is not checked yet` });
+		}
+	}
+	const observations: InfraDeploymentObservation[] = [];
+	const errors: string[] = [];
+	for (const [provider, keys] of byProvider) {
+		const result = await checkProvider(provider, keys, deps);
+		observations.push(...result.observations);
+		skipped.push(...result.skipped);
+		if (!result.ok) errors.push(result.error ?? `${PROVIDER_SETUP[provider].name} check failed`);
+	}
+	return {
+		ok: errors.length === 0,
+		...(errors.length > 0 ? { error: errors.join("; ") } : {}),
+		observations,
 		skipped,
 	};
 }

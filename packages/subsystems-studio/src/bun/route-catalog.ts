@@ -595,8 +595,8 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				method: "PUT",
 				path: "/api/deployments/providers/:provider",
 				summary:
-					"Connect a provider. The token is verified, then stored in the OS keychain; it is write-only and no route reads it back. Only cloudflare is supported.",
-				parameters: { provider: "Provider id: cloudflare." },
+					"Connect a provider. The token is verified, then stored in the OS keychain; it is write-only and no route reads it back. cloudflare takes an API token (and accountId when it sees several accounts); neon takes an API key (and its organization id as accountId when the key's owner is in several).",
+				parameters: { provider: "Provider id: cloudflare or neon." },
 				body: {
 					token: "string (required): a read-only API token. The \"Read all resources\" template works; the minimum is read access to the resource types you declare, Workers Scripts at least.",
 					accountId:
@@ -613,7 +613,7 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				method: "DELETE",
 				path: "/api/deployments/providers/:provider",
 				summary: "Disconnect a provider: remove its token from the keychain. Observations are kept.",
-				parameters: { provider: "Provider id: cloudflare." },
+				parameters: { provider: "Provider id: cloudflare or neon." },
 				response: "{ ok: true }",
 				errors: { "404": "Unsupported provider." },
 			},
@@ -621,7 +621,7 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				method: "POST",
 				path: "/api/deployments/check",
 				summary:
-					"Look at the named resources on their provider now and record what was seen as observations. Cloudflare Workers (with custom domains), R2 buckets, D1 databases, KV namespaces, Queues and Containers; anything else comes back in skipped.",
+					"Look at the named resources on their provider now and record what was seen as observations. Cloudflare Workers (with custom domains), R2 buckets, D1 databases, KV namespaces, Queues and Containers; Neon projects and databases (neon:database:<project>, neon:database:<project>/<database>, neon:project:<name or id>); anything else comes back in skipped.",
 				body: { resourceKeys: "string[] (required): e.g. cloudflare:worker:my-worker." },
 				response: "{ ok, error?, observations, skipped: Array<{ resourceKey, reason }> }",
 				errors: { "400": "Missing resourceKeys.", "409": "Provider not connected, or the check failed." },
