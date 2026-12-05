@@ -1,6 +1,6 @@
 {
   "name": "@principal-ai/principal-studio-cli",
-  "version": "0.52.17",
+  "version": "0.52.18",
   "description": "Principal AI CLI — subsystem models, Subsystems Studio, tours, and agent sessions",
   "main": "dist/index.cjs",
   "types": "dist/index.d.ts",
@@ -37,7 +37,7 @@
     "@principal-ai/codebase-composition": "^0.2.58",
     "@principal-ai/file-city-builder": "^0.5.5",
     "@principal-ai/repository-abstraction": "^0.5.7",
-    "@principal-ai/subsystems-core": "^0.51.8",
+    "@principal-ai/subsystems-core": "^0.53.0",
     "tree-sitter-wasms": "^0.1.13",
     "web-tree-sitter": "^0.25.10",
     "ajv": "^8.20.0",
