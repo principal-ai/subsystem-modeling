@@ -11,6 +11,7 @@
  * Pure and dependency-free (browser-safe) — no JSON Schema validator here.
  */
 
+import { isUnbuiltStep } from './types/subsystem-model';
 import type {
   SubsystemModelDocument,
   SubsystemComponent,
@@ -27,8 +28,9 @@ export interface SubsystemValidationProblem {
 function isUngrounded(c: SubsystemComponent): boolean {
   // Deprecated components are exempt: the file is a historical pointer to
   // source that is gone, so it cannot resolve and its absence is not an
-  // inconsistency.
-  return c.construct === 'external' || c.deprecated === true;
+  // inconsistency. Components proposed for addition are exempt too: the file says where
+  // the code is meant to live, and may be empty until that is decided.
+  return c.construct === 'external' || c.deprecated === true || c.status === 'proposed-add';
 }
 
 /**
@@ -113,6 +115,14 @@ export function validateSubsystemModelCrossField(
         message: `component ${JSON.stringify(c.alias)}: file ${JSON.stringify(file)} points into node_modules — installed artifacts are not part of the repo and cannot be verified. Model the dependency as construct "external" with purl "pkg:npm/<package>" and no file, or anchor the claim to the package's real source.`,
       });
     }
+    // Proposed for addition is "not built yet"; deprecated is "was built, now
+    // gone". A component cannot be both.
+    if (c.status === 'proposed-add' && c.deprecated === true) {
+      problems.push({
+        path: `/components/${i}/status`,
+        message: `component ${JSON.stringify(c.alias)}: status "proposed-add" and deprecated cannot both be set — a component that is not built has no source to have been removed.`,
+      });
+    }
     const spanProblem = spanRangeProblem(
       c.declarationSpan,
       `/components/${i}/declarationSpan`,
@@ -121,8 +131,23 @@ export function validateSubsystemModelCrossField(
     if (spanProblem) problems.push(spanProblem);
   });
 
+  const componentByAlias = new Map(components.map((c) => [c.alias, c]));
   trails.forEach((w: SubsystemTrail, ti) => {
     (w.steps ?? []).forEach((step, si) => {
+      // A built calls step claims the site is the caller frame, so it must
+      // carry the enclosing site construct. A proposed step has no caller
+      // frame yet. (The schema cannot tell: a step is also proposed when
+      // either end is.)
+      if (
+        step.mechanism === 'calls' &&
+        !step.site &&
+        !isUnbuiltStep(step, componentByAlias)
+      ) {
+        problems.push({
+          path: `/trails/${ti}/steps/${si}/site`,
+          message: `trail ${JSON.stringify(w.id)}: step ${si} is a calls step with no site — add the enclosing caller declaration (symbol + span), or mark the step status "proposed-add" if the call is not built yet.`,
+        });
+      }
       if (!ids.has(step.from)) {
         problems.push({
           path: `/trails/${ti}/steps/${si}/from`,

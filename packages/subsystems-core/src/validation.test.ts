@@ -32,7 +32,7 @@ describe('validateSubsystemModelCrossField', () => {
         {
           id: 'w1',
           title: 'flow',
-          steps: [{ from: 'a', to: 'b', mechanism: 'calls', file: 'src/a.ts', purl: 'pkg:github/acme/app#src/a.ts', symbol: 'a' }],
+          steps: [{ from: 'a', to: 'b', mechanism: 'uses', file: 'src/a.ts', purl: 'pkg:github/acme/app#src/a.ts', symbol: 'a' }],
         },
       ],
     });
@@ -55,7 +55,7 @@ describe('validateSubsystemModelCrossField', () => {
           {
             id: 'w1',
             title: 'flow',
-            steps: [{ from: 'ghost', to: 'a', mechanism: 'calls', file: 'src/a.ts', purl: 'pkg:github/acme/app#src/a.ts', symbol: 'ghost' }],
+            steps: [{ from: 'ghost', to: 'a', mechanism: 'uses', file: 'src/a.ts', purl: 'pkg:github/acme/app#src/a.ts', symbol: 'ghost' }],
           },
         ],
       }),
@@ -72,7 +72,7 @@ describe('validateSubsystemModelCrossField', () => {
           {
             id: 'w1',
             title: 'flow',
-            steps: [{ from: 'a', to: 'a', mechanism: 'calls', file: 'src/a.ts', purl: 'pkg:github/acme/app#src/other.ts', symbol: 'a' }],
+            steps: [{ from: 'a', to: 'a', mechanism: 'uses', file: 'src/a.ts', purl: 'pkg:github/acme/app#src/other.ts', symbol: 'a' }],
           },
         ],
       }),
@@ -126,7 +126,7 @@ describe('validateSubsystemModelCrossField', () => {
               {
                 from: 'a',
                 to: 'b',
-                mechanism: 'calls',
+                mechanism: 'uses',
                 file: 'src/a.ts',
                 purl: 'pkg:github/acme/app#src/a.ts',
                 symbol: 'a',
@@ -219,7 +219,7 @@ describe('validateSubsystemModelCrossField', () => {
               {
                 from: 'a',
                 to: 'a',
-                mechanism: 'calls',
+                mechanism: 'uses',
                 file: 'packages/react/node_modules/@pierre/diffs/dist/index.js',
                 purl: 'pkg:npm/@pierre/diffs#packages/react/node_modules/@pierre/diffs/dist/index.js',
                 symbol: 'a',
@@ -250,7 +250,7 @@ describe('validateSubsystemModelCrossField', () => {
                 {
                   from: 'a',
                   to: 'a',
-                  mechanism: 'calls',
+                  mechanism: 'uses',
                   file: 'src/a.ts',
                   purl: 'pkg:github/acme/app#src/a.ts',
                   symbol: 'a',
@@ -280,7 +280,7 @@ describe('validateSubsystemModelCrossField', () => {
               {
                 from: 'a',
                 to: 'a',
-                mechanism: 'calls',
+                mechanism: 'uses',
                 file: 'src/a.ts',
                 purl: 'pkg:github/acme/app#src/a.ts',
                 symbol: 'a',
@@ -295,5 +295,69 @@ describe('validateSubsystemModelCrossField', () => {
     expect(problems[0]!.path).toBe('/components/0/declarationSpan');
     expect(problems[0]!.message).toContain('precedes startLine');
     expect(problems[1]!.path).toBe('/trails/0/steps/0/span');
+  });
+
+  test('a built calls step needs a site; a proposed one does not', () => {
+    const step = {
+      from: 'a',
+      to: 'b',
+      mechanism: 'calls' as const,
+      file: 'src/a.ts',
+      purl: 'pkg:github/acme/app#src/a.ts',
+      symbol: 'a',
+    };
+    const trails = (extra: object = {}) => [{ id: 'w1', title: 'flow', steps: [{ ...step, ...extra }] }];
+
+    const built = validateSubsystemModelCrossField(
+      doc({ components: [comp('a'), comp('b')], trails: trails() }),
+    );
+    expect(built.map((p) => p.path)).toEqual(['/trails/0/steps/0/site']);
+
+    // The step says so itself.
+    expect(
+      validateSubsystemModelCrossField(
+        doc({ components: [comp('a'), comp('b')], trails: trails({ status: 'proposed-add' }) }),
+      ),
+    ).toEqual([]);
+    // Or it reaches a proposed component.
+    expect(
+      validateSubsystemModelCrossField(
+        doc({
+          components: [comp('a'), comp('b', { status: 'proposed-add', file: '' })],
+          trails: trails(),
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('a proposed component may claim a module without a file', () => {
+    expect(
+      validateSubsystemModelCrossField(
+        doc({ components: [comp('a', { status: 'proposed-add', file: '', module: 'src/search.ts' })] }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('a component proposed for change or removal is still built: it needs its file and site', () => {
+    const problems = validateSubsystemModelCrossField(
+      doc({
+        components: [comp('a'), comp('b', { status: 'proposed-remove', file: '', module: 'src/b.ts' })],
+        trails: [
+          {
+            id: 'w1',
+            title: 'flow',
+            steps: [{ from: 'a', to: 'b', mechanism: 'calls', file: 'src/a.ts', purl: 'pkg:github/acme/app#src/a.ts', symbol: 'a' }],
+          },
+        ],
+      }),
+    );
+    expect(problems.map((p) => p.path).sort()).toEqual(['/components/1/module', '/trails/0/steps/0/site']);
+  });
+
+  test('flags a component that is both proposed and deprecated', () => {
+    const problems = validateSubsystemModelCrossField(
+      doc({ components: [comp('a', { status: 'proposed-add', deprecated: true })] }),
+    );
+    expect(problems.map((p) => p.path)).toEqual(['/components/0/status']);
   });
 });

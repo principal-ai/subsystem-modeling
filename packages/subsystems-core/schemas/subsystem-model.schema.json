@@ -81,6 +81,16 @@
         "service"
       ]
     },
+    "status": {
+      "type": "string",
+      "description": "Lifecycle of a claim. Absent means `built`: the code exists and the claim is verified against it. `proposed-add` is planned, not built — keep the real `construct` so it draws as the thing it will be; verification skips it. `proposed-change` and `proposed-remove` mark a built claim a proposal would alter or delete; both stay verified.",
+      "enum": [
+        "built",
+        "proposed-add",
+        "proposed-change",
+        "proposed-remove"
+      ]
+    },
     "deprecated": {
       "type": "boolean",
       "description": "The claim was real but its source is gone upstream — deleted or renamed. Verification skips source checks, so the component stops blocking verification. Transitional: a cleanup pass removes it and repairs the trails that referenced it."
@@ -190,6 +200,10 @@
         "role": {
           "$ref": "#/$defs/role"
         },
+        "status": {
+          "$ref": "#/$defs/status",
+          "description": "Lifecycle of this component; absent means `built`. `proposed-add`: not built yet — `file` / `symbol` say where it is meant to live (either may be empty) and verification skips it. `proposed-change` / `proposed-remove`: built, and a proposal would alter or delete it; still verified."
+        },
         "deprecated": {
           "$ref": "#/$defs/deprecated"
         },
@@ -272,9 +286,12 @@
         },
         "site": {
           "type": "object",
-          "description": "The construct containing the seam site, with its full declaration range. Required for `calls`: the caller frame must be housed by the `from` component. For `uses` and data/event seams it is the via-site evidence and is optional. Same file/repo as the step.",
+          "description": "The construct containing the seam site, with its full declaration range. Required for a built `calls` step (enforced by cross-field validation, which knows whether the step is proposed): the caller frame must be housed by the `from` component. For `uses` and data/event seams it is the via-site evidence and is optional. Same file/repo as the step.",
           "additionalProperties": false,
-          "required": ["symbol", "span"],
+          "required": [
+            "symbol",
+            "span"
+          ],
           "properties": {
             "symbol": {
               "type": "string",
@@ -295,7 +312,11 @@
           "type": "object",
           "description": "The construct the seam reaches. Distinct from `to` (a component alias): the target can be a method on a modeled component, or a construct that is not a node at all.",
           "additionalProperties": false,
-          "required": ["purl", "file", "symbol"],
+          "required": [
+            "purl",
+            "file",
+            "symbol"
+          ],
           "properties": {
             "purl": {
               "type": "string",
@@ -337,22 +358,12 @@
           "type": "string",
           "minLength": 1,
           "description": "Free-text note anchored to this step's site line. Optional, informative only, never verified against source; viewers surface it in the codeview's annotation column."
+        },
+        "status": {
+          "$ref": "#/$defs/status",
+          "description": "Lifecycle of this seam; absent means `built`. `proposed-add` for a planned seam between two built components, `proposed-remove` for one a proposal would cut. A step touching a `proposed-add` component is an addition without saying so (touching a `proposed-remove` one, a removal). Verification skips added steps, and an added `calls` step need not carry `site`."
         }
-      },
-      "allOf": [
-        {
-          "description": "A calls step claims the site is the caller frame, so it must carry the enclosing site construct. Other mechanisms may use site as evidence but are not required to.",
-          "if": {
-            "required": ["mechanism"],
-            "properties": {
-              "mechanism": { "const": "calls" }
-            }
-          },
-          "then": {
-            "required": ["site"]
-          }
-        }
-      ]
+      }
     },
     "trail": {
       "type": "object",

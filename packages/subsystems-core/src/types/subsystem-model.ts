@@ -299,6 +299,78 @@ export type SubsystemConstructDeclaration =
   | SubsystemStoreDeclaration
   | SubsystemCustomEntityDeclaration;
 
+/**
+ * Where a claim is in its life. Absent means `built`: the code exists, nothing
+ * is planned for it, and the claim is verified against it. The `proposed-*`
+ * values name what a proposal would do:
+ *
+ *  - `proposed-add` — planned, not built. The claim keeps its real `construct`
+ *    (and `role`, `declaration`, …) so it draws as the thing it will be, but
+ *    there is no source yet, so verification skips it.
+ *  - `proposed-change` — built, and planned to change. Still verified.
+ *  - `proposed-remove` — built, and planned to go. Still verified until it does.
+ */
+export type SubsystemLifecycleStatus =
+  | 'built'
+  | 'proposed-add'
+  | 'proposed-change'
+  | 'proposed-remove';
+
+/** What a proposal would do to a claim. */
+export type SubsystemProposalAction = 'add' | 'change' | 'remove';
+
+/** The action a claim's `status` proposes, or undefined when it is plainly built. */
+export function proposalAction(
+  claim: { status?: SubsystemLifecycleStatus } | undefined,
+): SubsystemProposalAction | undefined {
+  switch (claim?.status) {
+    case 'proposed-add':
+      return 'add';
+    case 'proposed-change':
+      return 'change';
+    case 'proposed-remove':
+      return 'remove';
+    default:
+      return undefined;
+  }
+}
+
+/** True when the component is planned but not built — there is no source to check. */
+export function isUnbuiltComponent(
+  component: Pick<SubsystemComponent, 'status'> | undefined,
+): boolean {
+  return proposalAction(component) === 'add';
+}
+
+/**
+ * What a proposal would do to a trail step. The step says so itself, or it
+ * follows from its ends: a seam into or out of a component that is not built
+ * cannot exist yet (`add`), and one touching a component that is going away
+ * goes with it (`remove`). A component that merely changes leaves its seams be.
+ */
+export function stepProposalAction(
+  step: Pick<SubsystemTrailStep, 'from' | 'to' | 'status'>,
+  componentByAlias: ReadonlyMap<string, Pick<SubsystemComponent, 'status'>>,
+): SubsystemProposalAction | undefined {
+  const own = proposalAction(step);
+  if (own) return own;
+  const ends = [
+    proposalAction(componentByAlias.get(step.from)),
+    proposalAction(componentByAlias.get(step.to)),
+  ];
+  if (ends.includes('add')) return 'add';
+  if (ends.includes('remove')) return 'remove';
+  return undefined;
+}
+
+/** True when a trail step is planned but not built — nothing in the code to check. */
+export function isUnbuiltStep(
+  step: Pick<SubsystemTrailStep, 'from' | 'to' | 'status'>,
+  componentByAlias: ReadonlyMap<string, Pick<SubsystemComponent, 'status'>>,
+): boolean {
+  return stepProposalAction(step, componentByAlias) === 'add';
+}
+
 /** A component node — the named unit, construct-tagged. */
 export interface SubsystemComponent {
   /**
@@ -324,6 +396,14 @@ export interface SubsystemComponent {
   logo?: string;
   purpose?: string;
   role?: SubsystemComponentRole;
+  /**
+   * Lifecycle of the claim; absent means `built`. `proposed-add` is planned
+   * work: `file` and `symbol` say where it is meant to live (either may be
+   * empty), and verification skips it. `proposed-change` and `proposed-remove`
+   * mark a built component a proposal would alter or delete; both stay
+   * verified. Drop the field once the proposal lands.
+   */
+  status?: SubsystemLifecycleStatus;
   /**
    * The claim was real but its source is gone — deleted or renamed upstream.
    * Verification skips source checks so a model carrying deprecations is no
@@ -475,6 +555,15 @@ export interface SubsystemTrailStep {
    * mechanism + filename fallback.
    */
   symbol: string;
+  /**
+   * Lifecycle of the seam; absent means `built`. Mark a step `proposed-add`
+   * for a planned seam between two built components, `proposed-remove` for one
+   * a proposal would cut. A step that touches a `proposed-add` component is
+   * itself an addition without saying so (and one touching a `proposed-remove`
+   * component a removal). Verification skips added steps, and an added `calls`
+   * step need not carry a `site`.
+   */
+  status?: SubsystemLifecycleStatus;
   /**
    * Free-text note anchored to this step's site line. Optional — informative
    * only, never verified against source; viewers surface it via the codeview's

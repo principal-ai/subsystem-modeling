@@ -139,6 +139,10 @@ export interface SubsystemModelAuditReport {
     anchorsExact: number
     graphifyConfirmed: number
     externalsSkipped: number
+    /** Proposed components skipped — planned, with no source to check yet. */
+    proposedSkipped: number
+    /** Proposed trail steps skipped — the seam is not in the code yet. */
+    stepsProposed: number
     missingFiles: number
     missingSymbols: number
     trailFailures: number

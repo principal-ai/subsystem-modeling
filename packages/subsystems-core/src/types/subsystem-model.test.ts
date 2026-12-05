@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { toPortableDocument } from "./subsystem-model";
+import { isUnbuiltComponent, isUnbuiltStep, proposalAction, stepProposalAction, toPortableDocument } from "./subsystem-model";
 
 const schema = JSON.parse(
 	readFileSync(
@@ -10,7 +10,7 @@ const schema = JSON.parse(
 	),
 ) as {
 	properties: Record<string, unknown>;
-	$defs: Record<string, { properties?: Record<string, unknown> }>;
+	$defs: Record<string, { properties?: Record<string, unknown>; enum?: string[] }>;
 };
 
 describe("toPortableDocument", () => {
@@ -80,6 +80,39 @@ describe("subsystem-model schema", () => {
 	test("trail steps can carry verifiable site and target constructs", () => {
 		expect(schema.$defs.trailStep?.properties?.site).toBeDefined();
 		expect(schema.$defs.trailStep?.properties?.target).toBeDefined();
+	});
+
+	test("components and trail steps carry a lifecycle status", () => {
+		expect(schema.$defs.status?.enum).toEqual(["built", "proposed-add", "proposed-change", "proposed-remove"]);
+		const component = Object.values(schema.$defs).find(
+			(d) => (d as { properties?: { alias?: unknown } }).properties?.alias,
+		) as { properties: Record<string, unknown> };
+		expect(component.properties.status).toBeDefined();
+		expect(schema.$defs.trailStep?.properties?.status).toBeDefined();
+	});
+
+	test("a step's proposal follows its own status, then its ends", () => {
+		const byAlias = new Map([
+			["a", {}],
+			["new", { status: "proposed-add" as const }],
+			["going", { status: "proposed-remove" as const }],
+			["changing", { status: "proposed-change" as const }],
+		]);
+		expect(proposalAction(byAlias.get("new"))).toBe("add");
+		expect(proposalAction(byAlias.get("a"))).toBeUndefined();
+		expect(isUnbuiltComponent(byAlias.get("new"))).toBe(true);
+		// Changing or going away is still built.
+		expect(isUnbuiltComponent(byAlias.get("going"))).toBe(false);
+		expect(isUnbuiltComponent(byAlias.get("changing"))).toBe(false);
+
+		expect(stepProposalAction({ from: "a", to: "a" }, byAlias)).toBeUndefined();
+		expect(stepProposalAction({ from: "a", to: "new" }, byAlias)).toBe("add");
+		expect(stepProposalAction({ from: "going", to: "a" }, byAlias)).toBe("remove");
+		expect(stepProposalAction({ from: "a", to: "changing" }, byAlias)).toBeUndefined();
+		expect(stepProposalAction({ from: "a", to: "a", status: "proposed-remove" }, byAlias)).toBe("remove");
+		// Only an added step is unbuilt.
+		expect(isUnbuiltStep({ from: "a", to: "new" }, byAlias)).toBe(true);
+		expect(isUnbuiltStep({ from: "going", to: "a" }, byAlias)).toBe(false);
 	});
 
 	test("a store declares its own value type", () => {

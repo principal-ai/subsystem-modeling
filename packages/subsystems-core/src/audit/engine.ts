@@ -12,6 +12,7 @@ import type {
   SubsystemComponent,
   SubsystemTrail,
 } from '../types/subsystem-model'
+import { isUnbuiltComponent, isUnbuiltStep } from '../types/subsystem-model'
 import {
   auditBoundaryFields,
   auditProcessBacking,
@@ -245,7 +246,13 @@ export async function runSubsystemModelAudit(
     }
 
     const files = await deps.verifyModelFiles(model)
-    const missingFileAliases = new Set(files.missing.map((m) => m.componentAlias))
+    // A proposed component's file is where the code is meant to live, so its
+    // absence is expected — never a missing file.
+    const proposedAliases = new Set(
+      model.components.filter(isUnbuiltComponent).map((c) => c.alias),
+    )
+    const missingFiles = files.missing.filter((m) => !proposedAliases.has(m.componentAlias))
+    const missingFileAliases = new Set(missingFiles.map((m) => m.componentAlias))
 
     const findings: SubsystemModelAuditFinding[] = unconnectedComponentFindings(
       model.components,
@@ -273,6 +280,7 @@ export async function runSubsystemModelAudit(
     let signaturesMatched = 0
     let anchorsExact = 0
     let externalsSkipped = 0
+    let proposedSkipped = 0
     let missingSymbols = 0
 
     const seenComponentIssue = new Set<string>([...missingFileAliases])
@@ -281,6 +289,30 @@ export async function runSubsystemModelAudit(
     const cacheUnavailablePurls = new Set<string>()
 
     for (const c of model.components) {
+      // A proposed claim has no source yet. Skip it; it becomes checkable when
+      // its status flips to built.
+      if (isUnbuiltComponent(c)) {
+        proposedSkipped++
+        okComponents++
+        checks.push({
+          componentAlias: c.alias,
+          componentName: c.name,
+          construct: c.construct,
+          symbol: c.symbol,
+          file: c.file || undefined,
+          fileExists: null,
+          symbolDeclared: null,
+          declarationFreshness: 'n/a',
+          constructMatch: null,
+          signature: 'n/a',
+          anchor: 'n/a',
+          graphify: 'skipped',
+          verdict: 'skipped',
+          note: 'proposed — not built yet',
+        })
+        continue
+      }
+
       // A deprecated claim's source is gone upstream — deliberately, with a
       // commit recorded. Skip it so the model converges.
       if (c.deprecated) {
@@ -752,6 +784,7 @@ export async function runSubsystemModelAudit(
     let stepsVerified = 0
     let stepsUnconfirmed = 0
     let stepsStale = 0
+    let stepsProposed = 0
     const componentByAlias = new Map(
       model.components.map((c) => [c.alias, c]),
     )
@@ -761,6 +794,12 @@ export async function runSubsystemModelAudit(
         const step = trail.steps[stepIndex]!
         const toComponent = componentByAlias.get(step.to)
         const fromComponent = componentByAlias.get(step.from)
+
+        // A proposed seam is not in the code yet — nothing to resolve.
+        if (isUnbuiltStep(step, componentByAlias)) {
+          stepsProposed++
+          continue
+        }
 
         // A calls step's site is the caller frame, so the portable schema
         // requires it. Surface stored models from before that requirement as a
@@ -982,7 +1021,9 @@ export async function runSubsystemModelAudit(
       anchorsExact,
       graphifyConfirmed: anchorsExact,
       externalsSkipped,
-      missingFiles: files.missingCount,
+      proposedSkipped,
+      stepsProposed,
+      missingFiles: missingFiles.length,
       missingSymbols,
       trailFailures: 0,
       stepsUnconfirmed,
