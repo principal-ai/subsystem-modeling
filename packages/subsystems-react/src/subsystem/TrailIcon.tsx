@@ -26,6 +26,22 @@ export function trailChangeColor(theme: Theme, change: TrailChange): string {
       : (theme.colors.warning ?? '#eab308');
 }
 
+/** A proposed addition's green — brighter than the theme's success tone, which
+ *  reads dull as a badge outline or a thin dashed edge on the dark canvas. */
+export const PROPOSED_ADD_COLOR = '#22c55e';
+
+/**
+ * Colour for what a proposal does: green add, yellow change, red removal. Change
+ * and removal share the trail-change tones; an addition uses the brighter green.
+ */
+export function proposalActionColor(
+  theme: Theme,
+  action: 'add' | 'change' | 'remove',
+): string {
+  if (action === 'add') return PROPOSED_ADD_COLOR;
+  return trailChangeColor(theme, action === 'change' ? 'changed' : 'removed');
+}
+
 /**
  * The small corner badge for a change — + added, − removed, a plain dot changed —
  * so the meaning does not rest on colour alone. Position it over a relatively

@@ -10,6 +10,7 @@ import type {
   SubsystemGraphNodeData,
   SubsystemNodeIssue,
 } from '../../../subsystem/model';
+import { componentNodeHeight } from '../../../subsystem/model';
 
 /**
  * NodeAnatomy — a dissection of the component node's visual language.
@@ -55,7 +56,7 @@ function nodeProps(
     data: { component, ...(opts?.issue ? { issue: opts.issue } : {}) },
     selected: opts?.selected ?? false,
     width: opts?.width ?? NODE_W,
-    height: opts?.height ?? NODE_H,
+    height: opts?.height ?? componentNodeHeight(component, opts?.width ?? NODE_W),
   } as unknown as NodeProps<Node<SubsystemGraphNodeData, 'subsystem-component'>>;
 }
 
@@ -114,7 +115,7 @@ const CHANNELS: Channel[] = [
   },
   {
     label: 'role badge',
-    note: 'bottom-center secondary badge = role.',
+    note: 'secondary badge inside the node, under the title = role.',
     component: {
       alias: 'role',
       name: 'handleRequest',
@@ -123,6 +124,33 @@ const CHANNELS: Channel[] = [
       purl: PURL,
       symbol: 'handleRequest',
       role: 'entry',
+    },
+  },
+  {
+    label: 'long name + role badge',
+    note: 'a title that wraps adds a line; the badge row keeps its place under it.',
+    component: {
+      alias: 'role-long',
+      name: 'handleWalkthroughEventStream',
+      construct: 'function',
+      file: 'src/bun/http-server.ts',
+      purl: PURL,
+      symbol: 'handleWalkthroughEventStream',
+      role: 'entry',
+    },
+  },
+  {
+    label: 'very long name + two badges',
+    note: 'three title lines over a storage + role pair — the node grows to hold both.',
+    component: {
+      alias: 'store-long',
+      name: 'agentWalkthroughProposalContextSessionCache',
+      construct: 'store',
+      file: 'src/bun/session-cache.ts',
+      purl: PURL,
+      symbol: 'agentWalkthroughProposalContextSessionCache',
+      role: 'service',
+      declaration: storeDetail,
     },
   },
   {
@@ -187,7 +215,7 @@ function ChannelCell({ channel }: { channel: Channel }) {
       <div style={{ fontFamily: MONO, fontSize: 11, color: muted, minHeight: 28 }}>
         {channel.label}
       </div>
-      <div style={{ position: 'relative', width: NODE_W, height: NODE_H, margin: '14px 0 16px' }}>
+      <div style={{ position: 'relative', width: NODE_W, height: componentNodeHeight(channel.component, NODE_W), margin: '14px 0 16px' }}>
         <SubsystemComponentNode {...nodeProps(channel.component, { selected: channel.selected })} />
       </div>
       <div style={{ fontSize: 10, fontFamily: MONO, color: muted, lineHeight: 1.5 }}>
@@ -203,11 +231,11 @@ const LEGEND: Array<[string, string]> = [
   ['border width', '2px; 3px proposed; 4px when selected or file-matched'],
   ['corners', '8px rounded; square for `external`'],
   ['primary row (top)', 'construct / framework / entity icon + label'],
-  ['secondary cluster (bottom)', 'role; storage; deprecation'],
+  ['secondary row (inside, under the title)', 'role; storage; deprecation — the node grows a row to hold them'],
   ['state markers', 'working / proposed / removed top-right; issue bottom-right'],
   ['fill', 'backgroundSecondary; opacity 0.18 when dimmed'],
-  ['OCCUPIED', 'top-center · top-right · bottom-center · bottom-right · border · fill'],
-  ['FREE', 'an outer ring/halo, and the bottom-left corner'],
+  ['OCCUPIED', 'top-center · top-right · bottom-right · border · fill'],
+  ['FREE', 'an outer ring/halo, the bottom edge, and the bottom-left corner'],
 ];
 
 /** The node's existing channels, one per cell, with a legend. */

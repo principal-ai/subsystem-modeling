@@ -34,7 +34,7 @@ import {
   applyNodeChanges,
 } from '@xyflow/react';
 import { useTheme } from '@principal-ade/industry-theme';
-import { SUBSYSTEM_MODEL_DESCRIPTION_MAX } from '@principal-ai/subsystems-core';
+import { SUBSYSTEM_MODEL_DESCRIPTION_MAX, proposalAction, stepProposalAction } from '@principal-ai/subsystems-core';
 import { ArrowDown, ArrowRight, Boxes, Files, Route, Unlink, X } from 'lucide-react';
 import {
   buildSubsystemGraph,
@@ -114,7 +114,7 @@ import {
   type TrailsStepChange,
 } from './TrailsPanel';
 import { emphasisKey, variationStepNumber, type StepEmphasisMap } from './stepEmphasis';
-import type { TrailChange } from './TrailIcon';
+import { proposalActionColor, type TrailChange } from './TrailIcon';
 import {
   EDGE_LABEL_WIDTH,
   EDGE_LABEL_HEIGHT,
@@ -425,7 +425,8 @@ export interface SubsystemComponentGraphProps {
   focusedVariationStepIndexes?: ReadonlyMap<string, ReadonlySet<number>>;
   /**
    * PROTOTYPE: host-local component aliases awaiting confirmation. Their boxes
-   * use the proposal border, name colour and `PROPOSED` badge.
+   * use the dashed border and the `PROPOSED` badge. A component
+   * whose model `status` is `proposed` draws the same way without being listed.
    */
   proposedComponentAliases?: Set<string>;
   /**
@@ -474,8 +475,8 @@ export interface SubsystemComponentGraphProps {
   /**
    * What the host says is happening to each component, by alias: `added`, `removed` or
    * `changed`. The node shows the same badge as a trail does (green +, red −, yellow dot).
-   * Components not listed fall back to the older flags: `proposedComponentAliases` reads as
-   * added and `removedComponentAliases` as removed.
+   * Components not listed fall back to `removedComponentAliases`, which reads as removed.
+   * A proposed component wears the PROPOSED badge and gets no change marker by default.
    */
   componentChanges?: ReadonlyMap<string, TrailChange>;
   /**
@@ -932,10 +933,33 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
   const proposedEdgeId = proposedStep
     ? trailStepGraphEdgeId(proposedStep.step)
     : null;
-  const proposedEdgeIds = useMemo(
-    () => new Set(proposedEdgeId ? [proposedEdgeId] : []),
-    [proposedEdgeId],
-  );
+  // Steps the model itself marks as proposed: a `proposed-*` status on the
+  // step, or implied by a component it joins. They draw dashed like a
+  // host-staged step, in the colour of what the proposal does.
+  const modelProposedSteps = useMemo(() => {
+    const byAlias = new Map(components.map((c) => [c.alias, c]));
+    const edgeColors = new Map<string, string>();
+    const stepKeys = new Set<string>();
+    for (const trail of trails ?? []) {
+      for (const step of trail.steps) {
+        const action = stepProposalAction(step, byAlias);
+        if (!action) continue;
+        edgeColors.set(trailStepGraphEdgeId(step), proposalActionColor(theme, action));
+        stepKeys.add(emphasisKey(trail.id, step));
+      }
+    }
+    return { edgeColors, stepKeys };
+  }, [components, trails, theme]);
+  const proposalColorByEdgeId = modelProposedSteps.edgeColors;
+  const proposedEdgeIds = useMemo(() => {
+    const ids = new Set(modelProposedSteps.edgeColors.keys());
+    if (proposedEdgeId) ids.add(proposedEdgeId);
+    return ids;
+  }, [proposedEdgeId, modelProposedSteps]);
+  const allProposedStepKeys = useMemo(() => {
+    if (modelProposedSteps.stepKeys.size === 0) return proposedStepKeys;
+    return new Set([...modelProposedSteps.stepKeys, ...(proposedStepKeys ?? [])]);
+  }, [modelProposedSteps, proposedStepKeys]);
   // The staged step is a variation of the step it would replace, not the next
   // sequential step. Share that label with the panel and the canvas edge.
   const proposedStepLabel = proposedStep
@@ -2413,9 +2437,11 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         };
       }
       const comp = (n.data as { component?: SubsystemComponent } | undefined)?.component;
+      // Proposed in the model itself (a `proposed-*` status), or staged by the host.
       const proposed =
-        comp?.alias != null &&
-        proposedComponentAliases?.has(comp.alias) === true;
+        proposalAction(comp) != null ||
+        (comp?.alias != null &&
+          proposedComponentAliases?.has(comp.alias) === true);
       const working =
         comp?.alias != null &&
         workingComponentAliases?.has(comp.alias) === true;
@@ -2446,7 +2472,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       // one lookup covers both node kinds.
       const issueBadge =
         issueBadgeByAlias.get(n.id) ?? regionIssueByNodeId.get(n.id);
-      const change = componentChanges?.get(n.id) ?? (removed ? 'removed' : proposed ? 'added' : undefined);
+      const change = componentChanges?.get(n.id) ?? (removed ? 'removed' : undefined);
       if (
         fileMatch === undefined &&
         !isSelected &&
@@ -2492,7 +2518,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           ? {
               ...markerEnd,
               color: proposed
-                ? HOST_PROPOSAL_COLOR
+                ? (proposalColorByEdgeId.get(e.id) ?? HOST_PROPOSAL_COLOR)
                 : dimmed
                   ? hexWithAlpha(markerEnd.color, EDGE_DIM_ALPHA)
                   : markerEnd.color,
@@ -2500,7 +2526,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           : markerEnd;
       return {
         ...e,
-        data: { ...(e.data as object), dimmed, proposed },
+        data: { ...(e.data as object), dimmed, proposed, proposalColor: proposalColorByEdgeId.get(e.id) },
         markerEnd: nextMarker,
       };
     };
@@ -2536,7 +2562,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         const hidden = vis.hidden || !edgeInView(e);
         return {
           ...paint(e, dimmed, proposed),
-          data: { ...(e.data as object), dimmed, ghost, proposed },
+          data: { ...(e.data as object), dimmed, ghost, proposed, proposalColor: proposalColorByEdgeId.get(e.id) },
           hidden,
         };
       });
@@ -2548,7 +2574,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         const dimmed = e.id !== selectedEdgeId || ghost;
         return {
           ...paint(e, dimmed, proposed),
-          data: { ...(e.data as object), dimmed, ghost, proposed },
+          data: { ...(e.data as object), dimmed, ghost, proposed, proposalColor: proposalColorByEdgeId.get(e.id) },
           hidden: !edgeInView(e),
         };
       });
@@ -2558,11 +2584,11 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       const proposed = !ghost && proposedEdgeIds.has(e.id);
       return {
         ...paint(e, ghost, proposed),
-        data: { ...(e.data as object), dimmed: ghost, ghost, proposed },
+        data: { ...(e.data as object), dimmed: ghost, ghost, proposed, proposalColor: proposalColorByEdgeId.get(e.id) },
         hidden: !edgeInView(e),
       };
     });
-  }, [baseEdges, selectedEdgeId, openedEdgeIds, focusEdgeIds, previewEdgeIds, externalHighlightEdgeIds, issueFocusEdgeIds, resolvedEdgeView, ghostEdgeIds, proposedEdgeIds]);
+  }, [baseEdges, selectedEdgeId, openedEdgeIds, focusEdgeIds, previewEdgeIds, externalHighlightEdgeIds, issueFocusEdgeIds, resolvedEdgeView, ghostEdgeIds, proposedEdgeIds, proposalColorByEdgeId]);
 
   // Gated on layoutReady so the pre-reveal Pass 1 swap never flashes a count.
   const unroutedIds = useMemo(
@@ -3667,6 +3693,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           dimmed?: boolean;
           ghost?: boolean;
           proposed?: boolean;
+          proposalColor?: string;
           labelX?: number;
           labelY?: number;
           pathLength?: number;
@@ -3679,6 +3706,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           dimmed: d?.dimmed === true,
           ghost: d?.ghost === true,
           proposed: d?.proposed === true,
+          proposalColor: d?.proposalColor,
           midX: d?.labelX ?? 0,
           midY: d?.labelY ?? 0,
           pathLength: d?.pathLength ?? 0,
@@ -3816,7 +3844,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       highlightedTrailIds={highlightedTrailIds}
       trailChanges={trailChanges}
       stepChanges={stepChanges}
-      proposedStepKeys={proposedStepKeys}
+      proposedStepKeys={allProposedStepKeys}
       focusedVariationStepIndexes={panelFocusedVariationStepIndexes}
       stepNumberLabels={panelStepNumberLabels}
       stepChange={stepChange}
@@ -3962,7 +3990,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
             const mechanism = lbl.mechanism;
             const isGraphify = lbl.provenance === 'graphify';
             const color = lbl.proposed
-              ? HOST_PROPOSAL_COLOR
+              ? (lbl.proposalColor ?? HOST_PROPOSAL_COLOR)
               : edgeColor({ mechanism, provenance: lbl.provenance });
             // Label chrome stays the crisp rounded box for every edge — graphify
             // provenance is carried by hue (GRAPHIFY_RELATION_COLOR), the dashed

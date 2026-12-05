@@ -8,6 +8,7 @@ import type {
   SubsystemComponent,
   SubsystemGraphNode,
 } from '../../../subsystem/model';
+import { componentNodeHeight } from '../../../subsystem/model';
 
 /**
  * `deprecated` marks a claim whose source is gone upstream. The node keeps a
@@ -38,7 +39,7 @@ function nodeProps(c: SubsystemComponent): NodeProps<SubsystemGraphNode> {
     data: { component: c },
     selected: false,
     width: 230,
-    height: 96,
+    height: componentNodeHeight(c, 230),
   } as unknown as NodeProps<SubsystemGraphNode>;
 }
 

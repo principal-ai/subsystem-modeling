@@ -193,7 +193,7 @@ const SECONDARY_BADGE_CASES: Array<{
     name: 'CheckoutButton',
     construct: 'function',
     badges: ['entry'],
-    primaryLabel: 'REACT · COMPONENT',
+    primaryLabel: 'UI COMPONENT',
     primaryBrand: 'React',
   },
   {

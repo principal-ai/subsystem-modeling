@@ -3,11 +3,12 @@
  *
  * Lightweight, purpose-built for the subsystem component graph: a component
  * renders a primary construct icon + label above its name, with secondary
- * role/storage/deprecation badges below and host-local state markers at the
+ * role/storage/deprecation badges inside, under the title, and host-local state markers at the
  * corners. Groups render as package containers. Clicking a component calls
  * `onSelect` (to open the entry point / file).
  */
 
+import { proposalAction, type SubsystemProposalAction } from "@principal-ai/subsystems-core";
 import {
   createContext,
   useContext,
@@ -37,6 +38,8 @@ import {
   storageBadgeColor,
   deriveNameFromSymbol,
   nodeMinWidthForBadges,
+  showsIdentityLine,
+  SECONDARY_BADGE_HEIGHT,
   MODULE_BADGE_INSET,
   moduleBadgeLabel,
   moduleBadgeHoverLabel,
@@ -64,7 +67,11 @@ import {
   TOGGLE_SIZE,
 } from "./containerCard";
 import { MORPH_MS } from "./graphMorph";
-import { trailChangeColor, type TrailChange } from "./TrailIcon";
+import {
+  proposalActionColor,
+  trailChangeColor,
+  type TrailChange,
+} from "./TrailIcon";
 import { TechMark, technologyBrand } from "./techIcons";
 import {
   DEPRECATED_ICON,
@@ -80,6 +87,7 @@ import {
   Minimize2,
   Minus,
   Package,
+  Pencil,
   Plus,
   TriangleAlert,
   WandSparkles,
@@ -220,6 +228,17 @@ function NodeStateMarker({
   );
 }
 
+/** The proposal badge per action: its wording and glyph. Colour comes from
+ *  `proposalActionColor`. */
+const PROPOSAL_BADGE: Record<
+  SubsystemProposalAction,
+  { label: string; Icon: LucideIcon }
+> = {
+  add: { label: "proposed", Icon: Plus },
+  change: { label: "proposed change", Icon: Pencil },
+  remove: { label: "proposed removal", Icon: Minus },
+};
+
 const COMPONENT_CHANGE_LABEL: Record<TrailChange, string> = {
   added: "Added component",
   removed: "Removed component",
@@ -336,15 +355,20 @@ export function SubsystemComponentNode(
   // the same palette the declaration panel and file drawer render with. A
   // component-authored `color` override wins over the construct.
   const color = componentColor(c, resolvePierreSyntaxThemeName(mode));
-  const proposed = data.proposed === true;
-  const proposalColor = HOST_PROPOSAL_COLOR;
+  // What a proposal would do to this component: named by the host, read from
+  // the model's `status`, or — for a host that only says "proposed" — an add.
+  const proposal: SubsystemProposalAction | undefined =
+    data.proposal ?? proposalAction(c) ?? (data.proposed === true ? "add" : undefined);
+  // Only an addition is not there yet. A change or a removal is drawn on the
+  // built node, so its border stays solid.
+  const unbuilt = proposal === "add";
   const working = data.working === true;
   const workingColor = theme.colors.accent ?? theme.colors.primary ?? "#a78bfa";
   const removed = data.removed === true;
   const removedColor = DEPRECATED_COLOR;
   // The host's explicit change wins; the older flags read as added / removed.
   const change: TrailChange | undefined =
-    data.change ?? (removed ? "removed" : proposed ? "added" : undefined);
+    data.change ?? (removed ? "removed" : undefined);
   const issue = data.issue;
   const issueColor =
     issue?.severity === "error"
@@ -356,6 +380,7 @@ export function SubsystemComponentNode(
   const primaryBrand =
     c.framework && c.stereotype ? technologyBrand(c.framework) : undefined;
   const primaryLabel = constructBadgeLabel(c);
+  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
   const primaryColor = constructBadgeColor(c) ?? color;
   const configuredMax = callbacks.maxNodeWidth;
   const maxWidth = configuredMax ?? 300;
@@ -383,10 +408,9 @@ export function SubsystemComponentNode(
   const removal = c.removedIn;
   const [showRemoval, setShowRemoval] = useState(false);
   const fileMatch = data.fileMatch as boolean | undefined;
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
   const hoverBg =
     theme.colors.backgroundHover ?? theme.colors.backgroundTertiary ?? nodeBg;
-  // State rides on markers and the name, not on a different border hue.
+  // State rides on markers, badges and border style, not on a different border hue.
   const borderColor = removed
     ? removedColor
     : fileMatch
@@ -397,17 +421,17 @@ export function SubsystemComponentNode(
   const isExternal = c.construct === "external";
   const nodeRadius = isExternal ? 0 : 8;
   const badgeRadius = isExternal ? 0 : 4;
-  const borderW = proposed ? 3 : isSelected || fileMatch ? 4 : 2;
-  const badgeBottom = -9 - borderW;
-  const borderStyle = removed || proposed ? "dashed" : "solid";
+  const borderW = unbuilt ? 3 : isSelected || fileMatch ? 4 : 2;
+  const ProposalIcon = proposal ? PROPOSAL_BADGE[proposal].Icon : Plus;
+  const borderStyle = removed || unbuilt ? "dashed" : "solid";
   const secondaryBadgeStyle: CSSProperties = {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     boxSizing: "border-box",
     gap: 5,
-    height: 26,
-    padding: "2px 8px",
+    height: SECONDARY_BADGE_HEIGHT,
+    padding: "0 8px",
     fontFamily: theme.fonts.monospace,
     fontSize: theme.fontSizes[1],
     fontWeight: 700,
@@ -415,8 +439,7 @@ export function SubsystemComponentNode(
     lineHeight: "17px",
     textTransform: "uppercase",
     whiteSpace: "nowrap",
-    background: nodeBg,
-    border: `2px solid currentColor`,
+    border: `1px solid currentColor`,
     borderRadius: badgeRadius,
   };
 
@@ -452,7 +475,9 @@ export function SubsystemComponentNode(
         background: hover ? hoverBg : nodeBg,
         // Selection / file-match thickens the border. Proposed and removed
         // ghosts are dashed; all other states keep the construct-colored border.
-        border: `${borderW}px ${borderStyle} ${borderColor}`,
+        borderWidth: borderW,
+        borderStyle,
+        borderColor,
         boxShadow: working
           ? `0 0 0 3px ${workingColor}55, 0 0 18px ${workingColor}44`
           : fileMatch
@@ -534,75 +559,44 @@ export function SubsystemComponentNode(
           anchor={working ? "top-left" : "top-right"}
         />
       )}
-
-      {/* Secondary badges — orthogonal role, storage backing, and deprecation. */}
-      {(roleLabel != null ||
-        storageLabel != null ||
-        deprecatedLabel != null) && (
-        <div
+      {/* Proposed — a badge astride the top edge, worded and coloured by what
+          the proposal does (green add, yellow change, red removal — the same
+          tones a trail's change badge uses), whatever the construct. The node
+          keeps its construct colour and the normal name colour. */}
+      {proposal && (
+        <span
+          title={PROPOSAL_BADGE[proposal].label}
+          aria-label={PROPOSAL_BADGE[proposal].label}
+          data-proposal={proposal}
           style={{
             position: "absolute",
-            bottom: badgeBottom,
+            top: -13 - borderW,
             left: "50%",
             transform: "translateX(-50%)",
             zIndex: 1,
-            display: "flex",
-            gap: 6,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxSizing: "border-box",
+            gap: 5,
+            height: 26,
+            padding: "2px 8px",
+            fontFamily: theme.fonts.monospace,
+            fontSize: theme.fontSizes[1],
+            fontWeight: 700,
+            letterSpacing: 0.5,
+            lineHeight: "17px",
+            textTransform: "uppercase",
             whiteSpace: "nowrap",
+            color: proposalActionColor(theme, proposal),
+            background: nodeBg,
+            border: `2px solid currentColor`,
+            borderRadius: badgeRadius,
           }}
         >
-          {storageLabel != null && storageColor != null && StorageIcon && (
-            <span
-              title={storageLabel}
-              aria-label={storageLabel}
-              style={{ ...secondaryBadgeStyle, color: storageColor }}
-            >
-              <StorageIcon size={14} strokeWidth={2} aria-hidden="true" />
-              <span>{storageLabel}</span>
-            </span>
-          )}
-          {roleLabel != null && roleColor != null && RoleIcon && (
-            <span
-              title={roleLabel}
-              aria-label={roleLabel}
-              style={{ ...secondaryBadgeStyle, color: roleColor }}
-            >
-              <RoleIcon size={14} strokeWidth={2} aria-hidden="true" />
-              <span>{roleLabel}</span>
-            </span>
-          )}
-          {deprecatedLabel != null && deprecatedColor != null && (
-            <span
-              role="button"
-              tabIndex={0}
-              aria-expanded={showRemoval}
-              aria-label={
-                removal
-                  ? `Deprecated — removed in ${removal.commit}. Show removal details.`
-                  : "Deprecated — show removal details."
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowRemoval((v) => !v);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setShowRemoval((v) => !v);
-                }
-              }}
-              style={{
-                ...secondaryBadgeStyle,
-                color: deprecatedColor,
-                cursor: "pointer",
-              }}
-            >
-              <DEPRECATED_ICON size={14} strokeWidth={2} aria-hidden="true" />
-              <span>{deprecatedLabel}</span>
-            </span>
-          )}
-        </div>
+          <ProposalIcon size={14} strokeWidth={2.5} aria-hidden="true" />
+          <span>{PROPOSAL_BADGE[proposal].label}</span>
+        </span>
       )}
 
       {/* Removal provenance popover — anchored above the deprecated badge, so it
@@ -670,8 +664,9 @@ export function SubsystemComponentNode(
         style={{
           fontSize: theme.fontSizes[2],
           fontWeight: 600,
-          color: proposed ? proposalColor : theme.colors.text,
-          textDecoration: removed ? "line-through" : undefined,
+          color: theme.colors.text,
+          textDecoration:
+            removed || proposal === "remove" ? "line-through" : undefined,
           lineHeight: 1.2,
           textAlign: "center",
           // Let long names wrap within the node's capped width (instead of
@@ -688,14 +683,12 @@ export function SubsystemComponentNode(
       {/* Hide the identity line when the symbol is just the title without its
           decoration (`()` or ` {}`) — only show it when it adds information
           (e.g. the dotted host on methods, or a different code identity). */}
-      {c.symbol &&
-        c.symbol !==
-          displayName.replace(/ ?\{\}$/, "").replace(/\(\)$/, "") && (
+      {showsIdentityLine(c) && (
           <div
             style={{
               fontSize: theme.fontSizes[0],
               fontFamily: theme.fonts.monospace,
-              color: proposed ? proposalColor : color,
+              color,
               textDecoration: removed ? "line-through" : undefined,
               marginTop: 1,
               textAlign: "center",
@@ -709,6 +702,75 @@ export function SubsystemComponentNode(
             {c.symbol}
           </div>
         )}
+
+      {/* Secondary badges — orthogonal role, storage backing, and deprecation —
+          in a row inside the node, under the title. `componentNodeHeight`
+          reserves the row. */}
+      {(roleLabel != null ||
+        storageLabel != null ||
+        deprecatedLabel != null) && (
+        <div
+          style={{
+            display: "flex",
+            flex: "0 0 auto",
+            justifyContent: "center",
+            gap: 6,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {storageLabel != null && storageColor != null && StorageIcon && (
+            <span
+              title={storageLabel}
+              aria-label={storageLabel}
+              style={{ ...secondaryBadgeStyle, color: storageColor }}
+            >
+              <StorageIcon size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{storageLabel}</span>
+            </span>
+          )}
+          {roleLabel != null && roleColor != null && RoleIcon && (
+            <span
+              title={roleLabel}
+              aria-label={roleLabel}
+              style={{ ...secondaryBadgeStyle, color: roleColor }}
+            >
+              <RoleIcon size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{roleLabel}</span>
+            </span>
+          )}
+          {deprecatedLabel != null && deprecatedColor != null && (
+            <span
+              role="button"
+              tabIndex={0}
+              aria-expanded={showRemoval}
+              aria-label={
+                removal
+                  ? `Deprecated — removed in ${removal.commit}. Show removal details.`
+                  : "Deprecated — show removal details."
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowRemoval((v) => !v);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  setShowRemoval((v) => !v);
+                }
+              }}
+              style={{
+                ...secondaryBadgeStyle,
+                color: deprecatedColor,
+                cursor: "pointer",
+              }}
+            >
+              <DEPRECATED_ICON size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{deprecatedLabel}</span>
+            </span>
+          )}
+        </div>
+      )}
 
       <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
       <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
@@ -1166,7 +1228,9 @@ export function SubsystemEdge({
   const edgeRef = { mechanism, provenance: data?.provenance };
   const ghost = data?.ghost === true;
   const proposed = data?.proposed === true;
-  const color = proposed ? HOST_PROPOSAL_COLOR : edgeColor(edgeRef);
+  const color = proposed
+    ? (data?.proposalColor ?? HOST_PROPOSAL_COLOR)
+    : edgeColor(edgeRef);
   // Dash style encodes provenance (graphify) and relationship kind (dashed =
   // inverted-control or observational: hierarchy, registration, watches).
   // Host-local proposal/previous-state edges are dashed too.

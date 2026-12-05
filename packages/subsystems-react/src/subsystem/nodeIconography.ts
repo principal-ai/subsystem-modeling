@@ -58,6 +58,7 @@ export const CONSTRUCT_ICON: Record<SubsystemComponentConstruct, LucideIcon> = {
 const ENTITY_ICON: Record<string, LucideIcon> = {
   person: UserRound,
   agent: Bot,
+  bot: Bot,
   service: Server,
   queue: List,
 };

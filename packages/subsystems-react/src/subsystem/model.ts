@@ -13,6 +13,7 @@
  * on top.
  */
 
+import type { SubsystemProposalAction } from '@principal-ai/subsystems-core';
 import {
   MarkerType,
   type Edge,
@@ -1243,13 +1244,20 @@ export interface SubsystemGraphNodeData extends Record<string, unknown> {
   dimmed?: boolean;
   /** Host-local proposal: the component box is awaiting confirmation. */
   proposed?: boolean;
+  /**
+   * What a proposal would do to this component — add, change or remove it. Sets the badge's
+   * wording and colour. Defaults from the component's model `status`, else `add` when
+   * `proposed` is set.
+   */
+  proposal?: SubsystemProposalAction;
   /** Host-local working indicator: the agent is working on this component. */
   working?: boolean;
   /** Host-local removal ghost: the component was removed but stays dimmed in place. */
   removed?: boolean;
   /**
    * What the host says is happening to this component, drawn as the corner badge (green +,
-   * red −, yellow dot) used on trails. Defaults from `removed` (removed) and `proposed` (added).
+   * red −, yellow dot) used on trails. Defaults from `removed` (removed). A proposed component
+   * wears the PROPOSED badge instead, so it gets no change marker unless the host sets one.
    */
   change?: 'added' | 'removed' | 'changed';
   /** Diagnostics badge — see `SubsystemNodeIssue`. Absent when no findings. */
@@ -1357,6 +1365,9 @@ export interface SubsystemGraphEdgeData extends Record<string, unknown> {
   /** Host-local step change awaiting confirmation. Laid out and focused with
    *  the existing step, but rendered as a proposal-colored dashed edge. */
   proposed?: boolean;
+  /** Colour for a proposed edge whose action is known (add / change / remove);
+   *  absent means the generic proposal colour. */
+  proposalColor?: string;
   /**
    * How many edges this line stands for, when a collapsed frame rolled them up
    * (one line per source/target/mechanism). Absent on an ordinary edge.
@@ -1652,7 +1663,7 @@ export const ROLE_COLOR: Record<SubsystemComponentRole, string> = {
 
 /**
  * Brand color for the left construct/stereotype badge when a framework owns
- * the label (e.g. `react · component`). Node border stays construct-colored.
+ * the label (e.g. a React `UI component`). Node border stays construct-colored.
  */
 export const FRAMEWORK_BADGE_COLOR: Record<string, string> = {
   react: '#61dafb', // React cyan
@@ -1748,7 +1759,8 @@ export function storageBadgeColor(component: {
  * Primary badge text for a node: prefer framework stereotype over the
  * language construct so a React UI unit reads as "component" / "hook"
  * rather than "function". When both framework and stereotype are set,
- * show `framework · stereotype` (e.g. `react · component`). A custom
+ * show `framework · stereotype` (e.g. `react · hook`) — except a React
+ * component, which reads `UI component` beside the React mark. A custom
  * entity wears its `entityKind` (Person/agent/queue) as the badge.
  */
 export function constructBadgeLabel(component: {
@@ -1767,6 +1779,11 @@ export function constructBadgeLabel(component: {
         ? 'custom entity'
         : component.construct;
   if (component.stereotype && component.framework) {
+    // The React mark already names the framework, so its component reads as
+    // what it is. Other React stereotypes (a hook is not UI) keep the pair.
+    if (component.framework === 'react' && component.stereotype === 'component') {
+      return 'UI component';
+    }
     return `${component.framework} · ${component.stereotype}`;
   }
   if (component.stereotype) return component.stereotype;
@@ -1775,7 +1792,7 @@ export function constructBadgeLabel(component: {
 
 /**
  * Left-badge accent: framework brand when the badge shows a framework
- * stereotype (e.g. React cyan for `react · component`); otherwise null so
+ * stereotype (e.g. React cyan for a React `UI component`); otherwise null so
  * the caller falls back to construct color. Border stays construct-colored.
  */
 export function constructBadgeColor(component: {
@@ -1792,6 +1809,9 @@ export const NODE_CSS_MIN_WIDTH = 200;
 export const BADGE_EDGE_INSET = 5;
 /** Measured component-node height: primary icon row, name, and optional identity. */
 export const COMPONENT_NODE_HEIGHT = 96;
+/** Height of an in-node secondary badge, and the flex gap above its row. */
+export const SECONDARY_BADGE_HEIGHT = 22;
+const SECONDARY_ROW_GAP = 8;
 /** Horizontal padding (16px per side) plus the widest border (4px). */
 const NODE_HORIZONTAL_CHROME = 36;
 /** Primary icon slot and the gap before its inline label. */
@@ -1810,9 +1830,77 @@ export function estimateBadgeLabelWidth(label: string): number {
   return (label?.length ?? 0) * BADGE_CHAR_WIDTH + SECONDARY_BOX_CHROME;
 }
 
+/** Vertical chrome above the title: border (2px × 2), top padding, icon row, gap. */
+const NODE_TITLE_TOP = 4 + 14 + 24 + 8;
+/** Title line box (16px × 1.2) and its widest plausible glyph advance. */
+const TITLE_LINE_HEIGHT = 19.2;
+const TITLE_CHAR_WIDTH = 9.7;
+/** Identity line under the title: flex gap, 1px margin, 12px text line. */
+const IDENTITY_LINE_HEIGHT = 8 + 1 + 15;
+/** Breathing room under a node's last row (title, identity line or badges). */
+const NODE_BOTTOM_PAD = 12;
+
+/** True when the node draws its code identity as a second line under the title. */
+export function showsIdentityLine(component: {
+  construct: SubsystemComponentConstruct;
+  symbol?: string;
+  name?: string;
+  file?: string;
+  stereotype?: string;
+}): boolean {
+  if (!component.symbol) return false;
+  const displayName = deriveNameFromSymbol(
+    component.symbol,
+    component.construct,
+    component.name,
+    component.file,
+    component.stereotype,
+  );
+  return component.symbol !== displayName.replace(/ ?\{\}$/, '').replace(/\(\)$/, '');
+}
+
+/**
+ * Height of a component node: sized to its rows — title lines, the identity
+ * line when shown, and the secondary badge row (storage, role, deprecation)
+ * when it carries any — with a little room under the last one, and never
+ * shorter than `COMPONENT_NODE_HEIGHT`. So a one-line title keeps the standard
+ * height, and a title that wraps grows the node instead of crowding its bottom
+ * edge. `width` is the node's laid-out width, used to estimate the wrap.
+ */
+export function componentNodeHeight(
+  component: Parameters<typeof nodeMinWidthForBadges>[0] &
+    Parameters<typeof showsIdentityLine>[0],
+  width?: number,
+): number {
+  const hasSecondary =
+    storageBadgeLabel(component) != null ||
+    rightBadgeLabel(component) != null ||
+    deprecatedBadgeLabel(component) != null;
+  const displayName = deriveNameFromSymbol(
+    component.symbol,
+    component.construct,
+    component.name,
+    component.file,
+    component.stereotype,
+  );
+  // Padding plus the widest border on both sides (4px when selected), so a
+  // title that only just fits a 2px-bordered node is still counted as wrapping.
+  const inner = (width ?? nodeMinWidthForBadges(component)) - (32 + 8);
+  const titleLines = Math.max(
+    1,
+    Math.ceil((displayName.length * TITLE_CHAR_WIDTH) / Math.max(1, inner)),
+  );
+  const content =
+    NODE_TITLE_TOP +
+    titleLines * TITLE_LINE_HEIGHT +
+    (showsIdentityLine(component) ? IDENTITY_LINE_HEIGHT : 0) +
+    (hasSecondary ? SECONDARY_ROW_GAP + SECONDARY_BADGE_HEIGHT : 0);
+  return Math.max(COMPONENT_NODE_HEIGHT, Math.ceil(content + NODE_BOTTOM_PAD));
+}
+
 /**
  * Minimum node width for the new icon-plus-label layout. The primary row and
- * secondary cluster are on different edges, so their widths are independent
+ * secondary cluster are separate rows, so their widths are independent
  * constraints rather than one combined left/right pair.
  */
 export function nodeMinWidthForBadges(component: {
@@ -1915,7 +2003,7 @@ export function convertSubsystemToNodes(
         ...(parentId ? { parentId } : {}),
         position: { x: PAD + col * COL_W, y: cursorY + row * ROW_H },
         width: nodeWidth,
-        height: COMPONENT_NODE_HEIGHT,
+        height: componentNodeHeight(c, nodeWidth),
         data: { component: c },
       });
     });

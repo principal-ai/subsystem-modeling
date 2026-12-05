@@ -12,6 +12,7 @@ import {
   type SubsystemGraphNode,
   type SubsystemGraphEdge,
 } from '../../../subsystem/model';
+import { componentNodeHeight } from '../../../subsystem/model';
 import { constructColorsFromPierreTheme } from '../../../pierre/constructColors';
 import { resolvePierreSyntaxThemeName } from '../../../pierre/pierreSyntaxTheme';
 import { useTheme } from '@principal-ade/industry-theme';
@@ -132,7 +133,7 @@ function RenderPane({ label, width = 380, children }: { label: string; width?: n
 
 /** Minimal NodeProps for rendering the real node component outside a pane. */
 function nodeProps(c: SubsystemComponent): NodeProps<SubsystemGraphNode> {
-  return { data: { component: c }, selected: false, width: 230, height: 96 } as unknown as NodeProps<SubsystemGraphNode>;
+  return { data: { component: c }, selected: false, width: 230, height: componentNodeHeight(c, 230) } as unknown as NodeProps<SubsystemGraphNode>;
 }
 
 function edgeProps(mechanism: SubsystemEdgeMechanism, path: string): EdgeProps<SubsystemGraphEdge> {
@@ -211,7 +212,7 @@ const nodeSpotlights: Array<{ label: string; component: SubsystemComponent; note
   },
   {
     label: 'framework: react · stereotype: component — still construct: function',
-    note: 'badge reads "react · component"; name renders bare ; color stays function',
+    note: 'badge reads "UI component" beside the React mark; name renders bare ; color stays function',
     component: {
       alias: 'model-view',
       name: 'SubsystemModelView',

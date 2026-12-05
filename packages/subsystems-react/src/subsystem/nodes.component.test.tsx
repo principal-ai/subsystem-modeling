@@ -102,7 +102,7 @@ describe('SubsystemComponentNode iconography', () => {
       stereotype: 'component',
     }));
     expect(container.querySelector('[aria-label="React"]')).not.toBeNull();
-    expect(getByText('REACT · COMPONENT')).not.toBeNull();
+    expect(getByText('UI COMPONENT')).not.toBeNull();
   });
 
   test('custom entities use their kind glyph and label', () => {
@@ -116,7 +116,7 @@ describe('SubsystemComponentNode iconography', () => {
     expect(getByText('AGENT')).not.toBeNull();
   });
 
-  test('secondary role and storage badges keep icon plus label on the bottom cluster', () => {
+  test('secondary role and storage badges keep icon plus label in a row inside the node', () => {
     const { getByLabelText } = renderNode(component({
       name: 'orderStore',
       construct: 'store',
@@ -128,7 +128,38 @@ describe('SubsystemComponentNode iconography', () => {
     expect(memory.querySelector('.lucide-memory-stick')).not.toBeNull();
     expect(service.querySelector('.lucide-workflow')).not.toBeNull();
     expect(memory.parentElement).toBe(service.parentElement);
-    expect((memory.parentElement as HTMLElement).style.transform).toBe('translateX(-50%)');
+    // The cluster is a row in the node's flow, under the title — not a chip
+    // hung off the bottom border.
+    const cluster = memory.parentElement as HTMLElement;
+    expect(cluster.style.position).toBe('');
+    expect(cluster.style.transform).toBe('');
+  });
+
+  test('a component whose model status is proposed draws as proposed with its real construct', () => {
+    const { getByLabelText, container } = renderNode(
+      component({ name: 'indexTrail', symbol: 'indexTrail', status: 'proposed-add' }),
+    );
+    expect(getByLabelText('proposed')).not.toBeNull();
+    expect(getByLabelText('function')).not.toBeNull();
+    expect((container.firstElementChild as HTMLElement).style.borderStyle).toBe('dashed');
+  });
+
+  test('a proposed change or removal badges the built node without making it a dashed ghost', () => {
+    const change = renderNode(component({ name: 'writeTrail', symbol: 'writeTrail', status: 'proposed-change' }));
+    const changeBadge = change.getByLabelText('proposed change') as HTMLElement;
+    const changeRoot = change.container.firstElementChild as HTMLElement;
+    expect(changeRoot.style.borderStyle).toBe('solid');
+    cleanup();
+
+    const removal = renderNode(component({ name: 'listAll', symbol: 'listAll', status: 'proposed-remove' }));
+    const removalBadge = removal.getByLabelText('proposed removal') as HTMLElement;
+    const removalRoot = removal.container.firstElementChild as HTMLElement;
+    expect(removalRoot.style.borderStyle).toBe('solid');
+    expect(removalRoot.style.opacity).toBe('1');
+    // The three actions are three colours.
+    expect(removalBadge.style.color).not.toBe(changeBadge.style.color);
+    const name = [...removalRoot.children].find((el) => el.textContent?.replace(/\u200b/g, '') === 'listAll()') as HTMLElement;
+    expect(name.style.textDecoration).toBe('line-through');
   });
 
   test('working, proposed, and removed markers sit above the top-right corner', () => {
@@ -140,17 +171,26 @@ describe('SubsystemComponentNode iconography', () => {
     cleanup();
 
     const proposed = renderNode(component({ name: 'newOrderFlow', symbol: undefined }), { proposed: true });
-    // A proposed component reads as added: the same green + badge a new trail carries.
-    const proposedMarker = proposed.getByLabelText('Added component') as HTMLElement;
-    expect(proposedMarker.querySelector('.lucide-plus')).not.toBeNull();
-    expect(proposedMarker.style.top).toBe('-10px');
+    // A proposed component wears the PROPOSED badge; it gets no + marker of its own.
+    expect(proposed.queryByLabelText('Added component')).toBeNull();
     const root = proposed.container.firstElementChild as HTMLElement;
     const primary = proposed.getByLabelText('function') as HTMLElement;
-    expect(root.style.border).toContain(primary.style.color);
-    expect(root.style.border).not.toContain(HOST_PROPOSAL_COLOR);
+    // The border and primary row keep the construct colour; a badge astride the
+    // top edge says "proposed".
+    expect(root.style.borderStyle).toBe('dashed');
+    expect(root.style.borderColor).toBe(primary.style.color);
+    expect(root.style.borderColor).not.toBe(HOST_PROPOSAL_COLOR);
+    const proposedBadge = proposed.getByLabelText('proposed') as HTMLElement;
+    expect(proposedBadge.textContent).toBe('proposed');
+    // Coloured by what the proposal does (an add here), not by the construct.
+    expect(proposedBadge.style.color).not.toBe(primary.style.color);
+    expect(proposedBadge.getAttribute('data-proposal')).toBe('add');
+    expect(proposedBadge.style.top).toBe('-16px');
+    expect(proposedBadge.style.transform).toBe('translateX(-50%)');
     const proposedName = root.children[2] as HTMLElement;
     expect(proposedName.textContent?.replace(/\u200b/g, '')).toBe('newOrderFlow()');
-    expect(proposedName.style.color).toBe(HOST_PROPOSAL_COLOR);
+    // The name keeps the normal text colour — no proposal purple.
+    expect(proposedName.style.color).not.toBe(HOST_PROPOSAL_COLOR);
     cleanup();
 
     const removed = renderNode(component({ name: 'legacyCheckout' }), { removed: true });
@@ -202,7 +242,7 @@ describe('SubsystemComponentNode iconography', () => {
     expect(marker.style.bottom).toBe('-8px');
     expect(marker.style.right).toBe('-8px');
     expect(marker.querySelector('.lucide-triangle-alert')).not.toBeNull();
-    expect((container.firstElementChild as HTMLElement).style.border).toContain('solid');
+    expect((container.firstElementChild as HTMLElement).style.borderStyle).toBe('solid');
   });
 
   test('deprecated badge remains interactive and opens removal provenance', () => {

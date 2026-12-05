@@ -37,6 +37,8 @@ import {
   nodeMinWidthForBadges,
   estimateBadgeLabelWidth,
   COMPONENT_NODE_HEIGHT,
+  componentNodeHeight,
+  showsIdentityLine,
   formatPurl,
   packageColor,
   subsystemGraphLayoutKey,
@@ -184,7 +186,11 @@ describe('subsystem graph model', () => {
         framework: 'react',
         stereotype: 'component',
       }),
-    ).toBe('react · component');
+    ).toBe('UI component');
+    // a hook is React but not UI, so it keeps the framework pair
+    expect(
+      constructBadgeLabel({ construct: 'function', framework: 'react', stereotype: 'hook' }),
+    ).toBe('react · hook');
     expect(constructBadgeLabel({ construct: 'function', stereotype: 'hook' })).toBe('hook');
     expect(constructBadgeLabel({ construct: 'function' })).toBe('function');
     expect(constructBadgeLabel({ construct: 'type_alias' })).toBe('type alias');
@@ -212,18 +218,18 @@ describe('subsystem graph model', () => {
 
     const stereotype = nodeMinWidthForBadges({
       construct: 'function',
-      framework: 'react',
-      stereotype: 'component',
+      framework: 'nestjs',
+      stereotype: 'controller',
     });
     expect(stereotype).toBeGreaterThan(plain);
 
     const withRole = nodeMinWidthForBadges({
       construct: 'function',
-      framework: 'react',
-      stereotype: 'component',
+      framework: 'nestjs',
+      stereotype: 'controller',
       role: 'entry',
     });
-    // The secondary role chip is narrower than the React primary row, so it
+    // The secondary role chip is narrower than the framework primary row, so it
     // must not widen the node merely by being present.
     expect(withRole).toBe(stereotype);
 
@@ -234,6 +240,56 @@ describe('subsystem graph model', () => {
     });
     expect(withSecondaryCluster).toBeGreaterThan(plain);
     expect(estimateBadgeLabelWidth('MEMORY')).toBeGreaterThan(estimateBadgeLabelWidth('DB'));
+  });
+
+  test('componentNodeHeight sizes a badged node to its rows', () => {
+    expect(componentNodeHeight({ construct: 'function' })).toBe(COMPONENT_NODE_HEIGHT);
+    // No badge, but a title that wraps: the node grows rather than letting the
+    // second line sit against the bottom edge.
+    expect(
+      componentNodeHeight(
+        { construct: 'function', symbol: 'auditSubsystemModel', name: 'auditSubsystemModel' },
+        230,
+      ),
+    ).toBeGreaterThan(COMPONENT_NODE_HEIGHT);
+    expect(
+      componentNodeHeight({ construct: 'function', symbol: 'run', name: 'run' }, 230),
+    ).toBe(COMPONENT_NODE_HEIGHT);
+    // One title line and a badge: taller than a plain node, but no row is
+    // reserved for a second line that is not there.
+    const oneLine = componentNodeHeight(
+      { construct: 'function', symbol: 'run', name: 'run', role: 'entry' },
+      230,
+    );
+    expect(oneLine).toBeGreaterThan(COMPONENT_NODE_HEIGHT);
+    // A title that wraps adds a line.
+    const wrapped = componentNodeHeight(
+      {
+        construct: 'function',
+        symbol: 'auditTopologyRelationsAcrossPackages',
+        name: 'auditTopologyRelationsAcrossPackages',
+        role: 'entry',
+      },
+      230,
+    );
+    expect(wrapped).toBeGreaterThan(oneLine);
+    // So does an identity line, shown when the symbol differs from the bare title.
+    const withIdentity = componentNodeHeight(
+      { construct: 'function', symbol: 'run()', name: 'run', role: 'entry' },
+      230,
+    );
+    expect(showsIdentityLine({ construct: 'function', symbol: 'run()', name: 'run' })).toBe(
+      true,
+    );
+    expect(withIdentity).toBeGreaterThan(oneLine);
+
+    const [node] = convertSubsystemToNodes({
+      components: [{ ...comps[0], role: 'entry' }],
+      trails: [],
+    });
+    expect(node.height).toBe(
+      componentNodeHeight({ ...comps[0], role: 'entry' }, node.width),
+    );
   });
 
   test('rightBadgeLabel reports the role', () => {
