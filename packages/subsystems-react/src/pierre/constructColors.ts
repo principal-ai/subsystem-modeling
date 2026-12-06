@@ -84,18 +84,13 @@ export function constructColorsFromPierreTheme(
   const editorFg = theme.colors['editor.foreground'] ?? '#fafafa';
   const pick = (scope: string) => scopeColor(theme, scope) ?? editorFg;
 
-  // Classes: keyword's warm red/pink, pulled toward black for a crimson
-  // border (syntax paints class names purple; the taxonomy wants red).
-  // Darken lightly so it stays brighter than a muted wine, but still
-  // distinguishable from method (hot pink / magenta).
-  const classColor = mix(
-    pick('keyword'),
-    '#000000',
-    theme.type === 'dark' ? 0.18 : 0.08,
-  );
+  // Red and amber are reserved for change states (removed / changed), so no
+  // construct borrows them. Classes take the syntax theme's own class-name
+  // magenta — the same color the declaration panel paints them.
+  const classColor = pick('support.type');
   // Syntax themes paint function names purple; the node taxonomy wants
   // standalone functions in the theme's string green, while methods take a
-  // hot pink (keyword + type magenta) so they don't collapse into class crimson.
+  // hot pink (keyword + type magenta), a warmer neighbor of class magenta.
   const functionColor = pick('string');
   const methodColor = mix(
     pick('keyword'),
@@ -115,13 +110,16 @@ export function constructColorsFromPierreTheme(
     class: classColor,
     // Interfaces are contracts / shapes — a near-white cool silver, not typed purple.
     interface: interfaceColor,
-    // Type aliases: decorator blue (distinct from class crimson / enum purple).
-    type_alias: pick('meta.decorator'),
+    // Type aliases: numeric cyan — the rare construct takes the slot nearest
+    // store blue.
+    type_alias: pick('constant.numeric'),
     function: functionColor,
     method: methodColor,
     // Enums: function-name purple from the syntax theme.
     enum: pick('entity.name.function'),
-    store: pick('variable.other.constant'),
+    // Stores: decorator blue — a status-free hue, clear of the amber that
+    // marks a changed node.
+    store: pick('meta.decorator'),
     // Externals: comment gray, lifted slightly so they read as muted but
     // not sunk into the canvas.
     external:
