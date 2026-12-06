@@ -1,9 +1,22 @@
 {
   "name": "@principal-ai/subsystems-react",
-  "version": "0.57.2",
-  "description": "React UI for Subsystem Models — graph, Pierre code views, and session-event feeds",
+  "version": "0.58.0",
+  "description": "React UI for Subsystem Models \u2014 graph, Pierre code views, and session-event feeds",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./layout": {
+      "types": "./dist/layout.d.ts",
+      "default": "./dist/layout.js"
+    },
+    "./package.json": "./package.json",
+    "./dist/*": "./dist/*",
+    "./src/*": "./src/*"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",

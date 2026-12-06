@@ -349,9 +349,38 @@ let elkInstance: InstanceType<typeof ELK> | null = null;
 
 function getElkInstance(): InstanceType<typeof ELK> {
   if (!elkInstance) {
-    elkInstance = new ELK();
+    elkInstance = createElk();
   }
   return elkInstance;
+}
+
+/**
+ * Construct ELK where there is a global `self` but no `document`: React Native,
+ * Bun, a Cloudflare Worker.
+ *
+ * The bundled build loads its layout code the first time an instance is made,
+ * and that code decides it *is* a web worker when it sees `self` without
+ * `document`: it starts listening for messages instead of exporting the
+ * in-process worker, and the constructor then fails. Hiding `self` for the
+ * length of that first load is enough; it is put back straight after.
+ */
+function createElk(): InstanceType<typeof ELK> {
+  const scope = globalThis as { self?: unknown; document?: unknown };
+  if (typeof scope.document !== 'undefined' || typeof scope.self === 'undefined') {
+    return new ELK();
+  }
+  const self = scope.self;
+  try {
+    scope.self = undefined;
+  } catch {
+    // `self` is read-only here; leave it and let ELK try as it is.
+    return new ELK();
+  }
+  try {
+    return new ELK();
+  } finally {
+    scope.self = self;
+  }
 }
 
 /**

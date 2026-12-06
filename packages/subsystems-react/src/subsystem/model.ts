@@ -14,11 +14,7 @@
  */
 
 import type { SubsystemProposalAction } from '@principal-ai/subsystems-core';
-import {
-  MarkerType,
-  type Edge,
-  type Node,
-} from '@xyflow/react';
+import type { Edge, MarkerType, Node } from '@xyflow/react';
 import { computeElkLayout, calculatePathLength } from '../utils/elkLayout';
 import { EDGE_LABEL_SIDE_PADDING, EDGE_ARROW_INSET } from '../utils/edgeLabel';
 import type { GraphifyComponentDetail } from '../graphify';
@@ -26,8 +22,8 @@ import type {
   SubsystemConstructDeclaration,
 } from '@principal-ai/subsystems-core';
 import { purlOwnerName, purlRepoKey } from './paths';
-import { technologyBrand } from './techIcons';
-import { NODE_H, NODE_W, OPEN_HEADER_PAD, OPEN_SIDE_PAD } from './containerCard';
+import { technologyBrand } from './techIcons/brands';
+import { NODE_H, NODE_W, OPEN_HEADER_PAD, OPEN_SIDE_PAD } from './containerMetrics';
 
 /**
  * Structured declaration shape — the document's own contract, re-exported from
@@ -2091,7 +2087,9 @@ export function convertSubsystemToEdges(
         context: e.context,
       },
       type: 'subsystem-edge',
-      markerEnd: { type: MarkerType.ArrowClosed, color, width: 32, height: 32 },
+      // The value of `MarkerType.ArrowClosed`, written out so this module only
+      // takes types from the graph library and can run without it.
+      markerEnd: { type: 'arrowclosed' as MarkerType.ArrowClosed, color, width: 32, height: 32 },
       style: { color, stroke: color, strokeDasharray: style === 'dashed' ? '6 4' : undefined },
       // `label` feeds ELK's label-space reservation only; the visible label is
       // rendered by the custom SubsystemEdge as an HTML overlay.
