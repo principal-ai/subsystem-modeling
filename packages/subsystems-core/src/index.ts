@@ -29,6 +29,10 @@ export type { SharedTopic, SharedTopicAsset, SharedTopicProjection, SharedTopicR
 // from a credential the caller supplies. Browser-safe — no Node built-ins.
 export * from './infra';
 
+// Package dependency graph read side: what a repo's manifests declare about
+// each other, built from manifest text the caller read. Browser-safe and pure.
+export * from './package-graph';
+
 // Cross-field validation (the rules the JSON Schema can't express). Structural
 // (schema) validation is enforced per surface against
 // `schemas/subsystem-model.schema.json`.
