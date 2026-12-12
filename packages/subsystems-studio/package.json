@@ -39,9 +39,9 @@
   },
   "devDependencies": {
     "@excalidraw/excalidraw": "^0.18.0",
-    "@industry-theme/file-city-panel": "^0.10.3",
+    "@industry-theme/file-city-panel": "^0.11.0",
     "@pierre/diffs": "^1.6.2",
-    "@principal-ade/dynamic-file-tree": "^0.3.0",
+    "@principal-ade/dynamic-file-tree": "^0.4.1",
     "@principal-ade/industry-theme": "^2.0.0",
     "@principal-ade/panel-framework-core": "^0.5.1",
     "@principal-ade/panel-layouts": "^0.4.8",
