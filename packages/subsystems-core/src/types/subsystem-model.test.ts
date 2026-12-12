@@ -72,6 +72,24 @@ describe("subsystem-model schema", () => {
 		expect(schema.$defs.declarationRef).toBeUndefined();
 	});
 
+	test("an external can name the resource it is", () => {
+		const resource = schema.$defs.externalResource as {
+			required?: string[];
+			additionalProperties?: boolean;
+			properties?: Record<string, { pattern?: string }>;
+		};
+		expect(schema.$defs.externalDeclaration?.properties?.resource).toEqual({
+			$ref: "#/$defs/externalResource",
+		});
+		expect(resource.required).toEqual(["resourceKey", "provider", "resourceType", "name"]);
+		expect(resource.additionalProperties).toBe(false);
+		const key = new RegExp(resource.properties!.resourceKey!.pattern!);
+		expect(key.test("github:app:acme-review-bot")).toBe(true);
+		for (const bad of ["github:app", "github:app:", "GitHub:app:x", "github:app:a b"]) {
+			expect(key.test(bad)).toBe(false);
+		}
+	});
+
 	test("trail steps carry a span, not a bare line", () => {
 		expect(schema.$defs.trailStep?.properties?.span).toBeDefined();
 		expect(schema.$defs.trailStep?.properties?.line).toBeUndefined();

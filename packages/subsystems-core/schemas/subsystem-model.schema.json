@@ -768,9 +768,45 @@
           "items": {
             "$ref": "#/$defs/customEntityAttribute"
           }
+        },
+        "resource": {
+          "$ref": "#/$defs/externalResource"
         }
       },
       "description": "Declaration for `construct: external` (a named dependency with no backing source declaration — a remote API, CLI, or third-party package). Authored, never extracted. Rendered as `external 'label'` plus the key/value attribute lines; `label` falls back to the component name when absent."
+    },
+    "externalResource": {
+      "type": "object",
+      "required": [
+        "resourceKey",
+        "provider",
+        "resourceType",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "resourceKey": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9][a-z0-9_-]*:\\S+$",
+          "description": "Stable identity, `<provider>:<resourceType>:<identifier>` — e.g. `github:app:acme-review-bot`. Live observations join on it. Must begin with this record's `provider` and `resourceType`."
+        },
+        "provider": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "description": "Lowercase provider id, e.g. `github`."
+        },
+        "resourceType": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "description": "Provider-scoped resource type, e.g. `app`."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The provider's own name for the resource — for a GitHub App, its slug."
+        }
+      },
+      "description": "The concrete resource at a provider that an external is — a GitHub App, a webhook endpoint. Lets a view name it, link to it, and join a live observation to it. Holds no live fact and no secret."
     },
     "storeDeclaration": {
       "type": "object",

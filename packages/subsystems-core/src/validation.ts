@@ -129,6 +129,19 @@ export function validateSubsystemModelCrossField(
       `component ${JSON.stringify(c.alias)}`,
     );
     if (spanProblem) problems.push(spanProblem);
+    // A resource names itself three times over: the key, and the two parts
+    // the key begins with. They must agree, or an observation joined on the
+    // key would be drawn with another provider's name and links.
+    const resource = c.declaration?.kind === 'external' ? c.declaration.resource : undefined;
+    if (resource) {
+      const prefix = `${resource.provider}:${resource.resourceType}:`;
+      if (!resource.resourceKey.startsWith(prefix) || resource.resourceKey.length === prefix.length) {
+        problems.push({
+          path: `/components/${i}/declaration/resource/resourceKey`,
+          message: `component ${JSON.stringify(c.alias)}: resourceKey ${JSON.stringify(resource.resourceKey)} must be ${JSON.stringify(`${prefix}<identifier>`)} — the key begins with the resource's own provider and resourceType.`,
+        });
+      }
+    }
   });
 
   const componentByAlias = new Map(components.map((c) => [c.alias, c]));

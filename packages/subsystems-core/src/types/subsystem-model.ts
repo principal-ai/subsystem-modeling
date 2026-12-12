@@ -248,6 +248,34 @@ export interface SubsystemExternalDeclaration {
   kind: 'external';
   label?: string;
   attributes?: SubsystemCustomEntityAttribute[];
+  /**
+   * The concrete thing at a provider this external *is* — a GitHub App, a
+   * Stripe webhook endpoint. Absent for a bare "depends on X".
+   */
+  resource?: SubsystemExternalResource;
+}
+
+/**
+ * Names one resource at a provider, so a view can say what an external is,
+ * link to it, and later join a live observation to it.
+ *
+ * The same identity an infra resource and a C4 deployment carry: `resourceKey`
+ * is `<provider>:<resourceType>:<identifier>` (`github:app:acme-review-bot`),
+ * and observations join on it. `provider` and `resourceType` repeat the key's
+ * first two parts so a reader never has to parse it; validation holds them
+ * equal.
+ *
+ * Holds no live fact and no secret. Whether the resource exists, and what it
+ * is configured to do, is an observation.
+ */
+export interface SubsystemExternalResource {
+  resourceKey: string;
+  /** Lowercase provider id: `github`. */
+  provider: string;
+  /** Provider-scoped type: `app`. */
+  resourceType: string;
+  /** The provider's own name for the resource — a GitHub App's slug. */
+  name: string;
 }
 
 export interface SubsystemStoreDeclaration {

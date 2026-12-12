@@ -207,6 +207,29 @@ describe('validateSubsystemModelCrossField', () => {
     ).toEqual([]);
   });
 
+  test('a resource key must begin with its own provider and type', () => {
+    const external = (alias: string, resource: { resourceKey: string; provider: string; resourceType: string; name: string }) =>
+      comp(alias, {
+        construct: 'external',
+        file: '',
+        declaration: { kind: 'external', resource },
+      });
+    const problems = validateSubsystemModelCrossField(
+      doc({
+        components: [
+          external('ok', { resourceKey: 'github:app:acme-review-bot', provider: 'github', resourceType: 'app', name: 'acme-review-bot' }),
+          external('other-provider', { resourceKey: 'stripe:app:x', provider: 'github', resourceType: 'app', name: 'x' }),
+          external('no-identifier', { resourceKey: 'github:app:', provider: 'github', resourceType: 'app', name: 'x' }),
+        ],
+      }),
+    );
+    expect(problems.map((p) => p.path)).toEqual([
+      '/components/1/declaration/resource/resourceKey',
+      '/components/2/declaration/resource/resourceKey',
+    ]);
+    expect(problems[0]!.message).toContain('"github:app:<identifier>"');
+  });
+
   test('flags a trail step anchored in node_modules', () => {
     const problems = validateSubsystemModelCrossField(
       doc({

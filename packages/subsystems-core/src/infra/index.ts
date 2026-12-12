@@ -39,3 +39,15 @@ export type {
   NeonAccess,
   NeonAccountResult,
 } from './observe';
+export {
+  RESOURCE_DESCRIPTORS,
+  parseResourceKey,
+  resourceDescriptor,
+  resourceLinks,
+} from './resource-descriptors';
+export type {
+  ParsedResourceKey,
+  ResourceDescriptor,
+  ResourceFactSpec,
+  ResourceLink,
+} from './resource-descriptors';
