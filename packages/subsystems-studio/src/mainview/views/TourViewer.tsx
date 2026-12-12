@@ -69,7 +69,7 @@ function TourHeader({
 						textTransform: "uppercase",
 						padding: "2px 7px",
 						borderRadius: 999,
-						background: theme.colors.accent ?? theme.colors.primary,
+						background: theme.colors.accent,
 						color: theme.colors.background,
 					}}
 				>

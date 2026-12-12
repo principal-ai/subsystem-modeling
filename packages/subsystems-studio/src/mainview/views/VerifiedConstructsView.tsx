@@ -89,9 +89,9 @@ function constructBadge(
 		textTransform: "uppercase",
 		padding: "1px 7px",
 		borderRadius: 999,
-		color: theme.colors.primary,
-		background: `${theme.colors.primary}18`,
-		border: `1px solid ${theme.colors.primary}44`,
+		color: theme.colors.primaryText,
+		background: theme.colors.backgroundSelected,
+		border: `1px solid color-mix(in srgb, ${theme.colors.primary} 27%, transparent)`,
 	};
 }
 
@@ -188,7 +188,7 @@ function SpanCodeView({
 /** Render one construct's pinned span as a standalone file. */
 function SpanPane({ construct }: { construct: SourceConstruct | null }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [state, setState] = useState<
 		| { kind: "idle" }
 		| { kind: "loading" }
@@ -264,7 +264,7 @@ function SpanPane({ construct }: { construct: SourceConstruct | null }) {
 	const ext = fileExtension(construct.file);
 	const fileName = `${construct.symbol ?? construct.name}${ext}`;
 	const verified = state.kind === "ready" && state.verified;
-	const badgeColor = verified ? (theme.colors.success ?? theme.colors.primary) : (theme.colors.error ?? theme.colors.text);
+	const badgeColor = verified ? theme.colors.success : theme.colors.error;
 	const badgeLabel = verified
 		? "Source verified"
 		: state.kind === "ready"
@@ -293,7 +293,7 @@ function SpanPane({ construct }: { construct: SourceConstruct | null }) {
 					flexDirection: "column",
 					gap: 6,
 					padding: "12px 16px",
-					borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+					borderBottom: `1px solid ${theme.colors.border}`,
 				}}
 			>
 				<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -331,7 +331,7 @@ function SpanPane({ construct }: { construct: SourceConstruct | null }) {
 							padding: "3px 9px",
 							borderRadius: 999,
 							color: theme.colors.text,
-							background: theme.colors.backgroundSecondary ?? theme.colors.background,
+							background: theme.colors.backgroundSecondary,
 							border: `1px solid ${badgeColor}`,
 						}}
 					>
@@ -387,7 +387,7 @@ function SpanPane({ construct }: { construct: SourceConstruct | null }) {
 						style={{
 							padding: 16,
 							fontSize: theme.fontSizes[2],
-							color: "#e5534b",
+							color: theme.colors.errorText,
 							fontFamily: theme.fonts.body,
 						}}
 					>
@@ -410,7 +410,7 @@ function SpanPane({ construct }: { construct: SourceConstruct | null }) {
 
 export function VerifiedConstructsView() {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [repos, setRepos] = useState<ConstructInventoryRepo[] | null>(null);
 	const [registryRepos, setRegistryRepos] = useState<ConstructInventoryRepo[]>([]);
 	const sidebarRepos = useMemo(() => {
@@ -605,8 +605,8 @@ export function VerifiedConstructsView() {
 				style={{
 					width: panelWidth,
 					minWidth: panelWidth,
-					borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
-					background: theme.colors.backgroundSecondary ?? theme.colors.background,
+					borderRight: `1px solid ${theme.colors.border}`,
+					background: theme.colors.backgroundSecondary,
 					display: "flex",
 					flexDirection: "column",
 					minHeight: 0,
@@ -624,7 +624,7 @@ export function VerifiedConstructsView() {
 					</div>
 				)}
 				{error && (
-					<div role="alert" style={{ flexShrink: 0, padding: "8px 12px", color: "#e5534b", fontSize: theme.fontSizes[1] }}>
+					<div role="alert" style={{ flexShrink: 0, padding: "8px 12px", color: theme.colors.errorText, fontSize: theme.fontSizes[1] }}>
 						{error}
 					</div>
 				)}
@@ -639,7 +639,7 @@ export function VerifiedConstructsView() {
 									title={repoInfo.firstCommitAt ? `First commit ${repoInfo.firstCommitAt.slice(0, 10)}` : undefined}
 									style={{
 										flexShrink: 0, padding: "5px 12px", color: muted, fontSize: theme.fontSizes[0],
-										borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+										borderBottom: `1px solid ${theme.colors.border}`,
 									}}
 								>
 									{repoInfo.commits.toLocaleString()} commits · {repoInfo.ageDays} days old
@@ -652,7 +652,7 @@ export function VerifiedConstructsView() {
 									alignItems: "center",
 									gap: 8,
 									padding: "7px 12px",
-									borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+									borderBottom: `1px solid ${theme.colors.border}`,
 									fontSize: theme.fontSizes[2],
 									fontWeight: 600,
 								}}
@@ -666,9 +666,9 @@ export function VerifiedConstructsView() {
 										gap: 6,
 										padding: "4px 9px",
 										borderRadius: 6,
-										border: `1px solid ${theme.colors.border ?? "#333"}`,
+										border: `1px solid ${theme.colors.border}`,
 										background:
-											theme.colors.backgroundSecondary ?? "transparent",
+											theme.colors.backgroundSecondary,
 									}}
 								>
 									<Search size={14} color={muted} aria-hidden="true" />
@@ -725,9 +725,9 @@ export function VerifiedConstructsView() {
 								onToggle={() => setTimelineOpen((open) => !open)}
 							/>
 							<div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-								{error && <div role="alert" style={{ padding: 12, color: "#e5534b" }}>{error}</div>}
+								{error && <div role="alert" style={{ padding: 12, color: theme.colors.errorText }}>{error}</div>}
 								{repo?.error && (
-									<div role="alert" style={{ padding: "10px 14px", color: "#e5534b", fontSize: theme.fontSizes[1] }}>
+									<div role="alert" style={{ padding: "10px 14px", color: theme.colors.errorText, fontSize: theme.fontSizes[1] }}>
 										{repo.error}
 									</div>
 								)}
@@ -760,8 +760,8 @@ export function VerifiedConstructsView() {
 													gap: 8,
 													padding: "6px 14px",
 													background:
-														theme.colors.backgroundSecondary ?? theme.colors.background,
-													borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+														theme.colors.backgroundSecondary,
+													borderBottom: `1px solid ${theme.colors.border}`,
 													fontSize: theme.fontSizes[1],
 												}}
 												title={pkg.manifestPath}
@@ -784,8 +784,8 @@ export function VerifiedConstructsView() {
 															fontWeight: 600,
 															textTransform: "uppercase",
 															letterSpacing: 0.3,
-															color: theme.colors.primary,
-															border: `1px solid ${theme.colors.primary}55`,
+															color: theme.colors.primaryText,
+															border: `1px solid color-mix(in srgb, ${theme.colors.primary} 33%, transparent)`,
 															borderRadius: 999,
 															padding: "0 6px",
 														}}
@@ -828,9 +828,9 @@ export function VerifiedConstructsView() {
 														textAlign: "left",
 														width: "100%",
 														border: "none",
-														borderBottom: `1px solid ${theme.colors.border ?? "#333"}22`,
+														borderBottom: `1px solid ${theme.colors.borderSubtle}`,
 														background: active
-															? `${theme.colors.primary}14`
+															? theme.colors.backgroundSelected
 															: "transparent",
 														color: theme.colors.text,
 														padding: "9px 14px",

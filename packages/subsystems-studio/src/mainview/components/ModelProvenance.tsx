@@ -102,7 +102,7 @@ function hexToHsl(hex: string): [number, number, number] | undefined {
 	return [h, s * 100, l * 100];
 }
 
-/** `[h, s, l]` → `#rrggbb`, so it survives the badge's `${fg}55` alpha suffix. */
+/** `[h, s, l]` → `#rrggbb`, so it survives the badge's `color-mix(in srgb, ${fg} 33%, transparent)` alpha suffix. */
 function hslToHex(h: number, s: number, l: number): string {
 	const sN = s / 100;
 	const lN = l / 100;
@@ -809,7 +809,7 @@ export function ProvenanceBadge({
 			: summary.status === "unresolved" || summary.anchor === "unknown"
 					? { fg: theme.colors.textMuted, Icon: GitCompareArrows }
 					: summary.status === "remote-ahead"
-						? { fg: theme.colors.info ?? theme.colors.primary, Icon: Download }
+						? { fg: theme.colors.info, Icon: Download }
 						: summary.status === "diverged"
 							? { fg: touchedFg, Icon: TriangleAlert }
 							: { fg: touchedFg, Icon: FileDiff };
@@ -862,8 +862,8 @@ export function ProvenanceBadge({
 		flexShrink: 0,
 		padding: "3px 8px",
 		borderRadius: BADGE_RADIUS,
-		border: `1px solid ${fg}55`,
-		background: onToggle ? `${fg}0d` : `${fg}14`,
+		border: `1px solid color-mix(in srgb, ${fg} 33%, transparent)`,
+		background: onToggle ? `color-mix(in srgb, ${fg} 5%, transparent)` : `color-mix(in srgb, ${fg} 8%, transparent)`,
 		color: fg,
 		fontSize: theme.fontSizes[0],
 		fontFamily: theme.fonts.body,
@@ -891,7 +891,7 @@ export function ProvenanceBadge({
 		appearance: "none",
 		transition: "background-color 120ms ease, border-color 120ms ease",
 		["--chip-fg" as string]: fg,
-		background: open ? `${fg}24` : `${fg}0d`,
+		background: open ? `color-mix(in srgb, ${fg} 14%, transparent)` : `color-mix(in srgb, ${fg} 5%, transparent)`,
 		border: `1px solid ${fg}${open ? "88" : "55"}`,
 	};
 	return (
@@ -963,8 +963,8 @@ export function ProvenanceDetail({ provenance }: { provenance: ModelProvenanceDa
 							gap: 3,
 							padding: "6px 8px",
 							borderRadius: 4,
-							border: `1px solid ${theme.colors.border ?? "#333"}`,
-							background: theme.colors.backgroundSecondary ?? "transparent",
+							border: `1px solid ${theme.colors.border}`,
+							background: theme.colors.backgroundSecondary,
 							fontSize: theme.fontSizes[1],
 						}}
 					>
@@ -1057,7 +1057,7 @@ function RepoSignal({ row }: { row: ProvenanceRow }) {
 		const n = row.changes?.commitsSincePin;
 		return (
 			<span
-				style={{ ...cell, ...mono, color: theme.colors.warning }}
+				style={{ ...cell, ...mono, color: theme.colors.warningText }}
 				title={row.changes?.committed?.join("\n")}
 			>
 				<CommitDots
@@ -1245,14 +1245,14 @@ export function CommitDots({
 					flexShrink: 0,
 					background: c.touched
 						? theme.colors.warning
-						: `${theme.colors.textMuted}44`,
+						: `color-mix(in srgb, ${theme.colors.textMuted} 27%, transparent)`,
 					// A touched dot also gets a ring so it survives a colour-blind
 					// read and greyscale printing.
 					boxShadow: c.touched
-						? `0 0 0 1.5px ${theme.colors.warning}33`
+						? `0 0 0 1.5px color-mix(in srgb, ${theme.colors.warning} 20%, transparent)`
 						: undefined,
 					outline: onRemote
-						? `2px solid ${theme.colors.info ?? theme.colors.primary}`
+						? `2px solid ${theme.colors.info}`
 						: undefined,
 					outlineOffset: onRemote ? 1 : undefined,
 				}}
@@ -1270,7 +1270,7 @@ export function CommitDots({
 					height: DOT_SIZE,
 					borderRadius: "50%",
 					flexShrink: 0,
-					border: `1px solid ${theme.colors.info ?? theme.colors.primary}88`,
+					border: `1px solid ${theme.colors.infoBorder}`,
 					background: "transparent",
 				}}
 			/>,
@@ -1344,7 +1344,7 @@ export function DirtyBadge({
 				flexShrink: 0,
 				padding: "3px 8px",
 				borderRadius: BADGE_RADIUS,
-				border: `1px solid ${fg}44`,
+				border: `1px solid color-mix(in srgb, ${fg} 27%, transparent)`,
 				background: "transparent",
 				color: fg,
 				fontSize: theme.fontSizes[0],
@@ -1417,8 +1417,8 @@ export function ModelProvenance({
 				gap: 8,
 				padding: "8px 12px",
 				borderRadius: 4,
-				border: `1px solid ${theme.colors.border ?? "#333"}`,
-				background: theme.colors.backgroundSecondary ?? "transparent",
+				border: `1px solid ${theme.colors.border}`,
+				background: theme.colors.backgroundSecondary,
 				fontFamily: theme.fonts.body,
 				...style,
 			}}

@@ -47,9 +47,9 @@ const animationStyles = `
 
 export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 	const { theme } = useTheme();
-	const border = theme.colors.border ?? "#2d3034";
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary ?? "#8b95a3";
-	const accent = theme.colors.accent ?? theme.colors.primary ?? "#a78bfa";
+	const border = theme.colors.border;
+	const muted = theme.colors.textMuted;
+	const accent = theme.colors.accent;
 	const proposal = HOST_PROPOSAL_COLOR;
 	const mono = theme.fonts.monospace;
 	const small = theme.fontSizes[0];
@@ -206,7 +206,7 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 
 	// What the composed model could not resolve, so a bad reference is visible, not silently absent.
 	const scopeWarning = state.walkthrough?.unresolved?.length ? (
-		<div style={{ fontFamily: mono, fontSize: small, lineHeight: 1.5, color: theme.colors.warning ?? "#eab308" }}>
+		<div style={{ fontFamily: mono, fontSize: small, lineHeight: 1.5, color: theme.colors.warningText }}>
 			Could not resolve: {state.walkthrough.unresolved.join(", ")}
 		</div>
 	) : null;
@@ -227,7 +227,7 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 		padding: "4px 10px",
 		borderRadius: 4,
 		border: `1px solid ${primary ? accent : border}`,
-		background: primary ? `${accent}18` : "transparent",
+		background: primary ? `color-mix(in srgb, ${accent} 9%, transparent)` : "transparent",
 		color: primary ? accent : muted,
 		fontFamily: mono,
 		fontSize: small,
@@ -272,8 +272,8 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 					maxWidth: "100%",
 					padding: 12,
 					borderRadius: 6,
-					border: `1px solid ${accent}55`,
-					background: theme.colors.backgroundSecondary ?? theme.colors.background,
+					border: `1px solid color-mix(in srgb, ${accent} 33%, transparent)`,
+					background: theme.colors.backgroundSecondary,
 					boxShadow: "0 8px 28px rgba(0,0,0,0.32)",
 					fontFamily: mono,
 					color: theme.colors.text,
@@ -332,7 +332,7 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 					padding: "6px 12px",
 					borderRadius: 999,
 					border: `1px solid ${workingHere ? accent : proposal}`,
-					background: theme.colors.backgroundSecondary ?? theme.colors.background,
+					background: theme.colors.backgroundSecondary,
 					boxShadow: "0 6px 20px rgba(0,0,0,0.35)",
 					fontFamily: mono,
 					fontSize: small,
@@ -423,7 +423,7 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 				padding: "4px 10px",
 				borderRadius: 4,
 				border: `1px solid ${accent}`,
-				background: overviewOpen ? `${accent}30` : `${accent}18`,
+				background: overviewOpen ? `color-mix(in srgb, ${accent} 19%, transparent)` : `color-mix(in srgb, ${accent} 9%, transparent)`,
 				color: accent,
 				fontFamily: mono,
 				fontSize: small,

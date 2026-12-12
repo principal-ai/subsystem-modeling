@@ -133,9 +133,9 @@ export function RepoInsightsView({ owner, repo }: { owner: string; repo: string 
 		};
 	}, [owner, repo, refreshToken]);
 
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-	const border = theme.colors.border ?? "#333";
-	const cardBackground = theme.colors.backgroundSecondary ?? theme.colors.background;
+	const muted = theme.colors.textMuted;
+	const border = theme.colors.border;
+	const cardBackground = theme.colors.backgroundSecondary;
 	const contributorSkeletonCount = Math.min(
 		Math.max(insights?.contributorCount ?? 4, 1),
 		6,
@@ -225,7 +225,7 @@ export function RepoInsightsView({ owner, repo }: { owner: string; repo: string 
 					)}
 				</section>
 				<main style={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", padding: 18 }}>
-					{error && <div role="status" style={{ marginBottom: 14, padding: 10, border: `1px solid ${theme.colors.error ?? "#e5534b"}66`, borderRadius: 6, color: theme.colors.error ?? "#e5534b", fontSize: theme.fontSizes[1] }}>{error}</div>}
+					{error && <div role="status" style={{ marginBottom: 14, padding: 10, border: `1px solid ${theme.colors.errorBorder}`, borderRadius: 6, color: theme.colors.errorText, fontSize: theme.fontSizes[1] }}>{error}</div>}
 					<>
 							<div style={{ flexShrink: 0, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
 								<StatCard label="Created" value={createdLoading ? "Loading…" : formatDate(insights?.createdAt)} theme={theme} />
@@ -301,8 +301,8 @@ export function RepoInsightsView({ owner, repo }: { owner: string; repo: string 
 
 function StatCard({ label, value, theme }: { label: string; value: string; theme: ReturnType<typeof useTheme>["theme"] }) {
 	return (
-		<div style={{ minWidth: 0, padding: 12, border: `1px solid ${theme.colors.border ?? "#333"}`, borderRadius: 8, background: theme.colors.backgroundSecondary ?? theme.colors.background }}>
-			<div style={{ color: theme.colors.textMuted ?? theme.colors.textSecondary, fontSize: theme.fontSizes[0], textTransform: "uppercase", letterSpacing: 0.4 }}>{label}</div>
+		<div style={{ minWidth: 0, padding: 12, border: `1px solid ${theme.colors.border}`, borderRadius: 8, background: theme.colors.backgroundSecondary }}>
+			<div style={{ color: theme.colors.textMuted, fontSize: theme.fontSizes[0], textTransform: "uppercase", letterSpacing: 0.4 }}>{label}</div>
 			<div title={value} style={{ marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: theme.fontSizes[2], fontWeight: 650 }}>{value}</div>
 		</div>
 	);
@@ -342,14 +342,14 @@ function ContributorLineRow({
 				padding: 4,
 				border: "none",
 				borderRadius: 6,
-				background: selected ? `${theme.colors.primary}18` : "transparent",
+				background: selected ? theme.colors.backgroundSelected : "transparent",
 				color: theme.colors.text,
 				textAlign: "left",
 				cursor: "pointer",
 				font: "inherit",
 			}}
 		>
-			<div style={{ width: 24, height: 24, overflow: "hidden", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: theme.colors.backgroundSecondary ?? theme.colors.background, color: muted, fontSize: theme.fontSizes[0] }}>
+			<div style={{ width: 24, height: 24, overflow: "hidden", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: theme.colors.backgroundSecondary, color: muted, fontSize: theme.fontSizes[0] }}>
 				{contributor.avatarUrl && !avatarBroken ? (
 					<img
 						src={contributor.avatarUrl}

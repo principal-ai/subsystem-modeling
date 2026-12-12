@@ -10,7 +10,7 @@ import { useTheme } from "@principal-ade/industry-theme";
 type Theme = ReturnType<typeof useTheme>["theme"];
 
 export function mutedColor(theme: Theme): string {
-	return theme.colors.textMuted ?? theme.colors.textSecondary;
+	return theme.colors.textMuted;
 }
 
 export function Card({

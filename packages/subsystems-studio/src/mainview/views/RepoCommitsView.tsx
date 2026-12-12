@@ -362,7 +362,7 @@ export function RepoCommitsView() {
 		);
 	}
 
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<div
 			style={{
@@ -384,8 +384,8 @@ export function RepoCommitsView() {
 					flexShrink: 0,
 					display: "flex",
 					flexDirection: "column",
-					borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
-					background: theme.colors.backgroundSecondary ?? theme.colors.background,
+					borderBottom: `1px solid ${theme.colors.border}`,
+					background: theme.colors.backgroundSecondary,
 				}}
 			>
 			<div style={{ display: "flex", alignItems: "stretch", minHeight: 36 }}>
@@ -395,7 +395,7 @@ export function RepoCommitsView() {
 						alignItems: "center",
 						gap: 10,
 						padding: "0 14px",
-						borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
+						borderRight: `1px solid ${theme.colors.border}`,
 					}}
 				>
 					<span
@@ -427,9 +427,9 @@ export function RepoCommitsView() {
 								style={{
 									padding: "0 14px",
 									border: "none",
-									borderRight: index < WINDOWS.length - 1 ? `1px solid ${theme.colors.border ?? "#333"}` : "none",
-									background: active ? `${theme.colors.primary}22` : "transparent",
-									color: active ? theme.colors.primary : muted,
+									borderRight: index < WINDOWS.length - 1 ? `1px solid ${theme.colors.border}` : "none",
+									background: active ? theme.colors.backgroundSelected : "transparent",
+									color: active ? theme.colors.primaryText : muted,
 									fontFamily: theme.fonts.body,
 									fontSize: theme.fontSizes[0],
 									fontWeight: active ? 600 : 400,
@@ -449,7 +449,7 @@ export function RepoCommitsView() {
 							display: "flex",
 							alignItems: "center",
 							padding: "0 10px",
-							borderLeft: `1px solid ${theme.colors.border ?? "#333"}`,
+							borderLeft: `1px solid ${theme.colors.border}`,
 						}}
 					>
 						{authors.length === 1 ? (
@@ -476,7 +476,7 @@ export function RepoCommitsView() {
 									padding: "2px 4px",
 									border: "none",
 									background: "transparent",
-									color: selectedAuthors.size > 0 ? theme.colors.primary : muted,
+									color: selectedAuthors.size > 0 ? theme.colors.primaryText : muted,
 									cursor: "pointer",
 								}}
 							>
@@ -486,7 +486,7 @@ export function RepoCommitsView() {
 									max={4}
 									activityNoun="commit"
 									ringColor={
-										theme.colors.backgroundSecondary ?? theme.colors.background
+										theme.colors.backgroundSecondary
 									}
 								/>
 								<ChevronDown
@@ -530,7 +530,7 @@ export function RepoCommitsView() {
 					style={{
 						width: 36,
 						border: "none",
-						borderLeft: `1px solid ${theme.colors.border ?? "#333"}`,
+						borderLeft: `1px solid ${theme.colors.border}`,
 						background: "transparent",
 						color: muted,
 						cursor: loading ? "default" : "pointer",
@@ -551,7 +551,7 @@ export function RepoCommitsView() {
 						gap: 8,
 						minHeight: 44,
 						padding: "4px 12px",
-						borderTop: `1px solid ${theme.colors.border ?? "#333"}`,
+						borderTop: `1px solid ${theme.colors.border}`,
 						overflowX: "auto",
 					}}
 				>
@@ -583,7 +583,7 @@ export function RepoCommitsView() {
 						display: "flex",
 						flexDirection: "column",
 						overflow: "hidden",
-						borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
+						borderRight: `1px solid ${theme.colors.border}`,
 					}}
 				>
 					<RepoActivityMap
@@ -692,7 +692,7 @@ function RepoCommitCard({
 	onOpen: () => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [expanded, setExpanded] = useState(false);
 	const [avatarBroken, setAvatarBroken] = useState(false);
 	const [numberHovered, setNumberHovered] = useState(false);
@@ -735,11 +735,11 @@ function RepoCommitCard({
 				padding: "16px 12px",
 				minHeight: 72,
 				cursor: "pointer",
-				borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+				borderBottom: `1px solid ${theme.colors.border}`,
 				background: highlighted
-					? `${theme.colors.primary}12`
+					? theme.colors.backgroundSelected
 					: rowHovered
-						? `${theme.colors.primary}0a`
+						? theme.colors.backgroundSelected
 						: "transparent",
 				transition: "background 120ms ease",
 			}}
@@ -783,7 +783,7 @@ function RepoCommitCard({
 									display: "inline-flex",
 									alignItems: "center",
 									justifyContent: "center",
-									background: theme.colors.backgroundSecondary ?? "#333",
+									background: theme.colors.backgroundSecondary,
 									color: muted,
 									fontSize: 15,
 									fontWeight: 700,
@@ -819,10 +819,10 @@ function RepoCommitCard({
 								title={`${additions} additions, ${deletions} deletions`}
 							>
 								·{" "}
-								<span style={{ color: theme.colors.success ?? "#3d9a5f" }}>
+								<span style={{ color: theme.colors.successText }}>
 									+{additions}
 								</span>{" "}
-								<span style={{ color: theme.colors.error ?? "#e5534b" }}>
+								<span style={{ color: theme.colors.errorText }}>
 									−{deletions}
 								</span>
 							</span>
@@ -836,7 +836,7 @@ function RepoCommitCard({
 						<div style={{ flex: "1 1 220px", minWidth: 0 }}>
 							<div
 								title={commit.merge ? "Merge commit" : undefined}
-								style={{ minWidth: 0, overflowWrap: "anywhere", color: highlighted ? theme.colors.primary : theme.colors.text }}
+								style={{ minWidth: 0, overflowWrap: "anywhere", color: highlighted ? theme.colors.primaryText : theme.colors.text }}
 							>
 								{commit.message || "(no message)"}
 							</div>
@@ -863,7 +863,7 @@ function RepoCommitCard({
 						padding: 0,
 						border: "none",
 						background: "transparent",
-						color: numberHovered ? theme.colors.primary : muted,
+						color: numberHovered ? theme.colors.primaryText : muted,
 						cursor: "pointer",
 						fontFamily: theme.fonts.monospace,
 						fontSize: theme.fontSizes[0],
@@ -875,7 +875,7 @@ function RepoCommitCard({
 						style={{
 							flexShrink: 0,
 							color: commit.merge
-								? (theme.colors.success ?? "#3d9a5f")
+								? theme.colors.success
 								: muted,
 						}}
 						aria-hidden="true"
@@ -896,7 +896,7 @@ function RepoCommitCard({
 							flex: 1,
 							height: 12,
 							borderRadius: 2,
-							background: theme.colors.border ?? "#333",
+							background: theme.colors.border,
 							opacity: 0.35,
 						}}
 					/>
@@ -905,7 +905,7 @@ function RepoCommitCard({
 			<div style={{ display: "grid", gridTemplateRows: expanded ? "1fr" : "0fr", transition: "grid-template-rows 220ms cubic-bezier(0.4, 0, 0.2, 1)" }}>
 				<div inert={!expanded} style={{ minHeight: 0, overflow: "hidden" }}>
 					{expanded && (
-						<div onClick={(event) => event.stopPropagation()} style={{ marginTop: 8, marginLeft: 22, paddingTop: 8, borderTop: `1px solid ${theme.colors.border ?? "#333"}`, display: "flex", flexDirection: "column", gap: 4 }}>
+						<div onClick={(event) => event.stopPropagation()} style={{ marginTop: 8, marginLeft: 22, paddingTop: 8, borderTop: `1px solid ${theme.colors.border}`, display: "flex", flexDirection: "column", gap: 4 }}>
 							<div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2, fontSize: theme.fontSizes[0], color: muted }}>
 								<FileDiff size={12} aria-hidden="true" /> Changed paths · highlighted in repo map
 							</div>

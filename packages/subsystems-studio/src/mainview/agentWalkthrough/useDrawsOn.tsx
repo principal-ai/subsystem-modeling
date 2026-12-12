@@ -37,7 +37,7 @@ export function useDrawsOn({
 	initialSelectedTrailId?: string | null;
 }): DrawsOn {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary ?? "#8b95a3";
+	const muted = theme.colors.textMuted;
 
 	/** The model under the pointer in the section, and the trail under it in the graph. */
 	const [hoveredModelId, setHoveredModelId] = useState<string | null>(null);

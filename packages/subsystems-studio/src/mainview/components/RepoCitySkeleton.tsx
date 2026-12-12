@@ -21,11 +21,9 @@ const CITY_BLOCKS = [
 
 export function RepoCitySkeletonCard({ index = 0 }: { index?: number }) {
 	const { theme } = useTheme();
-	const border = theme.colors.border ?? "#333";
+	const border = theme.colors.border;
 	const base =
-		theme.colors.backgroundSecondary ??
-		theme.colors.surface ??
-		theme.colors.border;
+		theme.colors.backgroundSecondary;
 	const delay = index * 80;
 	return (
 		<div
@@ -41,9 +39,7 @@ export function RepoCitySkeletonCard({ index = 0 }: { index?: number }) {
 				borderRadius: 8,
 				border: `1px solid ${border}`,
 				background:
-					theme.colors.surface ??
-					theme.colors.backgroundSecondary ??
-					theme.colors.background,
+					theme.colors.surface,
 				animationDelay: `${index * 70}ms`,
 			}}
 		>
@@ -105,7 +101,7 @@ export function RepoCitySkeletonCard({ index = 0 }: { index?: number }) {
 					style={{
 						position: "absolute",
 						inset: 0,
-						background: `linear-gradient(90deg, transparent, ${theme.colors.text}10, transparent)`,
+						background: `linear-gradient(90deg, transparent, color-mix(in srgb, ${theme.colors.text} 6%, transparent), transparent)`,
 						animation: `principal-skeleton-sweep 1.8s ease-in-out ${delay}ms infinite`,
 					}}
 				/>
@@ -118,9 +114,7 @@ export function RepoCitySkeletonCard({ index = 0 }: { index?: number }) {
 export function RepoCitySkeleton() {
 	const { theme } = useTheme();
 	const base =
-		theme.colors.backgroundSecondary ??
-		theme.colors.surface ??
-		theme.colors.border;
+		theme.colors.backgroundSecondary;
 	return (
 		<div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", background: theme.colors.background }}>
 			<SkeletonStyles />
@@ -146,7 +140,7 @@ export function RepoCitySkeleton() {
 				style={{
 					position: "absolute",
 					inset: 0,
-					background: `linear-gradient(90deg, transparent, ${theme.colors.text}10, transparent)`,
+					background: `linear-gradient(90deg, transparent, color-mix(in srgb, ${theme.colors.text} 6%, transparent), transparent)`,
 					animation: "principal-skeleton-sweep 1.8s ease-in-out infinite",
 				}}
 			/>

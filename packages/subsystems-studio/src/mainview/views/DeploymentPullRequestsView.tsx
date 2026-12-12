@@ -120,7 +120,7 @@ export function DeploymentPullRequestsView({
 					position: "relative",
 					display: "flex",
 					overflow: "hidden",
-					borderLeft: `1px solid ${theme.colors.border ?? "#333"}`,
+					borderLeft: `1px solid ${theme.colors.border}`,
 				}}
 			>
 				<MergedPullRequestsView scope={scope} />

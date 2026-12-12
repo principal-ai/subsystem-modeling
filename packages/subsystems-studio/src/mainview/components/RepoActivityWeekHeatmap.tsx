@@ -55,8 +55,8 @@ export function RepoActivityWeekHeatmap({
 	onSelectRange?: (range: ActivityTimeRange) => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-	const border = theme.colors.border ?? "#333";
+	const muted = theme.colors.textMuted;
+	const border = theme.colors.border;
 	const days = Array.from({ length: DAYS_PER_WEEK }, (_, index) => {
 		const date = new Date(weekStart);
 		date.setDate(date.getDate() + index);
@@ -113,7 +113,7 @@ export function RepoActivityWeekHeatmap({
 				padding: "10px 12px 9px",
 				borderBottom: `1px solid ${border}`,
 				"--activity-week-now-ring": theme.colors.primary,
-				"--activity-week-now-glow": `${theme.colors.primary}55`,
+				"--activity-week-now-glow": `color-mix(in srgb, ${theme.colors.primary} 33%, transparent)`,
 			} as CSSProperties}
 		>
 			<div

@@ -206,7 +206,7 @@ export function AppHeader({ libraryActive }: { libraryActive: boolean }) {
 				</div>
 				<span style={{ fontSize: theme.fontSizes[6], fontWeight: 700 }}>
 					<span style={{ color: theme.colors.text }}>Subsystems</span>{" "}
-					<span style={{ color: theme.colors.primary }}>Studio</span>
+					<span style={{ color: theme.colors.primaryText }}>Studio</span>
 				</span>
 			</div>
 			{libraryActive && (
@@ -413,11 +413,11 @@ function GithubQuotaChip({
 		const interval = window.setInterval(() => setNow(Date.now()), 1_000);
 		return () => window.clearInterval(interval);
 	}, []);
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const isLow = [quota?.core, quota?.search].some(
 		(resource) => resource && resource.remaining <= Math.max(10, resource.limit * 0.05),
 	);
-	const color = isLow ? (theme.colors.error ?? "#e5534b") : muted;
+	const color = isLow ? theme.colors.error : muted;
 	const remainingRatio = [quota?.core, quota?.search]
 		.filter((resource): resource is GithubApiRateLimit => Boolean(resource && resource.limit > 0))
 			.reduce(
@@ -433,7 +433,7 @@ function GithubQuotaChip({
 		quota?.ok && (quota.core || quota.search)
 			? `hsl(${Math.round(remainingRatio * 120)} 70% 42%)`
 			: quota && !quota.ok
-				? (theme.colors.error ?? "#e5534b")
+				? theme.colors.error
 				: theme.colors.border;
 	const title = !quota
 		? "Loading GitHub API quota…"
@@ -539,7 +539,7 @@ function ProvenanceRow({
 	children: ReactNode;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<div
 			style={{
@@ -553,7 +553,7 @@ function ProvenanceRow({
 				marginBottom: 12,
 			}}
 		>
-			<span style={{ color: theme.colors.primary, flexShrink: 0, marginTop: 2 }}>
+			<span style={{ color: theme.colors.primaryText, flexShrink: 0, marginTop: 2 }}>
 				<Icon size={18} />
 			</span>
 			<div style={{ minWidth: 0, flex: 1 }}>
@@ -603,7 +603,7 @@ export function IdentityModal({
 	onOpenProfile: () => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	// GitHub provenance shows when signed in via the gh CLI. The local git config
 	// row shows whenever it resolved — including alongside GitHub.
 	const githubCopy = user.source === "gh" ? GITHUB_SOURCE_COPY["gh"] : null;
@@ -624,7 +624,7 @@ export function IdentityModal({
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				background: "rgba(0,0,0,0.55)",
+				background: theme.colors.overlay,
 				fontFamily: theme.fonts.body,
 			}}
 		>

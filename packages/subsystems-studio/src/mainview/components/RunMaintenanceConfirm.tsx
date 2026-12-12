@@ -55,7 +55,7 @@ export function RunMaintenanceConfirm({
 						onClick={onViewProposals}
 						style={{
 							marginRight: "auto",
-							color: theme.colors.primary,
+							color: theme.colors.primaryText,
 							border: `1px solid ${theme.colors.primary}`,
 						}}
 					>

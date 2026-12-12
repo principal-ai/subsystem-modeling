@@ -36,7 +36,7 @@ export function ProposalsModal({
 	onClose: () => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [proposals, setProposals] = useState<SubsystemModelProposal[] | null>(
 		null,
 	);
@@ -253,7 +253,7 @@ export function ProposalsModal({
 					<p
 						style={{
 							margin: "0 0 12px",
-							color: theme.colors.error ?? "#e5534b",
+							color: theme.colors.errorText,
 							fontSize: theme.fontSizes[0],
 						}}
 					>
@@ -270,16 +270,16 @@ export function ProposalsModal({
 							borderRadius: 8,
 							border: `1px solid ${
 								notice.kind === "accepted"
-									? (theme.colors.success ?? "#2da44e")
+									? theme.colors.success
 									: theme.colors.border
 							}`,
 							background:
 								notice.kind === "accepted"
-									? "rgba(45, 164, 78, 0.10)"
+									? theme.colors.successBg
 									: theme.colors.background,
 							color:
 								notice.kind === "accepted"
-									? (theme.colors.success ?? "#2da44e")
+									? theme.colors.success
 									: muted,
 							fontSize: theme.fontSizes[1],
 							lineHeight: 1.5,

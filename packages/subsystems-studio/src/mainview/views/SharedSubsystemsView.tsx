@@ -100,7 +100,7 @@ export function SharedSubsystemsView({ active }: { active: boolean }) {
 					<button type="button" disabled={busy} onClick={() => void load(sourceId)} style={control}>Refresh</button>
 				</div>
 			)}
-			{error && <p role="alert" style={{ color: theme.colors.error ?? "#e5534b" }}>{error}</p>}
+			{error && <p role="alert" style={{ color: theme.colors.errorText }}>{error}</p>}
 			{source && <p style={{ color: theme.colors.textSecondary }}>{remoteModelSourceUrl(source)} · Read-only</p>}
 			{models.map((model) => (
 				<button key={model.key} type="button" disabled={openingKey !== null}

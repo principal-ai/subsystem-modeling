@@ -762,7 +762,7 @@ export function MergedPullRequestsView({
 		);
 	}
 
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<div
 			style={{
@@ -789,8 +789,8 @@ export function MergedPullRequestsView({
 					flexShrink: 0,
 					display: "flex",
 					flexDirection: "column",
-					borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
-					background: theme.colors.backgroundSecondary ?? theme.colors.background,
+					borderBottom: `1px solid ${theme.colors.border}`,
+					background: theme.colors.backgroundSecondary,
 				}}
 			>
 			<div
@@ -809,7 +809,7 @@ export function MergedPullRequestsView({
 							alignItems: "center",
 							gap: 10,
 							padding: "0 14px",
-							borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
+							borderRight: `1px solid ${theme.colors.border}`,
 						}}
 					>
 						<span
@@ -842,9 +842,9 @@ export function MergedPullRequestsView({
 								style={{
 									padding: "0 14px",
 									border: "none",
-									borderRight: index < WINDOWS.length - 1 ? `1px solid ${theme.colors.border ?? "#333"}` : "none",
-									background: active ? `${theme.colors.primary}22` : "transparent",
-									color: active ? theme.colors.primary : muted,
+									borderRight: index < WINDOWS.length - 1 ? `1px solid ${theme.colors.border}` : "none",
+									background: active ? theme.colors.backgroundSelected : "transparent",
+									color: active ? theme.colors.primaryText : muted,
 									fontFamily: theme.fonts.body,
 									fontSize: theme.fontSizes[0],
 									fontWeight: active ? 600 : 400,
@@ -866,7 +866,7 @@ export function MergedPullRequestsView({
 						alignItems: "center",
 						gap: 2,
 						padding: "0 8px",
-						borderLeft: `1px solid ${theme.colors.border ?? "#333"}`,
+						borderLeft: `1px solid ${theme.colors.border}`,
 					}}
 				>
 					{[
@@ -894,8 +894,8 @@ export function MergedPullRequestsView({
 									padding: "3px 8px",
 									border: "none",
 									borderRadius: 6,
-									background: active ? `${theme.colors.primary}22` : "transparent",
-									color: active ? theme.colors.primary : muted,
+									background: active ? theme.colors.backgroundSelected : "transparent",
+									color: active ? theme.colors.primaryText : muted,
 									fontFamily: theme.fonts.body,
 									fontSize: theme.fontSizes[0],
 									fontWeight: active ? 600 : 400,
@@ -914,7 +914,7 @@ export function MergedPullRequestsView({
 							display: "flex",
 							alignItems: "center",
 							padding: "0 10px",
-							borderLeft: `1px solid ${theme.colors.border ?? "#333"}`,
+							borderLeft: `1px solid ${theme.colors.border}`,
 						}}
 					>
 						{authors.length === 1 ? (
@@ -940,7 +940,7 @@ export function MergedPullRequestsView({
 									padding: "2px 4px",
 									border: "none",
 									background: "transparent",
-									color: selectedAuthors.size > 0 ? theme.colors.primary : muted,
+									color: selectedAuthors.size > 0 ? theme.colors.primaryText : muted,
 									cursor: "pointer",
 								}}
 							>
@@ -950,7 +950,7 @@ export function MergedPullRequestsView({
 									max={4}
 									activityNoun="merge"
 									ringColor={
-										theme.colors.backgroundSecondary ?? theme.colors.background
+										theme.colors.backgroundSecondary
 									}
 								/>
 								<ChevronDown
@@ -1008,7 +1008,7 @@ export function MergedPullRequestsView({
 					style={{
 						width: 36,
 						border: "none",
-						borderLeft: `1px solid ${theme.colors.border ?? "#333"}`,
+						borderLeft: `1px solid ${theme.colors.border}`,
 						background: "transparent",
 						color: muted,
 						cursor: loading ? "default" : "pointer",
@@ -1029,7 +1029,7 @@ export function MergedPullRequestsView({
 						gap: 8,
 						minHeight: 44,
 						padding: "4px 12px",
-						borderTop: `1px solid ${theme.colors.border ?? "#333"}`,
+						borderTop: `1px solid ${theme.colors.border}`,
 						overflowX: "auto",
 					}}
 				>
@@ -1061,7 +1061,7 @@ export function MergedPullRequestsView({
 							display: "flex",
 							flexDirection: "column",
 							overflow: "hidden",
-							borderRight: `1px solid ${theme.colors.border ?? "#333"}`,
+							borderRight: `1px solid ${theme.colors.border}`,
 						}}
 					>
 						<MergedPullRequestRepoMap
@@ -1159,9 +1159,9 @@ export function MergedPullRequestsView({
 											gap: 8,
 											minHeight: 34,
 											padding: "4px 12px",
-											borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+											borderBottom: `1px solid ${theme.colors.border}`,
 											background:
-												theme.colors.backgroundSecondary ?? theme.colors.background,
+												theme.colors.backgroundSecondary,
 											color: group.modelId ? theme.colors.text : muted,
 										}}
 									>
@@ -1199,10 +1199,10 @@ export function MergedPullRequestsView({
 													marginLeft: "auto",
 													flexShrink: 0,
 													padding: "2px 7px",
-													border: `1px solid ${theme.colors.primary}55`,
+													border: `1px solid color-mix(in srgb, ${theme.colors.primary} 33%, transparent)`,
 													borderRadius: 6,
 													background: "transparent",
-													color: theme.colors.primary,
+													color: theme.colors.primaryText,
 													fontFamily: theme.fonts.body,
 													fontSize: theme.fontSizes[0],
 													cursor: "pointer",
@@ -1241,7 +1241,7 @@ function orgAvatarUrl(org: string): string {
 function OrgAvatar({ org, size = 20 }: { org: string; size?: number }) {
 	const { theme } = useTheme();
 	const [broken, setBroken] = useState(false);
-	const border = theme.colors.border ?? "#333";
+	const border = theme.colors.border;
 	if (broken) {
 		return (
 			<span
@@ -1254,9 +1254,9 @@ function OrgAvatar({ org, size = 20 }: { org: string; size?: number }) {
 					display: "inline-flex",
 					alignItems: "center",
 					justifyContent: "center",
-					background: theme.colors.backgroundSecondary ?? theme.colors.background,
+					background: theme.colors.backgroundSecondary,
 					border: `1px solid ${border}`,
-					color: theme.colors.textSecondary ?? theme.colors.text,
+					color: theme.colors.textSecondary,
 					fontSize: size * 0.55,
 					fontWeight: 700,
 				}}
@@ -1279,7 +1279,7 @@ function OrgAvatar({ org, size = 20 }: { org: string; size?: number }) {
 				borderRadius: 6,
 				objectFit: "cover",
 				border: `1px solid ${border}`,
-				background: theme.colors.backgroundSecondary ?? theme.colors.background,
+				background: theme.colors.backgroundSecondary,
 			}}
 		/>
 	);
@@ -1297,7 +1297,7 @@ export function OrganizationSelector({
 	onChange: (owner: string) => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [open, setOpen] = useState(false);
 	const [triggerHovered, setTriggerHovered] = useState(false);
 	const root = useRef<HTMLDivElement>(null);
@@ -1336,7 +1336,7 @@ export function OrganizationSelector({
 			ref={root}
 			style={{
 				position: "relative",
-				"--merged-pr-org-hover": theme.colors.backgroundSecondary ?? theme.colors.background,
+				"--merged-pr-org-hover": theme.colors.backgroundSecondary,
 				"--merged-pr-org-accent": theme.colors.primary,
 			} as CSSProperties}
 			onBlur={(event) => {
@@ -1374,7 +1374,7 @@ export function OrganizationSelector({
 					padding: "4px 2px",
 					border: "none",
 					background: "transparent",
-					color: highlighted ? theme.colors.primary : theme.colors.text,
+					color: highlighted ? theme.colors.primaryText : theme.colors.text,
 					cursor: "pointer",
 					fontFamily: theme.fonts.body,
 					fontSize: theme.fontSizes[1],
@@ -1391,7 +1391,7 @@ export function OrganizationSelector({
 					aria-hidden="true"
 					style={{
 						flexShrink: 0,
-						color: highlighted ? theme.colors.primary : muted,
+						color: highlighted ? theme.colors.primaryText : muted,
 						transform: open ? "rotate(180deg)" : undefined,
 						transition: "transform 120ms ease",
 					}}
@@ -1414,7 +1414,7 @@ export function OrganizationSelector({
 						overflowY: "auto",
 						padding: 4,
 						background: theme.colors.background,
-						border: `1px solid ${theme.colors.border ?? "#333"}`,
+						border: `1px solid ${theme.colors.border}`,
 						borderRadius: 8,
 						boxShadow: "0 8px 24px #0005",
 					}}
@@ -1456,7 +1456,7 @@ export function OrganizationSelector({
 									padding: "7px 9px",
 									border: 0,
 									borderRadius: 6,
-									color: selected ? theme.colors.primary : theme.colors.text,
+									color: selected ? theme.colors.primaryText : theme.colors.text,
 									fontFamily: theme.fonts.body,
 									fontSize: theme.fontSizes[1],
 									cursor: "pointer",
@@ -1500,7 +1500,7 @@ export function AuthorFilterChip({
 	activityNoun?: string;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [avatarBroken, setAvatarBroken] = useState(false);
 	const activity = `${count} ${activityNoun}${count === 1 ? "" : "s"}`;
 	return (
@@ -1516,10 +1516,10 @@ export function AuthorFilterChip({
 				alignItems: "center",
 				gap: 6,
 				padding: "3px 8px 3px 4px",
-				border: `1px solid ${color ?? (selected ? theme.colors.primary : theme.colors.border ?? "#444")}`,
+				border: `1px solid ${color ?? (selected ? theme.colors.primary : theme.colors.border)}`,
 				borderRadius: 8,
-				background: selected ? `${theme.colors.primary}22` : "transparent",
-				color: selected ? theme.colors.primary : theme.colors.text,
+				background: selected ? theme.colors.backgroundSelected : "transparent",
+				color: selected ? theme.colors.primaryText : theme.colors.text,
 				cursor: "pointer",
 				fontFamily: theme.fonts.body,
 				fontSize: theme.fontSizes[0],
@@ -1558,8 +1558,8 @@ export function AuthorFilterChip({
 					minWidth: 18,
 					padding: "1px 5px",
 					borderRadius: 999,
-					background: selected ? `${theme.colors.primary}33` : (theme.colors.backgroundSecondary ?? "#333"),
-					color: selected ? theme.colors.primary : muted,
+					background: selected ? theme.colors.backgroundActive : theme.colors.backgroundSecondary,
+					color: selected ? theme.colors.primaryText : muted,
 					fontFamily: theme.fonts.monospace,
 					textAlign: "center",
 				}}
@@ -1596,7 +1596,7 @@ function MergedPullRequestCard({
 	onOpen: () => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [expanded, setExpanded] = useState(false);
 	const [avatarBroken, setAvatarBroken] = useState(false);
 	const [numberHovered, setNumberHovered] = useState(false);
@@ -1641,11 +1641,11 @@ function MergedPullRequestCard({
 				padding: "16px 12px",
 				minHeight: 72,
 				cursor: "pointer",
-				borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+				borderBottom: `1px solid ${theme.colors.border}`,
 				background: highlighted
-					? `${theme.colors.primary}12`
+					? theme.colors.backgroundSelected
 					: rowHovered
-						? `${theme.colors.primary}0a`
+						? theme.colors.backgroundSelected
 						: "transparent",
 				transition: "background 120ms ease",
 			}}
@@ -1689,7 +1689,7 @@ function MergedPullRequestCard({
 									display: "inline-flex",
 									alignItems: "center",
 									justifyContent: "center",
-									background: theme.colors.backgroundSecondary ?? "#333",
+									background: theme.colors.backgroundSecondary,
 									color: muted,
 									fontSize: 15,
 									fontWeight: 700,
@@ -1722,10 +1722,10 @@ function MergedPullRequestCard({
 								title={`${summary.additions} additions, ${summary.deletions} deletions`}
 							>
 								{Number.isFinite(mergedTime) ? "· " : ""}
-								<span style={{ color: theme.colors.success ?? "#3d9a5f" }}>
+								<span style={{ color: theme.colors.successText }}>
 									+{summary.additions}
 								</span>{" "}
-								<span style={{ color: theme.colors.error ?? "#e5534b" }}>
+								<span style={{ color: theme.colors.errorText }}>
 									−{summary.deletions}
 								</span>
 							</span>
@@ -1754,10 +1754,10 @@ function MergedPullRequestCard({
 									gap: 4,
 									maxWidth: 230,
 									padding: "1px 7px",
-									border: `1px solid ${theme.colors.primary}44`,
+									border: `1px solid color-mix(in srgb, ${theme.colors.primary} 27%, transparent)`,
 									borderRadius: 999,
-									background: `${theme.colors.primary}18`,
-									color: theme.colors.primary,
+									background: theme.colors.backgroundSelected,
+									color: theme.colors.primaryText,
 									fontFamily: theme.fonts.body,
 									fontSize: theme.fontSizes[0],
 									cursor: "pointer",
@@ -1779,7 +1779,7 @@ function MergedPullRequestCard({
 					</div>
 					<div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
 						<div style={{ flex: "1 1 220px", minWidth: 0 }}>
-							<div style={{ minWidth: 0, overflowWrap: "anywhere", color: highlighted ? theme.colors.primary : theme.colors.text }}>
+							<div style={{ minWidth: 0, overflowWrap: "anywhere", color: highlighted ? theme.colors.primaryText : theme.colors.text }}>
 								{pullRequest.title}
 							</div>
 						</div>
@@ -1805,7 +1805,7 @@ function MergedPullRequestCard({
 						padding: 0,
 						border: "none",
 						background: "transparent",
-						color: numberHovered ? theme.colors.primary : muted,
+						color: numberHovered ? theme.colors.primaryText : muted,
 						cursor: "pointer",
 						fontFamily: theme.fonts.monospace,
 						fontSize: theme.fontSizes[0],
@@ -1816,7 +1816,7 @@ function MergedPullRequestCard({
 						size={14}
 						style={{
 							flexShrink: 0,
-							color: theme.colors.success ?? "#3d9a5f",
+							color: theme.colors.successText,
 						}}
 						aria-hidden="true"
 					/>
@@ -1836,7 +1836,7 @@ function MergedPullRequestCard({
 							flex: 1,
 							height: 12,
 							borderRadius: 2,
-							background: theme.colors.border ?? "#333",
+							background: theme.colors.border,
 							opacity: 0.35,
 						}}
 					/>
@@ -1845,7 +1845,7 @@ function MergedPullRequestCard({
 			<div style={{ display: "grid", gridTemplateRows: expanded ? "1fr" : "0fr", transition: "grid-template-rows 220ms cubic-bezier(0.4, 0, 0.2, 1)" }}>
 				<div inert={!expanded} style={{ minHeight: 0, overflow: "hidden" }}>
 					{expanded && (
-						<div onClick={(event) => event.stopPropagation()} style={{ marginTop: 8, marginLeft: 22, paddingTop: 8, borderTop: `1px solid ${theme.colors.border ?? "#333"}`, display: "flex", flexDirection: "column", gap: 4 }}>
+						<div onClick={(event) => event.stopPropagation()} style={{ marginTop: 8, marginLeft: 22, paddingTop: 8, borderTop: `1px solid ${theme.colors.border}`, display: "flex", flexDirection: "column", gap: 4 }}>
 							<div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2, fontSize: theme.fontSizes[0], color: muted }}>
 								<FileDiff size={12} aria-hidden="true" /> Changed paths · highlighted in repo map
 							</div>
@@ -1855,9 +1855,9 @@ function MergedPullRequestCard({
 									Loading changed paths from GitHub…
 								</div>
 							) : diff?.error ? (
-								<div style={{ fontSize: theme.fontSizes[1], color: theme.colors.error ?? "#e5534b" }}>
+								<div style={{ fontSize: theme.fontSizes[1], color: theme.colors.errorText }}>
 									{diff.error}{" "}
-									<button type="button" onClick={onLoadFiles} style={{ border: "none", background: "transparent", color: theme.colors.primary, cursor: "pointer", font: "inherit" }}>Retry</button>
+									<button type="button" onClick={onLoadFiles} style={{ border: "none", background: "transparent", color: theme.colors.primaryText, cursor: "pointer", font: "inherit" }}>Retry</button>
 								</div>
 							) : !filesLoaded ? (
 								<div style={{ fontSize: theme.fontSizes[1], color: muted }}>Expand this PR to load its changed paths and highlight the repo map.</div>
@@ -1885,7 +1885,7 @@ export function Notice({
 	danger?: boolean;
 }) {
 	return (
-		<div style={{ padding: "10px 16px", borderBottom: `1px solid ${theme.colors.border ?? "#333"}`, color: danger ? "#e5534b" : (theme.colors.textSecondary ?? theme.colors.text), fontSize: theme.fontSizes[1] }}>
+		<div style={{ padding: "10px 16px", borderBottom: `1px solid ${theme.colors.border}`, color: danger ? theme.colors.errorText : theme.colors.textSecondary, fontSize: theme.fontSizes[1] }}>
 			{children}
 		</div>
 	);

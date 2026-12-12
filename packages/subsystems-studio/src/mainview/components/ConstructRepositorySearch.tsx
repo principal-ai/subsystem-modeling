@@ -10,7 +10,7 @@ export function ConstructRepositorySearch({
 	onSelect: (repo: ConstructInventoryRepo) => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [query, setQuery] = useState("");
 	const [results, setResults] = useState<ConstructInventoryRepo[]>([]);
 	const [loading, setLoading] = useState(false);

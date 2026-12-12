@@ -70,11 +70,11 @@ function Harness({ script, preloaded, autoPlay, intervalMs }: HarnessProps) {
 		setRunKey((k) => k + 1);
 	}, [preloaded]);
 
-	const accent = theme.colors.accent ?? theme.colors.primary ?? "#a78bfa";
+	const accent = theme.colors.accent;
 	const button = {
 		padding: "4px 10px",
 		borderRadius: 4,
-		border: `1px solid ${theme.colors.border ?? "#333"}`,
+		border: `1px solid ${theme.colors.border}`,
 		background: "transparent",
 		color: theme.colors.text,
 		fontFamily: theme.fonts.monospace,
@@ -98,11 +98,11 @@ function Harness({ script, preloaded, autoPlay, intervalMs }: HarnessProps) {
 					padding: "8px 10px",
 					borderRadius: 8,
 					border: `1px solid ${accent}55`,
-					background: theme.colors.backgroundSecondary ?? theme.colors.background,
+					background: theme.colors.backgroundSecondary,
 					boxShadow: "0 8px 28px rgba(0,0,0,0.4)",
 					fontFamily: theme.fonts.monospace,
 					fontSize: theme.fontSizes[0],
-					color: theme.colors.textSecondary ?? theme.colors.text,
+					color: theme.colors.textSecondary,
 				}}
 			>
 				<span>

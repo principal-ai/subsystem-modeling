@@ -903,7 +903,7 @@ export function MaintenancePanel() {
 						style={{
 							margin: "0 0 12px",
 							padding: "0 24px",
-							color: theme.colors.error ?? "#e5534b",
+							color: theme.colors.errorText,
 							fontSize: theme.fontSizes[1],
 						}}
 					>
@@ -944,7 +944,7 @@ export function MaintenancePanel() {
 								minWidth: 0,
 								minHeight: 0,
 								overflowY: "auto",
-								borderLeft: `1px solid ${theme.colors.border ?? "#333"}`,
+								borderLeft: `1px solid ${theme.colors.border}`,
 								paddingLeft: 12,
 							}}
 						>
@@ -1113,7 +1113,7 @@ export function MaintenancePanel() {
 								status,
 								label,
 								desc,
-								color: laneStatusColor(status, theme.colors, muted),
+								color: laneStatusColor(status, theme.colors),
 							}))}
 							onClose={() => setLaneHelp(null)}
 						/>

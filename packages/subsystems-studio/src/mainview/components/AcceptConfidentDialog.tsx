@@ -53,7 +53,7 @@ export function AcceptConfidentDialog({
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				background: "rgba(0,0,0,0.55)",
+				background: theme.colors.overlay,
 				fontFamily: theme.fonts.body,
 			}}
 		>
@@ -96,7 +96,7 @@ export function AcceptConfidentDialog({
 						>
 							<BadgeCheck
 								size={16}
-								style={{ color: theme.colors.success ?? "#2da44e" }}
+								style={{ color: theme.colors.successText }}
 							/>
 							Accept {entries.length} confident proposal
 							{entries.length === 1 ? "" : "s"}
@@ -148,13 +148,13 @@ export function AcceptConfidentDialog({
 									<Loader2
 										size={13}
 										className="principal-studio-spin"
-										style={{ flexShrink: 0, color: theme.colors.primary }}
+										style={{ flexShrink: 0, color: theme.colors.primaryText }}
 									/>
 								) : state?.status === "error" ? (
 									<span
 										style={{
 											flexShrink: 0,
-											color: theme.colors.error ?? "#e5534b",
+											color: theme.colors.errorText,
 										}}
 									>
 										✕
@@ -164,14 +164,14 @@ export function AcceptConfidentDialog({
 										size={13}
 										style={{
 											flexShrink: 0,
-											color: theme.colors.success ?? "#2da44e",
+											color: theme.colors.successText,
 										}}
 									/>
 								) : (
 									<span
 										style={{
 											flexShrink: 0,
-											color: theme.colors.success ?? "#2da44e",
+											color: theme.colors.successText,
 										}}
 									>
 										• {entry.confidencePct}%
@@ -193,7 +193,7 @@ export function AcceptConfidentDialog({
 										fontSize: theme.fontSizes[1],
 										color:
 											state?.status === "error"
-												? (theme.colors.error ?? "#e5534b")
+												? theme.colors.error
 												: muted,
 										maxWidth: 220,
 										overflow: "hidden",

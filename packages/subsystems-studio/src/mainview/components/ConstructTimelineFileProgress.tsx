@@ -70,7 +70,7 @@ function TimelineFileProgress({ purl, commits, running, historyState, processing
 	}, [purl, sha, retry, isAnalyzed]);
 	const current = result?.purl === purl && result.sha === sha ? result : undefined;
 	const commit = allCommits.find((entry) => entry.sha === (displayed?.sha ?? sha));
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const sidebar = <>
 			{showChanges ? (!displayed && <TimelineCommitMessage message={commit?.subject} />) : <div style={{ display: "grid", gap: 12 }}>
 				<h3 style={{ margin: 0, fontSize: theme.fontSizes[2] }}>File coverage</h3>
@@ -153,7 +153,7 @@ export function ConstructTimelineFilesView({ snapshot, sidebar, showChanges = fa
 	}, [snapshot]);
 	const file = visibleSnapshot.files.find((entry) => entry.path === selected);
 	const percent = snapshot.files.length ? Math.round(counts.verified / snapshot.files.length * 100) : 0;
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const unprocessed = snapshot.analyzed === false;
 	const summary = showChanges ? <>{sidebar}<TimelineCommitChanges snapshot={snapshot} subject={commitSubject} /></> : <>
 		{sidebar}
@@ -254,7 +254,7 @@ export function ConstructTimelineFileDetails({ file, coverageAvailable, analyzed
 					{declaration.status === "verified" && declaration.startLine != null && declaration.endLine != null
 						? <div>Verified lines {declaration.startLine}–{declaration.endLine}</div>
 						: declaration.graphStartLine != null ? <div>Graph candidate at line {declaration.graphStartLine} (unverified location)</div> : null}
-					{declaration.evidence && <div style={{ color: theme.colors.textMuted ?? theme.colors.textSecondary }}>{declaration.evidence}</div>}
+					{declaration.evidence && <div style={{ color: theme.colors.textMuted }}>{declaration.evidence}</div>}
 				</li>)}
 			</ul>
 		</>}

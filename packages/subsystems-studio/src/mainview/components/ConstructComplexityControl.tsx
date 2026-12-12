@@ -99,7 +99,7 @@ export function ConstructComplexityControl({
 						gap: 6,
 						padding: "4px 9px",
 						borderRadius: 5,
-						border: `1px solid ${theme.colors.border ?? "#333"}`,
+						border: `1px solid ${theme.colors.border}`,
 						background: theme.colors.background,
 						color: theme.colors.text,
 						fontFamily: theme.fonts.body,
@@ -114,7 +114,7 @@ export function ConstructComplexityControl({
 				</button>
 			</div>
 			{error && (
-				<span role="alert" style={{ color: "#e5534b", fontSize: theme.fontSizes[1], maxWidth: 420 }}>
+				<span role="alert" style={{ color: theme.colors.errorText, fontSize: theme.fontSizes[1], maxWidth: 420 }}>
 					{error}
 				</span>
 			)}

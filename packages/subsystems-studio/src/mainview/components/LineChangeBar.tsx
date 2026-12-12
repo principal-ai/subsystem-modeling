@@ -26,8 +26,8 @@ export function LineChangeBar({
 	const { theme } = useTheme();
 	const total = additions + deletions;
 	if (total <= 0) return null;
-	const added = theme.colors.success ?? "#3d9a5f";
-	const removed = theme.colors.error ?? "#e5534b";
+	const added = theme.colors.success;
+	const removed = theme.colors.error;
 	return (
 		<span
 			role="img"
@@ -40,7 +40,7 @@ export function LineChangeBar({
 				flexShrink: 0,
 				borderRadius: 1,
 				overflow: "hidden",
-				background: theme.colors.border ?? "#333",
+				background: theme.colors.border,
 			}}
 		>
 			{additions > 0 && (
@@ -86,8 +86,8 @@ export function LineChangeScaleBar({
 	if (total <= 0) return null;
 	const percent =
 		maxTotal > 0 ? Math.min(100, Math.max(2, (total / maxTotal) * 100)) : 100;
-	const added = theme.colors.success ?? "#3d9a5f";
-	const removed = theme.colors.error ?? "#e5534b";
+	const added = theme.colors.success;
+	const removed = theme.colors.error;
 	return (
 		<span
 			role="img"
@@ -99,7 +99,7 @@ export function LineChangeScaleBar({
 				height,
 				borderRadius: 2,
 				overflow: "hidden",
-				background: theme.colors.border ?? "#333",
+				background: theme.colors.border,
 			}}
 		>
 			<span

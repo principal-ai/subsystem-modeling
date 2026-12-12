@@ -157,7 +157,7 @@ export function ShareSubsystemModelModal({
 						{locationCopied ? <Check size={18} style={iconStyle} aria-hidden="true" /> : <FileText size={18} style={iconStyle} aria-hidden="true" />}
 						<div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
 							<h3 id="local-path-title" style={{ margin: 0, fontSize: theme.fontSizes[2] }}>{locationCopied ? "Copied to Clipboard" : "Copy File Path"}</h3>
-							{locationError && <div role="alert" style={{ color: theme.colors.error ?? "#e5534b" }}>{locationError}</div>}
+							{locationError && <div role="alert" style={{ color: theme.colors.errorText }}>{locationError}</div>}
 						</div>
 					</button>
 
@@ -182,14 +182,14 @@ export function ShareSubsystemModelModal({
 									</div>
 									{gistResult.url ? (
 										<>
-											<span style={{ width: "100%", boxSizing: "border-box", fontFamily: theme.fonts.monospace, overflowWrap: "anywhere", userSelect: "text", cursor: "text", padding: "6px 8px", borderRadius: 6, background: theme.colors.backgroundSecondary ?? theme.colors.background, border: `1px solid ${theme.colors.border}` }}>
+											<span style={{ width: "100%", boxSizing: "border-box", fontFamily: theme.fonts.monospace, overflowWrap: "anywhere", userSelect: "text", cursor: "text", padding: "6px 8px", borderRadius: 6, background: theme.colors.backgroundSecondary, border: `1px solid ${theme.colors.border}` }}>
 												{gistResult.url}
 											</span>
 										</>
 									) : null}
 								</>
 							)}
-							{gistError && <div role="alert" style={{ color: theme.colors.error ?? "#e5534b" }}>{gistError}</div>}
+							{gistError && <div role="alert" style={{ color: theme.colors.errorText }}>{gistError}</div>}
 						</div>
 					</button>
 				</div>

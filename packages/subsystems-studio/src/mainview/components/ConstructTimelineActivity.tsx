@@ -48,7 +48,7 @@ function ActivityYearPicker({ years, year, onChange }: { years: number[]; year: 
 	if (years.length <= 1) return <span aria-label="Activity year"
 		style={{ fontSize: theme.fontSizes[1], fontWeight: 600, fontVariantNumeric: "tabular-nums", padding: "5px 0" }}>{year}</span>;
 	return <div ref={root}
-		style={{ position: "relative", "--timeline-year-hover": theme.colors.backgroundSecondary ?? theme.colors.background, "--timeline-year-accent": theme.colors.primary } as CSSProperties}
+		style={{ position: "relative", "--timeline-year-hover": theme.colors.backgroundSecondary, "--timeline-year-accent": theme.colors.primary } as CSSProperties}
 		onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
 		onKeyDown={(event) => { if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); close(); } }}>
 		<button ref={trigger} type="button" aria-label="Activity year" aria-haspopup="menu" aria-expanded={open}
@@ -93,7 +93,7 @@ export function ConstructTimelineActivity({ commits, analyzed, changes = [], sel
 	onFollow: () => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const years = useMemo(() => [...new Set(commits.map((commit) => timelineCommitDay(commit).slice(0, 4)).filter(Boolean))]
 		.map(Number).sort((a, b) => b - a), [commits]);
 	const selected = commits.find((commit) => commit.sha === (following && processing ? processing.sha : selectedSha))

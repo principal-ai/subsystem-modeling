@@ -170,7 +170,7 @@ function SliceCell({
 		return (
 			<span
 				title={state.error}
-				style={{ color: theme.colors.error ?? "#e5534b", display: "inline-flex", gap: 4, alignItems: "center" }}
+				style={{ color: theme.colors.errorText, display: "inline-flex", gap: 4, alignItems: "center" }}
 			>
 				<AlertTriangle size={11} /> failed
 			</span>
@@ -208,7 +208,7 @@ function RepoRow({
 		<tr style={{ borderTop: `1px solid ${theme.colors.border}` }}>
 			<td style={{ padding: "8px 12px", whiteSpace: "nowrap" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-					<span title={watchTitle} style={{ display: "inline-flex", color: repo.isWatching ? theme.colors.success : theme.colors.textMuted }}>
+					<span title={watchTitle} style={{ display: "inline-flex", color: repo.isWatching ? theme.colors.successText : theme.colors.textMuted }}>
 						{repo.isWatching ? <Eye size={13} /> : <EyeOff size={13} />}
 					</span>
 					<span title={repo.path} style={{ color: theme.colors.text }}>
@@ -230,7 +230,7 @@ function RepoRow({
 						type="button"
 						onClick={() => onRebuild(repo.path)}
 						title="Drop every cached slice for this repo and rebuild."
-						style={actionButtonStyle(theme, theme.colors.border ?? "#333", false)}
+						style={actionButtonStyle(theme, theme.colors.border, false)}
 					>
 						<RefreshCw size={11} /> Rebuild
 					</button>
@@ -255,7 +255,7 @@ export function RepoMonitorChecking({ message = "Checking the repository monitor
 			}}
 		>
 			<span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: theme.fontSizes[3], fontWeight: 600 }}>
-				<Server size={16} style={{ color: theme.colors.primary }} />
+				<Server size={16} style={{ color: theme.colors.primaryText }} />
 				Repository monitor
 				<span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: theme.fontSizes[1], fontWeight: 400, color: theme.colors.textSecondary }}>
 					<Loader2 size={12} className="principal-studio-spin" /> checking
@@ -290,7 +290,7 @@ export function RepoMonitorDiagnostics({
 }) {
 	const { theme } = useTheme();
 	const muted = theme.colors.textSecondary;
-	const border = theme.colors.border ?? "#333";
+	const border = theme.colors.border;
 
 	const dot = (color: string) => (
 		<span
@@ -318,11 +318,11 @@ export function RepoMonitorDiagnostics({
 		>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
 				<span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: theme.fontSizes[3], fontWeight: 600 }}>
-					<Server size={16} style={{ color: theme.colors.primary }} />
+					<Server size={16} style={{ color: theme.colors.primaryText }} />
 					Repository monitor
 					{diagnostics.state === "running" && (
 						<span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: theme.fontSizes[1], fontWeight: 400, color: muted }}>
-							{dot(theme.colors.success ?? "#2da44e")} running · {OWNER_LABEL[diagnostics.owner]}
+							{dot(theme.colors.success)} running · {OWNER_LABEL[diagnostics.owner]}
 						</span>
 					)}
 					{diagnostics.state === "starting" && (
@@ -332,7 +332,7 @@ export function RepoMonitorDiagnostics({
 					)}
 					{diagnostics.state === "unreachable" && (
 						<span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: theme.fontSizes[1], fontWeight: 400, color: muted }}>
-							{dot(theme.colors.error ?? "#e5534b")} not running
+							{dot(theme.colors.error)} not running
 						</span>
 					)}
 				</span>
@@ -364,7 +364,7 @@ export function RepoMonitorDiagnostics({
 							type="button"
 							onClick={onRestart}
 							title="Stop the daemon and spawn a fresh one. Other clients reconnect automatically."
-							style={actionButtonStyle(theme, theme.colors.warning ?? "#d29922", false)}
+							style={actionButtonStyle(theme, theme.colors.warning, false)}
 						>
 							<RotateCcw size={12} /> Restart
 						</button>
@@ -396,7 +396,7 @@ export function RepoMonitorDiagnostics({
 						`node` is on PATH and see ~/.principal/logs/repo-monitor.log.
 					</span>
 					{diagnostics.error && (
-						<span style={{ color: theme.colors.error ?? "#e5534b" }}>{diagnostics.error}</span>
+						<span style={{ color: theme.colors.errorText }}>{diagnostics.error}</span>
 					)}
 					{diagnostics.lastSeenAt !== undefined && (
 						<span>Last seen {formatRelative(diagnostics.lastSeenAt, now)}.</span>
@@ -422,14 +422,14 @@ export function RepoMonitorDiagnostics({
 								display: "flex",
 								gap: 8,
 								alignItems: "flex-start",
-								border: `1px solid ${theme.colors.warning ?? "#d29922"}`,
+								border: `1px solid ${theme.colors.warning}`,
 								borderRadius: 8,
 								padding: 10,
 								fontSize: theme.fontSizes[1],
 								color: theme.colors.text,
 							}}
 						>
-							<AlertTriangle size={14} style={{ color: theme.colors.warning ?? "#d29922", flexShrink: 0, marginTop: 1 }} />
+							<AlertTriangle size={14} style={{ color: theme.colors.warningText, flexShrink: 0, marginTop: 1 }} />
 							<span>
 								Fell back from Parcel to Chokidar: {diagnostics.watcherFallbackReason}
 							</span>

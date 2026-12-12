@@ -40,9 +40,7 @@ export function LaneIconButton({
 	const { theme } = useTheme();
 	const [hover, setHover] = useState(false);
 	const hoverBackground =
-		theme.colors.backgroundTertiary ??
-		theme.colors.backgroundSecondary ??
-		theme.colors.border;
+		theme.colors.backgroundTertiary;
 	return (
 		<button
 			type="button"
@@ -51,8 +49,8 @@ export function LaneIconButton({
 			onMouseLeave={() => setHover(false)}
 			aria-label={`About ${label} verification`}
 			style={{
-				background: hover ? hoverBackground : `${hoverBackground}33`,
-				border: `1px solid ${theme.colors.border ?? "#333"}`,
+				background: hover ? hoverBackground : `color-mix(in srgb, ${hoverBackground} 20%, transparent)`,
+				border: `1px solid ${theme.colors.border}`,
 				borderRadius: 6,
 				padding: "0 10px",
 				height: 26,
@@ -149,7 +147,7 @@ export function MaintenanceBatchActions({
 				disabled={auditDisabled}
 				onClick={onAuditAll}
 				title="Dry-run the deterministic audit on every visible model (no agent, no mutations). Progress shows on each row."
-				style={actionButtonStyle(theme, theme.colors.border ?? "#333", auditDisabled)}
+				style={actionButtonStyle(theme, theme.colors.border, auditDisabled)}
 			>
 				{auditAllActive || auditAllStarting ? (
 					<Loader2 size={13} className="principal-studio-spin" />
@@ -184,7 +182,7 @@ export function MaintenanceBatchActions({
 					title="Stop after the model currently running finishes."
 					style={actionButtonStyle(
 						theme,
-						theme.colors.error ?? "#e5534b",
+						theme.colors.error,
 						repoBatchStopping,
 					)}
 				>
@@ -207,7 +205,7 @@ export function MaintenanceBatchActions({
 					title={repoBatchError}
 					style={{
 						fontSize: theme.fontSizes[1],
-						color: theme.colors.error ?? "#e5534b",
+						color: theme.colors.errorText,
 					}}
 				>
 					{repoBatchFailed} failed
@@ -243,7 +241,7 @@ export function MaintenanceHeader({
 				justifyContent: "space-between",
 				gap: 12,
 				padding: "24px 24px 12px",
-				borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+				borderBottom: `1px solid ${theme.colors.border}`,
 			}}
 		>
 			<span
@@ -255,7 +253,7 @@ export function MaintenanceHeader({
 					fontWeight: 600,
 				}}
 			>
-				<Bot size={18} style={{ color: theme.colors.primary }} />
+				<Bot size={18} style={{ color: theme.colors.primaryText }} />
 				Maintainer
 				<span
 					style={{
@@ -284,7 +282,7 @@ export function MaintenanceHeader({
 						type="button"
 						onClick={onDeleteAll}
 						title="Delete every pending proposal across all models (keeps resolved history, does not change models)."
-						style={actionButtonStyle(theme, theme.colors.error ?? "#e5534b", false)}
+						style={actionButtonStyle(theme, theme.colors.error, false)}
 					>
 						<Trash2 size={13} />
 						Delete all
@@ -295,7 +293,7 @@ export function MaintenanceHeader({
 						type="button"
 						onClick={onAcceptConfident}
 						title={`Accept every visible proposal whose Jev second opinion cleared ${Math.round(confidenceThreshold * 100)}%.`}
-						style={actionButtonStyle(theme, theme.colors.success ?? "#2da44e", false)}
+						style={actionButtonStyle(theme, theme.colors.success, false)}
 					>
 						<BadgeCheck size={13} />
 						Accept {confidentPendingCount} confident

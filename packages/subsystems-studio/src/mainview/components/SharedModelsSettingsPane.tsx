@@ -99,7 +99,7 @@ export function SharedModelsSettingsPane() {
 					{busy ? "Checking access…" : "Add bucket"}
 				</button>
 			</form>
-			{error && <p role="alert" style={{ margin: 0, color: theme.colors.error ?? "#e5534b" }}>{error}</p>}
+			{error && <p role="alert" style={{ margin: 0, color: theme.colors.errorText }}>{error}</p>}
 			<div>
 				<strong>Configured sources</strong>
 				{sources.length ? <ul style={{ margin: "8px 0 0", paddingLeft: 20, color: theme.colors.textSecondary }}>

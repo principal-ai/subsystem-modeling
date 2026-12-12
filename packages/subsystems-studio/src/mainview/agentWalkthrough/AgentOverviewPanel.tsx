@@ -117,10 +117,10 @@ export function AgentOverviewPanel({
 	const { theme } = useTheme();
 	/** The proposal under the pointer: its models get a border and its trails a colour. */
 	const [hoveredProposalId, setHoveredProposalId] = useState<string | null>(null);
-	const border = theme.colors.border ?? "#2d3034";
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary ?? "#8b95a3";
-	const accent = theme.colors.accent ?? theme.colors.primary ?? "#a78bfa";
-	const surface = theme.colors.backgroundSecondary ?? theme.colors.background;
+	const border = theme.colors.border;
+	const muted = theme.colors.textMuted;
+	const accent = theme.colors.accent;
+	const surface = theme.colors.backgroundSecondary;
 	const mono = theme.fonts.monospace;
 	// Smallest text is one step up the scale from the theme minimum (12 -> 14).
 	const small = theme.fontSizes[1];
@@ -139,13 +139,13 @@ export function AgentOverviewPanel({
 	/** Trail effect colours: new, gone, changed. */
 	const effectColor = (kind: OverviewEffectKind): string =>
 		kind === "add-trail"
-			? (theme.colors.success ?? "#22c55e")
+			? theme.colors.success
 			: kind === "remove-trail"
-				? (theme.colors.error ?? "#ef4444")
-				: (theme.colors.warning ?? "#eab308");
+				? theme.colors.error
+				: theme.colors.warning;
 	const statusColor = (status: ProposalStatus | OverviewPhase): string => {
-		if (status === "accepted") return theme.colors.success ?? "#22c55e";
-		if (status === "rejected" || status === "declined") return theme.colors.error ?? "#ef4444";
+		if (status === "accepted") return theme.colors.success;
+		if (status === "rejected" || status === "declined") return theme.colors.error;
 		if (status === "staged" || status === "awaiting") return HOST_PROPOSAL_COLOR;
 		if (status === "working") return accent;
 		return muted;
@@ -211,7 +211,7 @@ export function AgentOverviewPanel({
 				inset: 0,
 				zIndex: 40,
 				padding: 24,
-				background: "rgba(0,0,0,0.55)",
+				background: theme.colors.overlay,
 				backdropFilter: "blur(3px)",
 				display: "flex",
 				fontFamily: mono,
@@ -258,7 +258,7 @@ export function AgentOverviewPanel({
 							padding: "10px 18px",
 							borderRadius: 6,
 							border: `1px solid ${accent}`,
-							background: `${accent}18`,
+							background: `color-mix(in srgb, ${accent} 9%, transparent)`,
 							color: accent,
 							fontFamily: mono,
 							fontSize: body,
@@ -396,7 +396,7 @@ export function AgentOverviewPanel({
 											...card,
 											borderColor: hovered ? HOST_PROPOSAL_COLOR : border,
 											borderLeft: `3px solid ${p.active || hovered ? HOST_PROPOSAL_COLOR : border}`,
-											background: hovered ? `${HOST_PROPOSAL_COLOR}14` : card.background,
+											background: hovered ? `color-mix(in srgb, ${HOST_PROPOSAL_COLOR} 8%, transparent)` : card.background,
 											boxShadow: hovered ? `0 0 0 1px ${HOST_PROPOSAL_COLOR}` : "none",
 											// Only a proposal that opens something looks clickable.
 											cursor: onSelectProposal ? "pointer" : "default",

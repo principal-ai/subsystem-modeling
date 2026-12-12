@@ -477,7 +477,7 @@ function DetachedWindowBar({
 	onMoveBack: (() => void) | null;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<div
 			style={{
@@ -485,8 +485,8 @@ function DetachedWindowBar({
 				alignItems: "center",
 				gap: 12,
 				padding: "6px 12px",
-				borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
-				background: theme.colors.backgroundSecondary ?? theme.colors.background,
+				borderBottom: `1px solid ${theme.colors.border}`,
+				background: theme.colors.backgroundSecondary,
 				fontFamily: theme.fonts.body,
 				fontSize: theme.fontSizes[1],
 				color: muted,
@@ -511,7 +511,7 @@ function DetachedWindowBar({
 				title="Move this tab back to the main window"
 				style={{
 					background: "transparent",
-					border: `1px solid ${theme.colors.border ?? "#444"}`,
+					border: `1px solid ${theme.colors.border}`,
 					borderRadius: 4,
 					color: onMoveBack ? theme.colors.text : muted,
 					cursor: onMoveBack ? "pointer" : "default",

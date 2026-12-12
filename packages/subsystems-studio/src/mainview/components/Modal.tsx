@@ -68,7 +68,7 @@ export function Modal({
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				background: "rgba(0,0,0,0.55)",
+				background: theme.colors.overlay,
 				fontFamily: theme.fonts.body,
 			}}
 		>
@@ -117,7 +117,7 @@ export function ModalHeader({
 	const muted = theme.colors.textSecondary;
 	const resolvedIconColor =
 		iconColor ??
-		(tone === "danger" ? (theme.colors.error ?? "#e5534b") : theme.colors.primary);
+		(tone === "danger" ? theme.colors.error : theme.colors.primary);
 	// Default header shape: title left, × right, no icon. An icon switches to
 	// the taller stacked header.
 	const stacked = Icon != null;
@@ -270,9 +270,9 @@ export function ModalButton({
 			border: theme.colors.primary,
 		},
 		danger: {
-			bg: theme.colors.error ?? "#e5534b",
+			bg: theme.colors.error,
 			fg: theme.colors.background,
-			border: theme.colors.error ?? "#e5534b",
+			border: theme.colors.error,
 		},
 		ghost: {
 			bg: "transparent",
@@ -287,7 +287,7 @@ export function ModalButton({
 	// translucent tint of the button's own text/border colour reads better.
 	const hoverBg =
 		variant === "ghost"
-			? tint(theme.colors.text ?? "#d0d6e0", 0.08)
+			? tint(theme.colors.text, 0.08)
 			: f.bg;
 	return (
 		<button

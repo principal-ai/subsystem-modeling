@@ -136,11 +136,11 @@ export function GraphifyReposView() {
 	const buttonStyle = (enabled: boolean): CSSProperties => ({
 		padding: "5px 10px",
 		borderRadius: 4,
-		border: `1px solid ${theme.colors.border ?? "#333"}`,
+		border: `1px solid ${theme.colors.border}`,
 		background: enabled ? theme.colors.primary : "transparent",
 		color: enabled
 			? theme.colors.background
-			: (theme.colors.textMuted ?? theme.colors.textSecondary),
+			: theme.colors.textMuted,
 		cursor: enabled ? "pointer" : "default",
 		fontSize: theme.fontSizes[1],
 		fontFamily: theme.fonts.body,
@@ -181,7 +181,7 @@ export function GraphifyReposView() {
 					<div
 						style={{
 							fontSize: theme.fontSizes[1],
-							color: theme.colors.textMuted ?? theme.colors.textSecondary,
+							color: theme.colors.textMuted,
 						}}
 					>
 						Up to date means the cached graph matches this checkout’s current HEAD
@@ -196,11 +196,11 @@ export function GraphifyReposView() {
 						flexShrink: 0,
 						padding: "5px 10px",
 						borderRadius: 999,
-						border: `1px solid ${installed ? theme.colors.border ?? "#444" : "#e5534b88"}`,
+						border: `1px solid ${installed ? theme.colors.border : theme.colors.errorBorder}`,
 						background: installed
-							? (theme.colors.backgroundSecondary ?? "transparent")
-							: "#e5534b18",
-						color: installed ? theme.colors.textSecondary : "#e5534b",
+							? theme.colors.backgroundSecondary
+							: theme.colors.errorBg,
+						color: installed ? theme.colors.textSecondary : theme.colors.errorText,
 						cursor: "pointer",
 						fontSize: theme.fontSizes[0],
 						fontFamily: theme.fonts.body,
@@ -224,7 +224,7 @@ export function GraphifyReposView() {
 				</div>
 			)}
 			{error && (
-				<div style={{ fontSize: theme.fontSizes[1], color: "#e5534b", marginBottom: 10 }}>
+				<div style={{ fontSize: theme.fontSizes[1], color: theme.colors.errorText, marginBottom: 10 }}>
 					{error}
 				</div>
 			)}
@@ -248,12 +248,12 @@ export function GraphifyReposView() {
 										: "Not run";
 						const badgeColor =
 							repo.status === "ready"
-								? "#3d9a5f"
+								? theme.colors.successText
 								: repo.status === "building"
 									? theme.colors.textSecondary
 									: repo.cached
-										? "#e5534b"
-										: (theme.colors.textMuted ?? "#888");
+										? theme.colors.errorText
+										: theme.colors.textMuted;
 						const badgeTitle =
 							repo.status === "ready"
 								? "Cached graph matches current HEAD" +
@@ -285,8 +285,8 @@ export function GraphifyReposView() {
 									gap: 12,
 									padding: "10px 12px",
 									borderRadius: 4,
-									border: `1px solid ${theme.colors.border ?? "#333"}`,
-									background: theme.colors.backgroundSecondary ?? "transparent",
+									border: `1px solid ${theme.colors.border}`,
+									background: theme.colors.backgroundSecondary,
 								}}
 							>
 								<span
@@ -301,9 +301,9 @@ export function GraphifyReposView() {
 										textTransform: "uppercase",
 										padding: "2px 7px",
 										borderRadius: 999,
-										background: `${badgeColor}22`,
+										background: `color-mix(in srgb, ${badgeColor} 13%, transparent)`,
 										color: badgeColor,
-										border: `1px solid ${badgeColor}55`,
+										border: `1px solid color-mix(in srgb, ${badgeColor} 33%, transparent)`,
 									}}
 								>
 									{badge}
@@ -322,7 +322,7 @@ export function GraphifyReposView() {
 									<div
 										style={{
 											fontSize: theme.fontSizes[0],
-											color: theme.colors.textMuted ?? theme.colors.textSecondary,
+											color: theme.colors.textMuted,
 											fontFamily: theme.fonts.monospace,
 											whiteSpace: "nowrap",
 											overflow: "hidden",

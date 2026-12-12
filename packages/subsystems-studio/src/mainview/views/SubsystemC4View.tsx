@@ -36,7 +36,7 @@ export function SubsystemC4View({
 	source?: SubsystemC4Source;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [projection, setProjection] = useState<SubsystemC4Projection | null>(null);
 	const { deployments, onOpenExternal, resourceKeys, reload } = useContainerDeployments(projection?.model);
 	const { providers, connectModal } = useDeploymentProviders(resourceKeys, reload);
@@ -103,7 +103,7 @@ export function SubsystemC4View({
 	if (!projection || !graph) return null;
 
 	const draft = projection.source === "draft";
-	const badgeColor = draft ? "#e3b341" : "#2da44e";
+	const badgeColor = draft ? theme.colors.warningText : theme.colors.successText;
 	const counts = projection.counts;
 	const sourceNote = draft
 		? `Draft projection derived from process keys — not accepted.${counts.unassignedComponents > 0 ? ` ${counts.unassignedComponents} component${counts.unassignedComponents === 1 ? "" : "s"} with no process.` : ""}`

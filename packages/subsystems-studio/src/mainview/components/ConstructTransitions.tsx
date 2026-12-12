@@ -102,7 +102,7 @@ function useMeasuredWidth<T extends HTMLElement>(fallback = 640) {
 
 function LegendDot({ color, label }: { color: string; label: string }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: theme.fontSizes[0], color: muted }}>
 			<span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: color }} />
@@ -113,7 +113,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 
 function LegendLine({ color, label, title }: { color: string; label: string; title?: string }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<span title={title} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: theme.fontSizes[0], color: muted }}>
 			<span aria-hidden="true" style={{ width: 14, borderTop: `2px dashed ${color}` }} />
@@ -128,7 +128,7 @@ const MARGIN = { top: 10, right: 10, bottom: 24, left: 10 };
 /** Bars (entries/changed/exits) plus one overlay line: census size or avg age. */
 export function ConstructTransitionsChart({ buckets, line }: { buckets: ChartBucket[]; line: "size" | "age" }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const { ref, width } = useMeasuredWidth<HTMLDivElement>();
 	const { tooltipData, tooltipLeft, tooltipTop, showTooltip, hideTooltip } = useTooltip<ChartBucket>();
 
@@ -164,10 +164,10 @@ export function ConstructTransitionsChart({ buckets, line }: { buckets: ChartBuc
 		.filter((key): key is string => key !== null);
 	const labelByKey = new Map(buckets.map((bucket) => [bucket.key, bucket.label]));
 
-	const entryColor = theme.colors.success ?? theme.colors.primary;
-	const changeColor = theme.colors.warning ?? theme.colors.primary;
-	const exitColor = theme.colors.error ?? "#e5534b";
-	const lineColor = line === "size" ? theme.colors.primary : (theme.colors.textSecondary ?? muted);
+	const entryColor = theme.colors.success;
+	const changeColor = theme.colors.warning;
+	const exitColor = theme.colors.error;
+	const lineColor = line === "size" ? theme.colors.primary : theme.colors.textSecondary;
 	const series = [
 		{ key: "introduced", color: entryColor },
 		{ key: "changed", color: changeColor },
@@ -270,7 +270,7 @@ export function ConstructTransitionsChart({ buckets, line }: { buckets: ChartBuc
 							position: "absolute", left: tooltipLeft, top: tooltipTop, zIndex: 5, pointerEvents: "none",
 							transform: "translate(-50%, calc(-100% - 10px))", maxWidth: 280,
 							padding: "6px 9px", borderRadius: 6, border: `1px solid ${theme.colors.border}`,
-							background: theme.colors.backgroundSecondary ?? theme.colors.background,
+							background: theme.colors.backgroundSecondary,
 							color: theme.colors.text, fontFamily: theme.fonts.body, fontSize: theme.fontSizes[0],
 							boxShadow: "0 6px 16px rgba(0,0,0,0.35)",
 						}}
@@ -288,21 +288,21 @@ export function ConstructTransitionsChart({ buckets, line }: { buckets: ChartBuc
 
 export function ConstructTransitionsCharts({ summary }: { summary: ConstructTimelineSummary }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [axis, setAxis] = useState<"commits" | "days">("commits");
 	const ages = useMemo(() => cumulativeAverageCommitAgeDays(summary.commits), [summary]);
 	const buckets = useMemo(
 		() => (axis === "days" ? bucketByDay(summary, ages) : bucketByCommit(summary, ages)),
 		[summary, axis, ages],
 	);
-	const entryColor = theme.colors.success ?? theme.colors.primary;
-	const changeColor = theme.colors.warning ?? theme.colors.primary;
-	const exitColor = theme.colors.error ?? "#e5534b";
+	const entryColor = theme.colors.success;
+	const changeColor = theme.colors.warning;
+	const exitColor = theme.colors.error;
 	const toggle = (active: boolean): CSSProperties => ({
 		border: "none", borderRadius: 4, padding: "2px 8px", font: "inherit",
 		fontSize: theme.fontSizes[0], cursor: "pointer",
-		background: active ? `${theme.colors.primary}22` : "transparent",
-		color: active ? theme.colors.primary : muted,
+		background: active ? theme.colors.backgroundSelected : "transparent",
+		color: active ? theme.colors.primaryText : muted,
 	});
 	return (
 		<>

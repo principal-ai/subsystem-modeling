@@ -153,8 +153,8 @@ export function TabStrip({
 				alignItems: "stretch",
 				gap: 2,
 				padding: 0,
-				background: theme.colors.backgroundSecondary ?? theme.colors.background,
-				borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+				background: theme.colors.backgroundSecondary,
+				borderBottom: `1px solid ${theme.colors.border}`,
 				overflowX: "auto",
 				// Pin overflowY: a lone `overflow-x: auto` computes overflow-y to
 				// `auto` too, and the tabs' `marginBottom: -1` (overlapping the
@@ -273,15 +273,15 @@ export function TabStrip({
 							borderRadius: 0,
 							background: isActive
 								? theme.colors.background
-								: theme.colors.backgroundSecondary ?? "transparent",
+								: theme.colors.backgroundSecondary,
 							color: justCopied
-								? (theme.colors.success ?? theme.colors.text)
+								? theme.colors.success
 								: isActive
 									? theme.colors.text
 									: theme.colors.textSecondary,
 							borderTop: "transparent",
-							borderLeft: `1px solid ${isActive ? theme.colors.border ?? "#444" : "transparent"}`,
-							borderRight: `1px solid ${isActive ? theme.colors.border ?? "#444" : "transparent"}`,
+							borderLeft: `1px solid ${isActive ? theme.colors.border : "transparent"}`,
+							borderRight: `1px solid ${isActive ? theme.colors.border : "transparent"}`,
 							cursor: "pointer",
 							fontSize: theme.fontSizes[2],
 							fontFamily: theme.fonts.body,
@@ -299,7 +299,7 @@ export function TabStrip({
 							style={{ flexShrink: 0 }}
 							color={
 								justCopied
-									? (theme.colors.success ?? theme.colors.text)
+									? theme.colors.success
 									: isActive
 										? theme.colors.text
 										: theme.colors.textSecondary
@@ -352,7 +352,7 @@ export function TabStrip({
 									alignItems: "center",
 									justifyContent: "center",
 									borderRadius: 3,
-									color: theme.colors.textMuted ?? "#888",
+									color: theme.colors.textMuted,
 									fontSize: theme.fontSizes[1],
 									lineHeight: 1,
 									cursor: "pointer",
@@ -374,7 +374,7 @@ export function TabStrip({
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "center",
-						background: "rgba(0, 0, 0, 0.35)",
+						background: theme.colors.overlay,
 						pointerEvents: "none",
 						fontFamily: theme.fonts.body,
 					}}
@@ -383,8 +383,8 @@ export function TabStrip({
 						style={{
 							padding: "12px 18px",
 							borderRadius: 8,
-							background: theme.colors.backgroundSecondary ?? theme.colors.background,
-							border: `1px solid ${theme.colors.border ?? "#444"}`,
+							background: theme.colors.backgroundSecondary,
+							border: `1px solid ${theme.colors.border}`,
 							color: theme.colors.text,
 							fontSize: theme.fontSizes[2],
 							boxShadow: "0 8px 24px rgba(0, 0, 0, 0.4)",

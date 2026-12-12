@@ -303,7 +303,7 @@ export function RepoActivityMap({
 							id: "selected-contributor",
 							name: "Contributor files",
 							enabled: true,
-							color: theme.colors.primary,
+							color: theme.colors.primaryText,
 							opacity: 0.85,
 							priority: -1,
 							items: highlightedFiles.map((path) => ({
@@ -322,11 +322,11 @@ export function RepoActivityMap({
 						maxCanvasSize={2048}
 					/>
 				) : (
-					<div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 24, textAlign: "center", color: theme.colors.textMuted ?? theme.colors.textSecondary }}>
+					<div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 24, textAlign: "center", color: theme.colors.textMuted }}>
 						{error ? (
 							<>
 								<div>{error}</div>
-								<button type="button" onClick={() => retryRepo(repoKey)} style={{ padding: "6px 12px", border: `1px solid ${theme.colors.border ?? "#333"}`, borderRadius: 6, background: "transparent", color: theme.colors.text, cursor: "pointer", font: "inherit" }}>
+								<button type="button" onClick={() => retryRepo(repoKey)} style={{ padding: "6px 12px", border: `1px solid ${theme.colors.border}`, borderRadius: 6, background: "transparent", color: theme.colors.text, cursor: "pointer", font: "inherit" }}>
 									Retry
 								</button>
 							</>

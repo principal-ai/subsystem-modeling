@@ -45,7 +45,7 @@ export function ProposalContextView({
 		<div style={{ display: "flex", flexDirection: "column", gap: 10, fontFamily: theme.fonts.monospace, fontSize: small }}>
 			{drawsOn.node}
 			{projected.unresolved.length > 0 && (
-				<div style={{ color: theme.colors.warning ?? "#eab308", lineHeight: 1.5 }}>
+				<div style={{ color: theme.colors.warningText, lineHeight: 1.5 }}>
 					Could not resolve: {projected.unresolved.join(", ")}
 				</div>
 			)}

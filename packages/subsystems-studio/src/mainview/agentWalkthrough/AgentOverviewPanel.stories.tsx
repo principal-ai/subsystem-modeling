@@ -31,7 +31,7 @@ type HarnessProps = {
 /** A stand-in for the detail view, so the overlay has something to sit over. */
 function FauxTab({ children }: { children: ReactNode }) {
 	const { theme } = useTheme();
-	const border = theme.colors.border ?? "#2d3034";
+	const border = theme.colors.border;
 	return (
 		<div
 			style={{
@@ -52,7 +52,7 @@ function FauxTab({ children }: { children: ReactNode }) {
 					fontSize: theme.fontSizes[0],
 					letterSpacing: "0.08em",
 					fontWeight: 600,
-					color: theme.colors.accent ?? theme.colors.primary,
+					color: theme.colors.accent,
 				}}
 			>
 				AGENT-DRIVEN · detail view sits underneath

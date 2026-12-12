@@ -254,8 +254,8 @@ const Row = memo(function Row({
 						textAlign: 'center',
 						padding: '1px 6px',
 						borderRadius: 4,
-						border: `1px solid ${color}55`,
-						background: `${color}1a`,
+						border: `1px solid color-mix(in srgb, ${color} 33%, transparent)`,
+						background: `color-mix(in srgb, ${color} 10%, transparent)`,
 						color,
 						fontFamily: theme.fonts.monospace,
 						fontSize: theme.fontSizes[0] * 0.82,
@@ -353,8 +353,9 @@ export function ConstructsSearchList({
 	expandableOnlyLabel = 'has declaration',
 	constructOrder = DEFAULT_CONSTRUCT_ORDER,
 }: ConstructsSearchListProps) {
-	const { theme, mode } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const { theme } = useTheme();
+	const mode = theme.appearance;
+	const muted = theme.colors.textMuted;
 	const palette = constructColorsFromPierreTheme(resolvePierreSyntaxThemeName(mode));
 	const colorFor = useCallback(
 		(kind: string): string => {
@@ -529,7 +530,7 @@ export function ConstructsSearchList({
 						borderRadius: 6,
 						border: `1px solid ${theme.colors.border}`,
 						background:
-							theme.colors.backgroundSecondary ?? theme.colors.background,
+							theme.colors.backgroundSecondary,
 					}}
 				>
 					<Search size={15} color={muted} style={{ flexShrink: 0 }} />

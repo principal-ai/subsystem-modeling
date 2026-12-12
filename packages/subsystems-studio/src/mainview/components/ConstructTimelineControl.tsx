@@ -133,7 +133,7 @@ export function ConstructTimelineTrigger({ timeline, open, onToggle }: {
 		<button type="button" aria-expanded={open} aria-controls="construct-timeline-panel" onClick={onToggle}
 			style={{
 				padding: "10px 12px", border: 0, borderBottom: `1px solid ${theme.colors.border}`,
-				background: open ? `${theme.colors.primary}14` : "transparent", color: theme.colors.text,
+				background: open ? theme.colors.backgroundSelected : "transparent", color: theme.colors.text,
 				textAlign: "left", cursor: "pointer", font: "inherit", fontSize: theme.fontSizes[1],
 			}}>
 			{timeline.meta?.status === "running" ? "Timeline · Extending…" : "Timeline"}
@@ -155,14 +155,14 @@ export function ConstructTimelinePanel({ timeline, onClose }: {
 
 function TimelineStat({ label, value, detail }: { label: string; value: string; detail?: string }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<div
 			style={{
 				display: "flex", flexDirection: "column", gap: 4, minWidth: 0,
 				padding: "10px 12px", borderRadius: 8,
 				border: `1px solid ${theme.colors.border}`,
-				background: theme.colors.backgroundSecondary ?? theme.colors.background,
+				background: theme.colors.backgroundSecondary,
 			}}
 		>
 			<span style={{ fontSize: theme.fontSizes[0], letterSpacing: 0.4, textTransform: "uppercase", color: muted }}>
@@ -221,7 +221,7 @@ export function ConstructTimelineSection({ timeline: state, onClose }: { timelin
 	useEffect(() => { setExtensionFor(undefined); }, [purl]);
 	const history = useConstructTimelineHistory(purl, running);
 	const analyzedCommits = summary?.commits ?? ((state.loaded && !meta) || meta?.events === 0 ? [] : undefined);
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const button = (disabled = false): CSSProperties => ({
 		border: `1px solid ${theme.colors.border}`, borderRadius: 5, padding: "5px 10px",
 		color: theme.colors.text, background: theme.colors.backgroundSecondary,
@@ -258,8 +258,8 @@ export function ConstructTimelineSection({ timeline: state, onClose }: { timelin
 				onConfirm={() => { void state.reset().then((ok) => { if (ok) setResetFor(undefined); }); }} />}
 			{purl && <ConstructTimelineProjectStats history={history.commits} analyzed={analyzedCommits}
 				loading={history.loading} error={history.error} onRetry={history.retry} />}
-			{timelineError && <div role="alert" style={{ color: "#e5534b", fontSize: theme.fontSizes[1] }}>{timelineError}</div>}
-			{error && <div role="alert" style={{ color: "#e5534b", fontSize: theme.fontSizes[1] }}>{error}</div>}
+			{timelineError && <div role="alert" style={{ color: theme.colors.errorText, fontSize: theme.fontSizes[1] }}>{timelineError}</div>}
+			{error && <div role="alert" style={{ color: theme.colors.errorText, fontSize: theme.fontSizes[1] }}>{error}</div>}
 			{meta && <Suspense fallback={<p>Loading file progress…</p>}>
 				<FileProgress key={meta.purl} purl={meta.purl} commits={summary?.commits ?? []} running={running} historyState={history} processing={meta.processing} />
 			</Suspense>}

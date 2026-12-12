@@ -20,11 +20,9 @@ const META_WIDTHS = [
 
 export function PullRequestListSkeleton({ rows = ROW_COUNT }: { rows?: number }) {
 	const { theme } = useTheme();
-	const border = theme.colors.border ?? "#333";
+	const border = theme.colors.border;
 	const dot =
-		theme.colors.backgroundSecondary ??
-		theme.colors.surface ??
-		theme.colors.border;
+		theme.colors.backgroundSecondary;
 	return (
 		<div
 			role="status"

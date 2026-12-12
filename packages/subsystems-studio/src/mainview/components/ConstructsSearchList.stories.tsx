@@ -115,7 +115,7 @@ function SearchDemo({
           borderTop: `1px solid ${defaultEditorTheme.colors.border}`,
           fontFamily: 'monospace',
           fontSize: 11,
-          color: defaultEditorTheme.colors.textMuted ?? '#999',
+          color: defaultEditorTheme.colors.textMuted,
           display: 'flex',
           justifyContent: 'space-between',
           gap: 12,

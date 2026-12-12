@@ -32,7 +32,7 @@ export function GraphifyCliModal({
 	const [confirmUninstall, setConfirmUninstall] = useState(false);
 	const onChangedRef = useRef(onChanged);
 	onChangedRef.current = onChanged;
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 
 	useEscapeToClose(onClose);
 
@@ -115,14 +115,14 @@ export function GraphifyCliModal({
 	const btn = (primary: boolean, danger = false) => ({
 		padding: "8px 14px",
 		borderRadius: 6,
-		border: `1px solid ${danger ? "#e5534b88" : theme.colors.border}`,
+		border: `1px solid ${danger ? theme.colors.errorBorder : theme.colors.border}`,
 		background: danger
 			? "transparent"
 			: primary
 				? theme.colors.primary
 				: "transparent",
 		color: danger
-			? "#e5534b"
+			? theme.colors.errorText
 			: primary
 				? theme.colors.background
 				: theme.colors.text,
@@ -145,7 +145,7 @@ export function GraphifyCliModal({
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				background: "rgba(0,0,0,0.55)",
+				background: theme.colors.overlay,
 				fontFamily: theme.fonts.body,
 			}}
 		>
@@ -228,7 +228,7 @@ export function GraphifyCliModal({
 								)}
 							</div>
 							{status.installed && status.updateAvailable === true && (
-								<div style={{ fontSize: theme.fontSizes[1], color: theme.colors.primary }}>
+								<div style={{ fontSize: theme.fontSizes[1], color: theme.colors.primaryText }}>
 									An update is available.
 								</div>
 							)}
@@ -241,7 +241,7 @@ export function GraphifyCliModal({
 					)}
 
 					{error && (
-						<div style={{ fontSize: theme.fontSizes[1], color: "#e5534b" }}>{error}</div>
+						<div style={{ fontSize: theme.fontSizes[1], color: theme.colors.errorText }}>{error}</div>
 					)}
 
 					<div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 4 }}>

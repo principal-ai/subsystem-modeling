@@ -301,13 +301,13 @@ export function buildAgentPrompt(
 
 export function opinionBadge(
 	opinion: NonNullable<SubsystemModelProposal["secondOpinion"]>,
-	colors: { success?: string; error?: string; textSecondary?: string },
+	colors: { success: string; error: string },
 	muted: string,
 ): { text: string; color: string } {
 	if (opinion.error) {
 		return {
 			text: `Second opinion unavailable — ${opinion.error}`,
-			color: colors.error ?? "#e5534b",
+			color: colors.error,
 		};
 	}
 	const pct = Math.round(opinion.confidence * 100);
@@ -319,9 +319,9 @@ export function opinionBadge(
 				: "Uncertain";
 	const color =
 		opinion.verdict === "accurate"
-			? (colors.success ?? "#2da44e")
+			? colors.success
 			: opinion.verdict === "inaccurate"
-				? (colors.error ?? "#e5534b")
+				? colors.error
 				: muted;
 	return { text: `Second opinion · ${label} ${pct}%`, color };
 }
@@ -339,7 +339,7 @@ export function JevRequestDisclosure({
 	>;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [open, setOpen] = useState(false);
 	const monospace = theme.fonts.monospace ?? "ui-monospace, monospace";
 	return (
@@ -454,7 +454,7 @@ export function ProposalCard({
 	onCopyForAgent: (proposal: SubsystemModelProposal) => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const p = proposal;
 	const cardBusy = action != null;
 	const accepting = action === "accept";
@@ -479,7 +479,7 @@ export function ProposalCard({
 					gap: 6,
 					marginBottom: 10,
 					fontSize: theme.fontSizes[1],
-					color: theme.colors.primary,
+					color: theme.colors.primaryText,
 				}}
 			>
 				{LaneIcon && <LaneIcon size={14} style={{ flexShrink: 0 }} />}
@@ -553,7 +553,7 @@ export function ProposalCard({
 									theme.fonts.monospace ?? "ui-monospace, monospace",
 								color: isConfirmation(p, i)
 									? theme.colors.text
-									: (theme.colors.success ?? "#2da44e"),
+									: theme.colors.success,
 							}}
 						>
 							{afterState(p, i)}
@@ -651,7 +651,7 @@ export function ProposalCard({
 						fontSize: theme.fontSizes[1],
 						fontFamily: theme.fonts.body,
 						background: "transparent",
-						color: theme.colors.primary,
+						color: theme.colors.primaryText,
 						border: `1px solid ${theme.colors.primary}`,
 						cursor: cardBusy ? "default" : "pointer",
 						opacity: cardBusy ? 0.6 : 1,

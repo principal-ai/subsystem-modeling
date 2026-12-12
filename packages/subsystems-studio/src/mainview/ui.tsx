@@ -51,7 +51,7 @@ export function CenteredMessage({
 						style={{
 							display: "block",
 							margin: "0 auto 10px",
-							color: theme.colors.primary,
+							color: theme.colors.primaryText,
 						}}
 					/>
 				)}
@@ -60,7 +60,7 @@ export function CenteredMessage({
 					<div
 						style={{
 							fontSize: theme.fontSizes[0],
-							color: theme.colors.textMuted ?? theme.colors.textSecondary,
+							color: theme.colors.textMuted,
 							fontFamily: theme.fonts.monospace,
 							whiteSpace: "pre-wrap",
 						}}

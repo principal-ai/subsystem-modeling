@@ -119,7 +119,7 @@ function OpencodeMark({ size }: { size: number }) {
 
 function OpencodeServerRow() {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [server, setServer] = useState<OpencodeServerStatus | null>(null);
 
 	useEffect(() => {
@@ -235,11 +235,11 @@ function statusDotColor(
 	status: IntegrationStatus | null,
 	theme: ReturnType<typeof useTheme>["theme"],
 ): string {
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	if (!status) return muted;
-	if (!status.installed) return theme.colors.error ?? "#e5534b";
-	if (status.updateAvailable === true) return theme.colors.warning ?? "#e5a33d";
-	return theme.colors.success ?? "#3d9a5f";
+	if (!status.installed) return theme.colors.error;
+	if (status.updateAvailable === true) return theme.colors.warning;
+	return theme.colors.success;
 }
 
 function statusTitle(spec: IntegrationSpec, status: IntegrationStatus | null): string {
@@ -384,7 +384,7 @@ export function IntegrationModal({
 	onStatus: (status: IntegrationStatus) => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [status, setStatus] = useState<IntegrationStatus | null>(initial);
 	const [loading, setLoading] = useState(true);
 	const [busy, setBusy] = useState<"install" | "update" | "uninstall" | null>(
@@ -478,10 +478,10 @@ export function IntegrationModal({
 		gap: 6,
 		padding: "8px 14px",
 		borderRadius: 6,
-		border: `1px solid ${danger ? "#e5534b88" : theme.colors.border}`,
+		border: `1px solid ${danger ? theme.colors.errorBorder : theme.colors.border}`,
 		background: danger ? "transparent" : primary ? theme.colors.primary : "transparent",
 		color: danger
-			? "#e5534b"
+			? theme.colors.errorText
 			: primary
 				? theme.colors.background
 				: theme.colors.text,
@@ -509,7 +509,7 @@ export function IntegrationModal({
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				background: "rgba(0,0,0,0.55)",
+				background: theme.colors.overlay,
 				fontFamily: theme.fonts.body,
 			}}
 		>
@@ -651,7 +651,7 @@ export function IntegrationModal({
 									)}
 								</div>
 								{installed && status.updateAvailable === true && (
-									<div style={{ fontSize: theme.fontSizes[0], color: theme.colors.warning ?? "#e5a33d" }}>
+									<div style={{ fontSize: theme.fontSizes[0], color: theme.colors.warningText }}>
 										An update is available.
 									</div>
 								)}
@@ -667,7 +667,7 @@ export function IntegrationModal({
 					</div>
 
 					{error && (
-						<div style={{ fontSize: theme.fontSizes[1], color: "#e5534b" }}>
+						<div style={{ fontSize: theme.fontSizes[1], color: theme.colors.errorText }}>
 							{error}
 						</div>
 					)}

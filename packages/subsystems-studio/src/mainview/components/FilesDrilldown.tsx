@@ -223,7 +223,7 @@ export function FilesDrilldown({
 								// same 52px pitch as the subsystem model list.
 								boxShadow:
 									i > 0
-										? `inset 0 1px 0 ${theme.colors.border ?? "#333"}`
+										? `inset 0 1px 0 ${theme.colors.border}`
 										: undefined,
 							}}
 						>

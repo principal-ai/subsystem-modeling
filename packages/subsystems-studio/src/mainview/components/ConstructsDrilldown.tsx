@@ -112,7 +112,7 @@ export function ConstructsDrilldown({
 									flexDirection: "column",
 									borderTop:
 										index > 0
-											? `1px solid ${theme.colors.border ?? "#333"}`
+											? `1px solid ${theme.colors.border}`
 											: undefined,
 								}}
 							>

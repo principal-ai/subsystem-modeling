@@ -214,7 +214,7 @@ type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
  */
 function AutoFixConditions() {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [open, setOpen] = useState<string | null>(null);
 	return (
 		<div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -281,7 +281,7 @@ export function SettingsModal({
 	initialTab?: SettingsTab;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [settings, setSettings] = useState<ViewerSettings | null>(null);
 	const [savingKey, setSavingKey] = useState<SavingKey | null>(null);
 	const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
@@ -498,7 +498,7 @@ export function SettingsModal({
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				background: "rgba(0,0,0,0.55)",
+				background: theme.colors.overlay,
 				fontFamily: theme.fonts.body,
 			}}
 		>
@@ -600,7 +600,7 @@ export function SettingsModal({
 										style={{
 											display: "flex",
 											flexShrink: 0,
-											color: active ? theme.colors.primary : muted,
+											color: active ? theme.colors.primaryText : muted,
 										}}
 									>
 										<Icon size={16} />
@@ -883,7 +883,7 @@ export function SettingsModal({
 											style={{
 												width: 16,
 												height: 16,
-												accentColor: theme.colors.success ?? "#2da44e",
+												accentColor: theme.colors.success,
 												cursor:
 													settings && savingKey !== "autoApplyAuditFixes"
 														? "pointer"

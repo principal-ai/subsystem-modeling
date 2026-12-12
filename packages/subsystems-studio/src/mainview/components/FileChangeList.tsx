@@ -42,11 +42,11 @@ export function FileChangeList({
 	changes: readonly FileChange[];
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const colors: Record<FileChangeStatus, string> = {
-		added: theme.colors.success ?? "#3d9a5f",
+		added: theme.colors.success,
 		modified: theme.colors.primary,
-		deleted: theme.colors.error ?? "#e5534b",
+		deleted: theme.colors.error,
 		renamed: "#a371f7",
 		copied: "#06b6d4",
 	};

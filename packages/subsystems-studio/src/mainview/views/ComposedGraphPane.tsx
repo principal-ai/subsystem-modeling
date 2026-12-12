@@ -49,7 +49,7 @@ export function ComposedGraphPane({
 	) => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [doc, setDoc] = useState<ComposedDocument | null>(null);
 	const [sidecar, setSidecar] = useState<MergeSidecar | null>(null);
 	const [composedModelIds, setComposedModelIds] = useState<string[]>([]);
@@ -131,7 +131,7 @@ export function ComposedGraphPane({
 					Composing models…
 				</div>
 			) : error ? (
-				<div style={{ fontSize: theme.fontSizes[1], color: "#e5534b", padding: "24px 0" }}>
+				<div style={{ fontSize: theme.fontSizes[1], color: theme.colors.errorText, padding: "24px 0" }}>
 					{error}
 				</div>
 			) : !aggregate || aggregate.frames.length === 0 ? (

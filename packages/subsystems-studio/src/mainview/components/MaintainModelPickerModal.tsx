@@ -51,7 +51,7 @@ export function MaintainModelPickerModal({
 	onStarted: (info: { model: string; alreadyRunning?: boolean }) => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -257,7 +257,7 @@ export function MaintainModelPickerModal({
 					<p
 						style={{
 							margin: "0 0 12px",
-							color: theme.colors.error ?? "#e5534b",
+							color: theme.colors.errorText,
 							fontSize: theme.fontSizes[0],
 						}}
 					>
@@ -681,9 +681,9 @@ function ModelRowRow({
 								fontFamily:
 									theme.fonts.monospace ?? "ui-monospace, monospace",
 								background: isGo
-									? `${theme.colors.primary}22`
-									: `${muted}22`,
-								color: isGo ? theme.colors.primary : muted,
+									? theme.colors.backgroundSelected
+									: `color-mix(in srgb, ${muted} 13%, transparent)`,
+								color: isGo ? theme.colors.primaryText : muted,
 								border: `1px solid ${
 									isGo ? theme.colors.primary : theme.colors.border
 								}`,

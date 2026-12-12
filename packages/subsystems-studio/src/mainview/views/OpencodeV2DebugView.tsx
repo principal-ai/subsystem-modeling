@@ -27,7 +27,7 @@ type ServerSnapshot = {
 
 export function OpencodeV2DebugView() {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [status, setStatus] = useState<OpencodeV2Status | null>(null);
 	const [server, setServer] = useState<ServerSnapshot | null>(null);
 	const [probe, setProbe] = useState<OpencodeV2ProbeState | null>(null);
@@ -201,8 +201,8 @@ export function OpencodeV2DebugView() {
 		margin: "48px auto",
 		padding: "28px 32px",
 		borderRadius: 12,
-		border: `1px solid ${theme.colors.border ?? "rgba(255,255,255,0.12)"}`,
-		background: theme.colors.surface ?? "rgba(255,255,255,0.04)",
+		border: `1px solid ${theme.colors.border}`,
+		background: theme.colors.surface,
 		color: theme.colors.text,
 		fontFamily: theme.fonts.body,
 	};
@@ -250,7 +250,7 @@ export function OpencodeV2DebugView() {
 				</p>
 
 				{error ? (
-					<p style={{ color: theme.colors.error, marginBottom: 16 }}>
+					<p style={{ color: theme.colors.errorText, marginBottom: 16 }}>
 						{error}
 					</p>
 				) : null}
@@ -287,7 +287,7 @@ export function OpencodeV2DebugView() {
 					<div style={{ fontSize: theme.fontSizes[0] }}>
 						{status?.latestVersion ?? "…"}
 						{status?.updateAvailable ? (
-							<span style={{ marginLeft: 8, color: theme.colors.warning ?? "#c90" }}>
+							<span style={{ marginLeft: 8, color: theme.colors.warningText }}>
 								update available
 							</span>
 						) : null}
@@ -308,7 +308,7 @@ export function OpencodeV2DebugView() {
 								? "Running"
 								: "Not running"}
 						{server?.error ? (
-							<span style={{ marginLeft: 8, color: theme.colors.error }}>
+							<span style={{ marginLeft: 8, color: theme.colors.errorText }}>
 								{server.error}
 							</span>
 						) : null}
@@ -333,7 +333,7 @@ export function OpencodeV2DebugView() {
 							onClick={() => void onInstall()}
 							style={{
 								...btn,
-								background: theme.colors.primary ?? "#3d7a5a",
+								background: theme.colors.primary,
 								color: theme.colors.textOnPrimary,
 							}}
 						>
@@ -351,11 +351,11 @@ export function OpencodeV2DebugView() {
 								...btn,
 								background:
 									status?.updateAvailable === true
-										? (theme.colors.primary ?? "#3d7a5a")
-										: (theme.colors.backgroundTertiary),
+										? theme.colors.primary
+										: theme.colors.backgroundTertiary,
 								color:
 									status?.updateAvailable === true
-										? (theme.colors.textOnPrimary)
+										? theme.colors.textOnPrimary
 										: muted,
 							}}
 						>
@@ -382,7 +382,7 @@ export function OpencodeV2DebugView() {
 				<hr
 					style={{
 						border: "none",
-						borderTop: `1px solid ${theme.colors.border ?? "rgba(255,255,255,0.12)"}`,
+						borderTop: `1px solid ${theme.colors.border}`,
 						margin: "28px 0",
 					}}
 				/>
@@ -409,7 +409,7 @@ export function OpencodeV2DebugView() {
 				</div>
 
 				{probe?.error ? (
-					<p style={{ color: theme.colors.error, marginBottom: 12, fontSize: theme.fontSizes[0] }}>
+					<p style={{ color: theme.colors.errorText, marginBottom: 12, fontSize: theme.fontSizes[0] }}>
 						{probe.error}
 					</p>
 				) : null}
@@ -422,7 +422,7 @@ export function OpencodeV2DebugView() {
 						style={{
 							...btn,
 							opacity: !installed || probeBusy ? 0.7 : 1,
-							background: theme.colors.primary ?? "#3d7a5a",
+							background: theme.colors.primary,
 							color: theme.colors.textOnPrimary,
 						}}
 					>
@@ -455,8 +455,8 @@ export function OpencodeV2DebugView() {
 						height: 260,
 						overflow: "auto",
 						borderRadius: 8,
-						border: `1px solid ${theme.colors.border ?? "rgba(255,255,255,0.12)"}`,
-						background: "rgba(0,0,0,0.25)",
+						border: `1px solid ${theme.colors.border}`,
+						background: theme.colors.backgroundDark,
 						padding: "10px 12px",
 						fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
 						fontSize: theme.fontSizes[0],
@@ -469,7 +469,7 @@ export function OpencodeV2DebugView() {
 						probe!.events.map((ev, i) => (
 							<div key={`${ev.at}-${ev.type}-${i}`} style={{ marginBottom: 6 }}>
 								<span style={{ color: muted }}>{formatTime(ev.at)}</span>{" "}
-								<span style={{ color: theme.colors.primary ?? "#8fd" }}>{ev.type}</span>
+								<span style={{ color: theme.colors.primaryText }}>{ev.type}</span>
 								{ev.summary && ev.summary !== ev.type ? (
 									<span style={{ color: theme.colors.text }}> — {ev.summary}</span>
 								) : null}

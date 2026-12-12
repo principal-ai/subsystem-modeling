@@ -46,7 +46,7 @@ export function DeleteAllProposalsDialog({
 					<div
 						style={{
 							marginTop: 10,
-							color: theme.colors.error ?? "#e5534b",
+							color: theme.colors.errorText,
 						}}
 					>
 						{error}

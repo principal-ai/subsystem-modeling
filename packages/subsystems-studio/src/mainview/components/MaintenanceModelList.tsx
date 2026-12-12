@@ -190,7 +190,7 @@ function RunRow({
 	};
 	const statusColor =
 		run.status === "error"
-			? theme.colors.error ?? "#e5534b"
+			? theme.colors.error
 			: muted;
 	// Running rows never reach the history list, so only the finished outcome
 	// (done / error / skipped) is labelled here.
@@ -222,10 +222,10 @@ function RunRow({
 				padding: "6px 8px",
 				borderRadius: 6,
 				border: `1px solid ${
-					hover ? theme.colors.primary : (theme.colors.border ?? "#333")
+					hover ? theme.colors.primary : theme.colors.border
 				}`,
 				background: hover
-					? (theme.colors.backgroundSecondary ?? theme.colors.background)
+					? theme.colors.backgroundSecondary
 					: theme.colors.background,
 				transition: "border-color 120ms ease, background 120ms ease",
 			}}
@@ -258,7 +258,7 @@ function RunRow({
 							flexShrink: 0,
 							fontSize: theme.fontSizes[1],
 							fontFamily: theme.fonts.body,
-							color: theme.colors.primary,
+							color: theme.colors.primaryText,
 						}}
 					>
 						<agentMeta.Icon size={11} color={theme.colors.primary} />
@@ -313,7 +313,7 @@ function RunRow({
 					padding: "2px 6px",
 					borderRadius: 4,
 					border: `1px solid ${
-						copied ? theme.colors.primary : (theme.colors.border ?? "#333")
+						copied ? theme.colors.primary : theme.colors.border
 					}`,
 					background: copied ? theme.colors.primary : "transparent",
 					color: copied ? theme.colors.background : muted,
@@ -365,20 +365,13 @@ export const LANE_META: Array<{
 
 export function laneStatusColor(
 	status: VerificationLaneStatus,
-	colors: {
-		success?: string;
-		error?: string;
-		warning?: string;
-		primary?: string;
-		textSecondary?: string;
-	},
-	fallback: string,
+	colors: { success: string; error: string; warning: string; textSecondary: string },
 ): string {
-	if (status === "verified") return colors.success ?? "#2da44e";
-	if (status === "issues") return colors.error ?? "#e5534b";
+	if (status === "verified") return colors.success;
+	if (status === "issues") return colors.error;
 	// Yellow, not the theme's primary (orange) — partial must not read as "on".
-	if (status === "partial") return colors.warning ?? "#d4a017";
-	return colors.textSecondary ?? fallback;
+	if (status === "partial") return colors.warning;
+	return colors.textSecondary;
 }
 
 /** Tooltip for the card's title mark, keyed on the worst lane status. */
@@ -417,21 +410,13 @@ export function worstLaneStatus(
 export function LaneBadges({
 	lanes,
 	colors,
-	muted,
 	onOpenLane,
 	proposalCounts,
 	onOpenProposals,
 	fixableCounts,
 }: {
 	lanes: Partial<Record<SubsystemVerificationLane, VerificationLaneStatus>>;
-	colors: {
-		success?: string;
-		error?: string;
-		warning?: string;
-		primary?: string;
-		textSecondary?: string;
-	};
-	muted: string;
+	colors: { success: string; error: string; warning: string; textSecondary: string };
 	/** Open the model with the issues view focused on the clicked lane. */
 	onOpenLane?: (lane: SubsystemVerificationLane) => void;
 	/** Pending proposals per lane — shows a count badge and reroutes the click. */
@@ -448,7 +433,7 @@ export function LaneBadges({
 	const { theme } = useTheme();
 	// Same green the per-finding Apply button and the diagnostics chip use:
 	// this marks "a click fixes this", not severity.
-	const fixableColor = colors.success ?? "#2da44e";
+	const fixableColor = colors.success;
 	return (
 		<span
 			style={{
@@ -460,7 +445,7 @@ export function LaneBadges({
 		>
 			{LANE_META.map(({ lane, label, Icon }) => {
 				const status = lanes[lane] ?? "none";
-				const tint = laneStatusColor(status, colors, muted);
+				const tint = laneStatusColor(status, colors);
 				const count = proposalCounts?.[lane] ?? 0;
 				const fixable = fixableCounts?.[lane] ?? 0;
 				// The lane's icon affordance. A lane with pending proposals
@@ -489,7 +474,7 @@ export function LaneBadges({
 								border: `1px solid ${theme.colors.primary}`,
 								borderRadius: 6,
 								background: "transparent",
-								color: theme.colors.primary,
+								color: theme.colors.primaryText,
 								cursor: "pointer",
 							}}
 						>
@@ -543,7 +528,7 @@ export function LaneBadges({
 								width: 26,
 								height: 26,
 								padding: 0,
-								border: `1px solid ${theme.colors.border ?? "#333"}`,
+								border: `1px solid ${theme.colors.border}`,
 								borderRadius: 6,
 								background: "transparent",
 								color: tint,
@@ -552,9 +537,7 @@ export function LaneBadges({
 							}}
 							onMouseEnter={(e) => {
 								e.currentTarget.style.background =
-									theme.colors.backgroundHover ??
-									theme.colors.backgroundSecondary ??
-									"transparent";
+									theme.colors.backgroundHover;
 							}}
 							onMouseLeave={(e) => {
 								e.currentTarget.style.background = "transparent";
@@ -790,7 +773,7 @@ export function MaintenanceModelCard({
 			>
 				{(() => {
 					const sev = worstLaneStatus(model.lanes ?? {});
-					const tint = laneStatusColor(sev, theme.colors, muted);
+					const tint = laneStatusColor(sev, theme.colors);
 					return (
 						<span
 							title={SEVERITY_LABEL[sev]}
@@ -819,7 +802,6 @@ export function MaintenanceModelCard({
 			<LaneBadges
 				lanes={model.lanes ?? {}}
 				colors={theme.colors}
-				muted={muted}
 				onOpenLane={(lane) => onOpenLane(model, lane)}
 				proposalCounts={proposalCounts}
 				onOpenProposals={(lane) => onOpenProposals(model, lane)}
@@ -871,13 +853,13 @@ export function MaintenanceModelCard({
 						fontSize: theme.fontSizes[1],
 						fontFamily: theme.fonts.body,
 						background: briefCopied
-							? (theme.colors.primary ?? "#2da44e")
+							? theme.colors.primary
 							: "transparent",
 						color: briefCopied ? theme.colors.background : muted,
 						border: `1px solid ${
 							briefCopied
 								? theme.colors.primary
-								: (theme.colors.border ?? "#333")
+								: theme.colors.border
 						}`,
 						cursor: "pointer",
 						display: "inline-flex",
@@ -932,9 +914,9 @@ export function MaintenanceModelCard({
 							fontSize: theme.fontSizes[1],
 							fontFamily: theme.fonts.body,
 							background: "transparent",
-							color: runDisabled ? muted : theme.colors.primary,
+							color: runDisabled ? muted : theme.colors.primaryText,
 							border: `1px solid ${
-								runDisabled ? (theme.colors.border ?? "#333") : theme.colors.primary
+								runDisabled ? theme.colors.border : theme.colors.primary
 							}`,
 							cursor: runDisabled ? "default" : "pointer",
 							opacity: runDisabled ? 0.6 : 1,
@@ -967,7 +949,7 @@ export function MaintenanceModelCard({
 						alignItems: "center",
 						gap: 6,
 						fontSize: theme.fontSizes[1],
-						color: theme.colors.warning ?? "#d4a017",
+						color: theme.colors.warningText,
 					}}
 				>
 					<Ban size={12} aria-hidden="true" />
@@ -1014,7 +996,7 @@ export function MaintenanceModelCard({
 								fontSize: theme.fontSizes[1],
 								fontFamily: theme.fonts.body,
 								border: `1px solid ${theme.colors.primary}`,
-								color: theme.colors.primary,
+								color: theme.colors.primaryText,
 								whiteSpace: "nowrap",
 							}}
 							className="principal-studio-running-border"
@@ -1051,7 +1033,7 @@ export function MaintenanceModelCard({
 					{feed?.error && (
 						<div
 							style={{
-								color: theme.colors.error ?? "#e5534b",
+								color: theme.colors.errorText,
 								fontSize: theme.fontSizes[1],
 							}}
 						>
@@ -1069,7 +1051,7 @@ export function MaintenanceModelCard({
 						fontSize: theme.fontSizes[1],
 						lineHeight: 1.45,
 						color: feed.status === "error"
-							? theme.colors.error ?? "#e5534b"
+							? theme.colors.error
 							: muted,
 					}}
 				>
@@ -1086,8 +1068,7 @@ export function MaintenanceModelCard({
 						flexDirection: "column",
 						gap: 6,
 						background:
-							theme.colors.backgroundSecondary ??
-							theme.colors.background,
+							theme.colors.backgroundSecondary,
 						borderBottomLeftRadius: 6,
 						borderBottomRightRadius: 6,
 					}}
@@ -1232,7 +1213,7 @@ export function MaintenanceModelList({
 	const statusStyle = {
 		marginTop: 16,
 		fontSize: allVerified ? theme.fontSizes[2] : theme.fontSizes[1],
-		color: allVerified ? (theme.colors.success ?? "#2da44e") : muted,
+		color: allVerified ? theme.colors.successText : muted,
 	};
 	return (
 		<div

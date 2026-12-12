@@ -94,8 +94,8 @@ export function ContributorAvatarFan({
 	const overflowWidth = overflow > 0 ? step : 0;
 	const width = size + (shown.length - 1) * step + overflowWidth;
 	const ring = ringColor ?? theme.colors.background;
-	const background = theme.colors.backgroundSecondary ?? theme.colors.background;
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const background = theme.colors.backgroundSecondary;
+	const muted = theme.colors.textMuted;
 	const label = `Contributors: ${contributors.map((c) => c.login).join(", ")}`;
 
 	const renderFallback = (login: string) => (

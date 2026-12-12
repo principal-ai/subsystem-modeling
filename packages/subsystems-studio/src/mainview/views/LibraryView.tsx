@@ -80,8 +80,8 @@ export function LibraryView() {
 							gap: 12,
 							padding: "8px 12px",
 							borderRadius: 4,
-							border: `1px solid ${theme.colors.border ?? "#333"}`,
-							background: theme.colors.backgroundSecondary ?? "transparent",
+							border: `1px solid ${theme.colors.border}`,
+							background: theme.colors.backgroundSecondary,
 							cursor: "pointer",
 							fontSize: theme.fontSizes[2],
 						}}
@@ -130,7 +130,7 @@ export function LibraryView() {
 						<div
 							style={{
 								fontSize: theme.fontSizes[0],
-								color: theme.colors.textMuted ?? theme.colors.textSecondary,
+								color: theme.colors.textMuted,
 								flexShrink: 0,
 								minWidth: 60,
 								textAlign: "right",

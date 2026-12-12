@@ -52,8 +52,8 @@ export function RepoActivityDayHeatmap({
 	onSelectRange?: (range: ActivityTimeRange) => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-	const border = theme.colors.border ?? "#333";
+	const muted = theme.colors.textMuted;
+	const border = theme.colors.border;
 	const buckets = new Array<number>(BUCKETS_PER_DAY).fill(0);
 
 	for (const timestamp of timestamps) {
@@ -160,7 +160,7 @@ export function RepoActivityDayHeatmap({
 					gridTemplateRows: `repeat(${BUCKETS_PER_HOUR}, auto)`,
 					gap: 2,
 					"--activity-now-ring": theme.colors.primary,
-					"--activity-now-glow": `${theme.colors.primary}55`,
+					"--activity-now-glow": `color-mix(in srgb, ${theme.colors.primary} 33%, transparent)`,
 				} as CSSProperties}
 			>
 				{Array.from({ length: BUCKETS_PER_HOUR }, (_, row) =>

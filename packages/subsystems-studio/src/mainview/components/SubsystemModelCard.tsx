@@ -83,7 +83,7 @@ function TrailButton({
 	onOpen: () => void;
 }) {
 	const { theme } = useTheme();
-	const inactive = theme.colors.border ?? "#333";
+	const inactive = theme.colors.border;
 	const [hover, setHover] = useState(false);
 	return (
 		<button
@@ -97,7 +97,7 @@ function TrailButton({
 			aria-label={`Open ${graphTitle} · ${trail.title}`}
 			style={{
 				border: "none",
-				background: hover ? (theme.colors.border ?? "#333") : "transparent",
+				background: hover ? theme.colors.border : "transparent",
 				padding: "6px 4px",
 				borderRadius: 4,
 				cursor: "pointer",
@@ -174,7 +174,7 @@ function ActionButton({
 	onClick: () => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [hover, setHover] = useState(false);
 	const highlight = active || hover;
 	const filled = active && fillWhenActive;
@@ -196,7 +196,7 @@ function ActionButton({
 				gap: 4,
 				padding: "4px 8px",
 				borderRadius: 4,
-				border: `1px solid ${highlight ? accent : (theme.colors.border ?? "#333")}`,
+				border: `1px solid ${highlight ? accent : theme.colors.border}`,
 				background: filled ? accent : "transparent",
 				color: filled ? theme.colors.background : highlight ? accent : muted,
 				cursor: disabled ? "default" : "pointer",
@@ -227,7 +227,7 @@ export function SubsystemModelCard({
 	onOpenComponent,
 }: SubsystemModelCardProps) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [notesOpen, setNotesOpen] = useState(false);
 	const description = graph.description?.trim();
 	const notes = graph.notes?.trim();
@@ -268,7 +268,7 @@ export function SubsystemModelCard({
 			// wrapper (see `SubsystemModelsView`).
 			onMouseEnter={(e) => {
 				onHoverModel?.(graph.id);
-				e.currentTarget.style.background = theme.colors.border ?? "#333";
+				e.currentTarget.style.background = theme.colors.border;
 			}}
 			onMouseLeave={(e) => {
 				onHoverModel?.(null);
@@ -321,7 +321,7 @@ export function SubsystemModelCard({
 							whiteSpace: "normal",
 							overflowWrap: "break-word",
 							wordBreak: "break-word",
-							color: highlighted ? theme.colors.primary : theme.colors.text,
+							color: highlighted ? theme.colors.primaryText : theme.colors.text,
 							transition: "color 120ms ease",
 						}}
 					>
@@ -344,7 +344,7 @@ export function SubsystemModelCard({
 					icon={<X size={12} />}
 					label="Delete"
 					ariaLabel={`Delete ${graph.title}`}
-					accent={theme.colors.error ?? "#e5534b"}
+					accent={theme.colors.error}
 					onClick={() => onDelete?.()}
 				/>
 			</div>
@@ -364,7 +364,7 @@ export function SubsystemModelCard({
 							onClick={(e) => e.stopPropagation()}
 							style={{
 								marginTop: 8,
-								borderTop: `1px solid ${theme.colors.border ?? "#333"}`,
+								borderTop: `1px solid ${theme.colors.border}`,
 								paddingTop: 6,
 								display: "flex",
 								gap: 16,
@@ -460,7 +460,7 @@ export function SubsystemModelCard({
 														onOpenComponent?.(m);
 													}}
 													onMouseEnter={(e) => {
-														e.currentTarget.style.background = theme.colors.border ?? "#333";
+														e.currentTarget.style.background = theme.colors.border;
 													}}
 													onMouseLeave={(e) => {
 														e.currentTarget.style.background = "transparent";

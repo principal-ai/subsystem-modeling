@@ -29,7 +29,7 @@ export function SubsystemSketchCard({
   onDelete: () => void;
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const [hovered, setHovered] = useState(false);
   const [armed, setArmed] = useState(false);
   const counts = sketch.counts;
@@ -55,13 +55,13 @@ export function SubsystemSketchCard({
         padding: "10px 24px",
         cursor: "pointer",
         background: hovered
-          ? (theme.colors.backgroundSecondary ?? theme.colors.background)
+          ? theme.colors.backgroundSecondary
           : "transparent",
       }}
     >
       <PencilRuler
         size={14}
-        style={{ color: "#e3b341", flexShrink: 0 }}
+        style={{ color: theme.colors.warningText, flexShrink: 0 }}
         aria-hidden="true"
       />
       <div style={{ minWidth: 0, flex: 1 }}>
@@ -82,7 +82,7 @@ export function SubsystemSketchCard({
               padding: "0 5px",
               borderRadius: 3,
               border: "1px solid #e3b341",
-              color: "#e3b341",
+              color: theme.colors.warningText,
               fontFamily: theme.fonts.monospace,
               fontSize: 9,
               letterSpacing: 0.3,
@@ -117,7 +117,7 @@ export function SubsystemSketchCard({
                     fontFamily: theme.fonts.monospace,
                     fontSize: 10,
                     color: muted,
-                    background: theme.colors.backgroundSecondary ?? "transparent",
+                    background: theme.colors.backgroundSecondary,
                     padding: "0 4px",
                     borderRadius: 3,
                   }}
@@ -147,7 +147,7 @@ export function SubsystemSketchCard({
           flexShrink: 0,
           border: "none",
           background: "transparent",
-          color: armed ? (theme.colors.error ?? "#e5534b") : muted,
+          color: armed ? theme.colors.errorText : muted,
           cursor: "pointer",
           fontFamily: theme.fonts.monospace,
           fontSize: theme.fontSizes[0],

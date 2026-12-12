@@ -68,8 +68,8 @@ export function RepoRow({
 	borderRadius = 4,
 }: RepoRowProps) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-	const hoverBg = theme.colors.border ?? "#333";
+	const muted = theme.colors.textMuted;
+	const hoverBg = theme.colors.border;
 
 	const identity = (
 		<>

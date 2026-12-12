@@ -127,9 +127,9 @@ export function C4SketchView({
 								height: 34,
 								padding: "0 10px",
 								borderRadius: 6,
-								border: `1px solid ${theme.colors.primary}66`,
-								background: `${theme.colors.primary}18`,
-								color: theme.colors.primary,
+								border: `1px solid color-mix(in srgb, ${theme.colors.primary} 40%, transparent)`,
+								background: theme.colors.backgroundSelected,
+								color: theme.colors.primaryText,
 								font: "inherit",
 								fontSize: theme.fontSizes[1],
 								cursor: "pointer",
@@ -157,7 +157,7 @@ export function C4SketchView({
 									border: `1px solid ${theme.colors.border}`,
 									background: "transparent",
 									color: copied
-										? (theme.colors.success ?? theme.colors.text)
+										? theme.colors.success
 										: theme.colors.textSecondary,
 									font: "inherit",
 									fontSize: theme.fontSizes[1],

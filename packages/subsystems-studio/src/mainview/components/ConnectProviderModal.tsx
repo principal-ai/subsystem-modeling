@@ -34,7 +34,7 @@ export function ConnectProviderModal({
 	onClose: () => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const [token, setToken] = useState("");
 	const [accountId, setAccountId] = useState("");
 	const [accounts, setAccounts] = useState<Array<{ id: string; name: string }> | null>(null);
@@ -170,7 +170,7 @@ export function ConnectProviderModal({
 						role="alert"
 						style={{
 							margin: "12px 0 0",
-							color: theme.colors.error ?? "#e5534b",
+							color: theme.colors.errorText,
 							fontSize: theme.fontSizes[1],
 						}}
 					>

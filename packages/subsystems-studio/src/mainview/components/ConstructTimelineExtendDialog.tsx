@@ -17,7 +17,7 @@ export function ConstructTimelineExtendDialog({ options, onOptionsChange, hasTim
 	const firstInput = useRef<HTMLInputElement>(null);
 	const disabled = busy || running;
 	const title = hasTimeline ? "Continue analysis" : "Start analysis";
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	useEffect(() => {
 		const previous = document.activeElement as HTMLElement | null;
 		(form.current?.querySelector<HTMLElement>('button[aria-pressed="true"]') ?? firstInput.current)?.focus();

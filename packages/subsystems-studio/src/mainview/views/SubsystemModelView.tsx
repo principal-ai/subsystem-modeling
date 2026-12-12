@@ -587,7 +587,7 @@ export function SubsystemModelView({
 					fontSize: theme.fontSizes[1],
 				}}
 			>
-				<Wrench size={13} style={{ color: theme.colors.success ?? "#2da44e" }} />
+				<Wrench size={13} style={{ color: theme.colors.successText }} />
 				<span style={{ minWidth: 0, flex: 1 }}>
 					<span style={{ fontWeight: 600 }}>
 						{fixPreviewTotal} fixable finding{fixPreviewTotal === 1 ? "" : "s"}
@@ -609,7 +609,7 @@ export function SubsystemModelView({
 						padding: "4px 10px",
 						borderRadius: 5,
 						border: "none",
-						background: theme.colors.success ?? "#2da44e",
+						background: theme.colors.success,
 						color: theme.colors.background,
 						fontFamily: theme.fonts.body,
 						fontSize: theme.fontSizes[1],
@@ -638,7 +638,7 @@ export function SubsystemModelView({
 					Dismiss
 				</button>
 				{fixPreviewError && (
-					<span style={{ color: theme.colors.error ?? "#e5534b" }}>
+					<span style={{ color: theme.colors.errorText }}>
 						{fixPreviewError}
 					</span>
 				)}
@@ -665,7 +665,7 @@ export function SubsystemModelView({
 				style={{
 					flex: 1,
 					minWidth: 0,
-					color: theme.colors.error ?? "#e5534b",
+					color: theme.colors.errorText,
 				}}
 			>
 				{applyFixError}
@@ -764,7 +764,7 @@ export function SubsystemModelView({
 									gap: 6,
 									padding: "6px 12px",
 									borderRadius: 6,
-									border: `1px solid ${theme.colors.border ?? "#333"}`,
+									border: `1px solid ${theme.colors.border}`,
 									background: theme.colors.background,
 									color: theme.colors.text,
 									fontSize: theme.fontSizes[1],
@@ -794,7 +794,7 @@ export function SubsystemModelView({
 									gap: 6,
 									padding: "6px 12px",
 									borderRadius: 6,
-									border: `1px solid ${theme.colors.border ?? "#333"}`,
+									border: `1px solid ${theme.colors.border}`,
 									background: theme.colors.background,
 									color: theme.colors.text,
 									fontSize: theme.fontSizes[1],
@@ -857,7 +857,7 @@ function SelectionInspector({ selection }: { selection: ExcalidrawSelectionInfo 
 	const { theme } = useTheme();
 	if (!selection) return null;
 
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const principal = selection.principal;
 	const kind =
 		principal?.["type"] === "subsystem-edge"

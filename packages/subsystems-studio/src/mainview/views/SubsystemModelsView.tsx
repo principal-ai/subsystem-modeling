@@ -104,7 +104,7 @@ function SubsystemEmptyState({
 	action?: { label: string; onClick: () => void };
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<div
 			style={{
@@ -136,9 +136,9 @@ function SubsystemEmptyState({
 						alignItems: "center",
 						justifyContent: "center",
 						marginBottom: 4,
-						color: theme.colors.primary,
-						background: `${theme.colors.primary}18`,
-						border: `1px solid ${theme.colors.primary}44`,
+						color: theme.colors.primaryText,
+						background: theme.colors.backgroundSelected,
+						border: `1px solid color-mix(in srgb, ${theme.colors.primary} 27%, transparent)`,
 					}}
 				>
 					<LayoutDashboard size={26} strokeWidth={1.5} />
@@ -173,9 +173,9 @@ function SubsystemEmptyState({
 							fontSize: theme.fontSizes[1],
 							fontFamily: theme.fonts.body,
 							fontWeight: 600,
-							color: theme.colors.primary,
-							background: `${theme.colors.primary}18`,
-							border: `1px solid ${theme.colors.primary}66`,
+							color: theme.colors.primaryText,
+							background: theme.colors.backgroundSelected,
+							border: `1px solid color-mix(in srgb, ${theme.colors.primary} 40%, transparent)`,
 							borderRadius: 8,
 							padding: "6px 14px",
 							cursor: "pointer",
@@ -250,7 +250,7 @@ function SubsystemsTabHeader({
 	onClearAll: () => void;
 }) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	return (
 		<div
 			style={{
@@ -259,8 +259,8 @@ function SubsystemsTabHeader({
 				alignItems: "stretch",
 				padding: 0,
 				minHeight: 34,
-				borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
-				background: theme.colors.backgroundSecondary ?? theme.colors.background,
+				borderBottom: `1px solid ${theme.colors.border}`,
+				background: theme.colors.backgroundSecondary,
 			}}
 		>
 			<div style={{ display: "flex", alignItems: "stretch", minWidth: 0 }}>
@@ -290,12 +290,12 @@ function SubsystemsTabHeader({
 											border: "none",
 											borderRight:
 												i < EDITED_WINDOWS.length - 1
-													? `1px solid ${theme.colors.border ?? "#333"}`
+													? `1px solid ${theme.colors.border}`
 													: "none",
 											background: active
-												? `${theme.colors.primary}22`
+												? theme.colors.backgroundSelected
 												: "transparent",
-											color: active ? theme.colors.primary : muted,
+											color: active ? theme.colors.primaryText : muted,
 											cursor: "pointer",
 											fontFamily: theme.fonts.body,
 										}}
@@ -384,7 +384,7 @@ function SubsystemsTabHeader({
 						flexShrink: 0,
 						alignSelf: "stretch",
 						border: "none",
-						borderLeft: `1px solid ${theme.colors.border ?? "#333"}`,
+						borderLeft: `1px solid ${theme.colors.border}`,
 						background: "transparent",
 						color: muted,
 						cursor: filtersActive ? "pointer" : "default",
@@ -485,7 +485,7 @@ export function SubsystemModelsView({
 		setQuery("");
 		setSelectedRepos(new Set());
 	}, []);
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 
 	/** Repo hovered via the rail — touching models tint primary. */
 	const [hoveredRepoKey, setHoveredRepoKey] = useState<string | null>(null);
@@ -807,7 +807,7 @@ export function SubsystemModelsView({
 	const sketchSection = visibleSketches.length > 0 ? (
 		<div
 			style={{
-				borderBottom: `1px solid ${theme.colors.border ?? "#333"}`,
+				borderBottom: `1px solid ${theme.colors.border}`,
 			}}
 		>
 			<div
@@ -825,7 +825,7 @@ export function SubsystemModelsView({
 			>
 				<PencilRuler size={12} aria-hidden="true" />
 				C4 sketches
-				<span style={{ color: theme.colors.textMuted ?? muted }}>
+				<span style={{ color: theme.colors.textMuted }}>
 					{visibleSketches.length}
 				</span>
 			</div>
@@ -833,7 +833,7 @@ export function SubsystemModelsView({
 				<div
 					key={sketch.id}
 					style={{
-						boxShadow: `inset 0 1px 0 ${theme.colors.border ?? "#333"}`,
+						boxShadow: `inset 0 1px 0 ${theme.colors.border}`,
 					}}
 				>
 					<SubsystemSketchCard
@@ -864,7 +864,7 @@ windowedGraphs.length === 0 ? (
 							style={{
 								boxShadow:
 									i > 0
-										? `inset 0 1px 0 ${theme.colors.border ?? "#333"}`
+										? `inset 0 1px 0 ${theme.colors.border}`
 										: undefined,
 							}}
 						>
@@ -910,7 +910,7 @@ windowedGraphs.length === 0 ? (
 					<div
 						style={{
 							fontSize: theme.fontSizes[1],
-							color: "#e5534b",
+							color: theme.colors.errorText,
 							marginBottom: 10,
 							padding: "12px 24px 0",
 						}}

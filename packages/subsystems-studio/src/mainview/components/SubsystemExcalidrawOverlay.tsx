@@ -81,7 +81,7 @@ export function SubsystemExcalidrawOverlay({
 
 	if (!mounted) return null;
 
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 
 	return (
 		<div
@@ -105,7 +105,7 @@ export function SubsystemExcalidrawOverlay({
 							alignItems: "center",
 							justifyContent: "center",
 							height: "100%",
-							color: "#f87171",
+							color: theme.colors.errorText,
 							fontFamily: theme.fonts.monospace,
 							fontSize: theme.fontSizes[1],
 							padding: 24,

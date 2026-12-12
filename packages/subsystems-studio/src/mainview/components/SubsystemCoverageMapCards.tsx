@@ -245,12 +245,10 @@ export function SubsystemCoverageMapCard({
 	onOpenDetails,
 }: SubsystemCoverageMapCardProps) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-	const border = theme.colors.border ?? "#333";
+	const muted = theme.colors.textMuted;
+	const border = theme.colors.border;
 	const footerBackground =
-		theme.colors.surface ??
-		theme.colors.backgroundSecondary ??
-		theme.colors.background;
+		theme.colors.surface;
 	const [cardHovered, setCardHovered] = useState(false);
 	const [avatarBroken, setAvatarBroken] = useState(false);
 
@@ -334,7 +332,7 @@ export function SubsystemCoverageMapCard({
 				overflow: "hidden",
 				borderRadius: 8,
 				border: `1px solid ${selected ? theme.colors.primary : border}`,
-				background: theme.colors.surface ?? theme.colors.backgroundSecondary,
+				background: theme.colors.surface,
 				cursor: onSelectRepo ? "pointer" : "default",
 			}}
 		>
@@ -403,7 +401,7 @@ export function SubsystemCoverageMapCard({
 							{repo.error ? (
 								<span
 									title={repo.error}
-									style={{ color: theme.colors.error ?? "#e5534b" }}
+									style={{ color: theme.colors.errorText }}
 								>
 									city unavailable
 								</span>
@@ -481,9 +479,9 @@ export function SubsystemCoverageMapCard({
 								border: `1px solid ${border}`,
 								background: "transparent",
 								color: repo.fastForward?.error
-									? (theme.colors.error ?? "#e5534b")
+									? theme.colors.error
 									: repo.fastForward?.message
-										? (theme.colors.success ?? theme.colors.primary)
+										? theme.colors.success
 										: muted,
 								cursor: repo.fastForward?.running ? "default" : "pointer",
 								opacity: repo.fastForward?.running ? 0.65 : 1,
@@ -548,7 +546,7 @@ export function SubsystemCoverageMapCard({
 								textAlign: "center",
 								fontSize: theme.fontSizes[0],
 								lineHeight: 1.5,
-								color: theme.colors.error ?? "#e5534b",
+								color: theme.colors.errorText,
 								overflowWrap: "anywhere",
 							}}
 						>
@@ -568,7 +566,7 @@ export function SubsystemCoverageMapCard({
 										padding: "5px 12px",
 										borderRadius: 6,
 										border: `1px solid ${border}`,
-										background: theme.colors.surface ?? theme.colors.background,
+										background: theme.colors.surface,
 										color: theme.colors.text,
 										font: "inherit",
 										cursor: repo.retrying ? "default" : "pointer",
@@ -671,9 +669,9 @@ export function SubsystemCoverageMapCard({
 									fontWeight: 600,
 									color:
 										netLineChange > 0
-											? (theme.colors.success ?? "#3d9a5f")
+											? theme.colors.success
 											: netLineChange < 0
-												? (theme.colors.error ?? "#e5534b")
+												? theme.colors.error
 												: muted,
 								}}
 								title={`${repo.lineStats.additions} additions, ${repo.lineStats.deletions} deletions · net ${netLineChangeLabel}`}
@@ -741,7 +739,7 @@ export function SubsystemCoverageMapCards({
 	pendingCount = 0,
 }: SubsystemCoverageMapCardsProps) {
 	const { theme } = useTheme();
-	const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+	const muted = theme.colors.textMuted;
 	const modelColors = useMemo(() => collectModelColors(repos), [repos]);
 	const singleRepo = repos.length + skeletonCount === 1;
 	// FLIP reorder animation: when recency sorting moves cards (e.g. a fresh

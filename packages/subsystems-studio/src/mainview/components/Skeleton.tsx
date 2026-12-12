@@ -53,9 +53,7 @@ export function SkeletonBar({
 				flexShrink: 0,
 				borderRadius: radius,
 				background:
-					theme.colors.backgroundSecondary ??
-					theme.colors.surface ??
-					theme.colors.border,
+					theme.colors.backgroundSecondary,
 			}}
 		>
 			<span
@@ -64,7 +62,7 @@ export function SkeletonBar({
 				style={{
 					position: "absolute",
 					inset: 0,
-					background: `linear-gradient(90deg, transparent, ${theme.colors.text}14, transparent)`,
+					background: `linear-gradient(90deg, transparent, color-mix(in srgb, ${theme.colors.text} 8%, transparent), transparent)`,
 					animation: `principal-skeleton-sweep 1.5s ease-in-out ${delay}ms infinite`,
 				}}
 			/>
