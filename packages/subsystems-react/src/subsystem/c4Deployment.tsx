@@ -9,6 +9,7 @@
  */
 
 import { createContext, useContext } from 'react';
+import { resourceLinks } from '@principal-ai/subsystems-core';
 import type { C4Deployment, C4DeploymentObservation, C4Element } from './c4';
 
 /** What a reader can be sent to. */
@@ -45,9 +46,14 @@ export function safeExternalUrl(url: string | undefined): string | undefined {
   }
 }
 
-/** The deployment anchor an element carries, if it is a container with one. */
+/**
+ * The resource anchor an element carries: a container's `deployment`, or the
+ * `resource` an external system names itself as.
+ */
 export function elementDeployment(element: C4Element): C4Deployment | undefined {
-  return element.kind === 'container' ? element.deployment : undefined;
+  if (element.kind === 'container') return element.deployment;
+  if (element.kind === 'external-system') return element.resource;
+  return undefined;
 }
 
 /**
@@ -56,7 +62,8 @@ export function elementDeployment(element: C4Element): C4Deployment | undefined 
  * A live URL is offered only when the resource was observed deployed: a URL
  * for something we could not find is a link to nowhere. The console link
  * survives `not-found` and `unknown`, since the dashboard is where a reader
- * goes to find out why.
+ * goes to find out why — and for a kind of resource whose page follows from
+ * its name, it is offered before any observation exists.
  */
 export function resolveDeploymentView(
   deployment: C4Deployment,
@@ -72,7 +79,11 @@ export function resolveDeploymentView(
     phase === 'deployed'
       ? observation?.liveUrls?.map(safeExternalUrl).find((url): url is string => !!url)
       : undefined;
-  const consoleUrl = safeExternalUrl(observation?.consoleUrl);
+  // An observed page wins. Failing that, a page whose address follows from the
+  // resource's name alone (a GitHub App's public page) needs no observation.
+  const consoleUrl =
+    safeExternalUrl(observation?.consoleUrl) ??
+    safeExternalUrl(resourceLinks(deployment)[0]?.url);
   return {
     deployment,
     phase,

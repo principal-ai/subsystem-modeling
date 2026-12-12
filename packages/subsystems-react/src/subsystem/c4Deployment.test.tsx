@@ -4,7 +4,7 @@ import { Window } from 'happy-dom';
 import { cleanup, fireEvent, render } from '@testing-library/react/pure';
 import { ThemeProvider, defaultEditorTheme } from '@principal-ade/industry-theme';
 import { C4NodeCard, deploymentSummary } from './C4NodeCard';
-import { elementStanding, resolveDeploymentView, safeExternalUrl } from './c4Deployment';
+import { elementDeployment, elementStanding, resolveDeploymentView, safeExternalUrl } from './c4Deployment';
 import type { C4DeploymentLinkKind } from './c4Deployment';
 import type { C4Container, C4Deployment, C4DeploymentObservation } from './c4';
 
@@ -207,5 +207,45 @@ describe('C4NodeCard border', () => {
     expect(borderOf(undefined)).toContain('dashed');
     expect(borderOf({ ...OBSERVED, status: 'not-found' })).toContain('dashed');
     expect(borderOf(OBSERVED)).toContain('solid');
+  });
+});
+
+describe('an external system that names a resource', () => {
+  const RESOURCE = {
+    resourceKey: 'github:app:acme-review-bot',
+    provider: 'github',
+    resourceType: 'app',
+    name: 'acme-review-bot',
+  };
+
+  test('carries it as its anchor', () => {
+    expect(
+      elementDeployment({
+        id: 'gh',
+        kind: 'external-system',
+        label: 'Review bot',
+        state: 'accepted',
+        rationale: '',
+        resource: RESOURCE,
+      } as Parameters<typeof elementDeployment>[0]),
+    ).toEqual(RESOURCE);
+  });
+
+  test('offers the page its name determines, with no observation', () => {
+    const view = resolveDeploymentView(RESOURCE, undefined);
+    expect(view.phase).toBe('configured');
+    expect(view.consoleUrl).toBe('https://github.com/apps/acme-review-bot');
+    expect(view.liveUrl).toBeUndefined();
+  });
+
+  test('an observed page wins over the derived one', () => {
+    const view = resolveDeploymentView(RESOURCE, {
+      resourceKey: RESOURCE.resourceKey,
+      status: 'deployed',
+      consoleUrl: 'https://github.com/organizations/acme/settings/apps/acme-review-bot',
+      observedAt: '2026-12-08T00:00:00Z',
+      source: 'github-api',
+    });
+    expect(view.consoleUrl).toBe('https://github.com/organizations/acme/settings/apps/acme-review-bot');
   });
 });

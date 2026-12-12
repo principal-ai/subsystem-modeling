@@ -41,10 +41,19 @@ describe('technologyBrand', () => {
     expect(providerBrand('cloudflare')?.name).toBe('Cloudflare');
     expect(providerBrand('Cloudflare')?.name).toBe('Cloudflare');
     expect(providerBrand('neon')?.name).toBe('Neon');
+    expect(providerBrand('github')?.name).toBe('GitHub');
     expect(providerBrand('aws')).toBeUndefined();
     expect(providerBrand(undefined)).toBeUndefined();
     // A container built for Workers still gets no technology mark: the
     // provider logo belongs to the deployment slot, not the technology row.
     expect(technologyBrand('Cloudflare Worker')).toBeUndefined();
+  });
+
+  test('a monochrome mark takes its colour from the surface', () => {
+    const github = providerBrand('github')!;
+    expect(github.monochrome).toBe(true);
+    expect(github.svg).toContain('fill="currentColor"');
+    // Full-colour marks keep their own fills.
+    expect(providerBrand('cloudflare')?.monochrome).toBeUndefined();
   });
 });

@@ -192,6 +192,12 @@ export interface C4ExternalSystem extends C4ElementBase, C4MemberList {
   kind: 'external-system';
   /** Often unknown for a third-party system, so optional here. */
   technology?: string;
+  /**
+   * The concrete resource at a provider this system is — a GitHub App, say
+   * (`github:app:acme-review-bot`). Same shape as a container's `deployment`,
+   * so the card draws the provider mark and observations join on the key.
+   */
+  resource?: C4Deployment;
 }
 
 /** A person. Outside the boundary, and never has technology. */

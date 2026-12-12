@@ -38,6 +38,7 @@ import {
   storageBadgeColor,
   deriveNameFromSymbol,
   nodeMinWidthForBadges,
+  PRIMARY_OPEN_BUTTON_SIZE,
   showsIdentityLine,
   SECONDARY_BADGE_HEIGHT,
   MODULE_BADGE_INSET,
@@ -73,7 +74,9 @@ import {
   trailChangeColor,
   type TrailChange,
 } from "./TrailIcon";
-import { TechMark, technologyBrand } from "./techIcons";
+import { TechMark, providerBrand, technologyBrand } from "./techIcons";
+import { externalResourceView } from "./externalResource";
+import { safeExternalUrl } from "./c4Deployment";
 import {
   DEPRECATED_ICON,
   ROLE_ICON,
@@ -84,6 +87,7 @@ import {
   AppWindow,
   Component,
   Database,
+  ExternalLink,
   Maximize2,
   Minimize2,
   Minus,
@@ -132,6 +136,23 @@ export interface SubsystemGraphCallbacks {
   onHover?: (componentAlias: string | null) => void;
   /** Upper bound for node width; nodes grow with content up to this, then wrap. */
   maxNodeWidth?: number;
+  /**
+   * Open a resource's page outside the app. The node never navigates itself —
+   * a desktop host opens the system browser, a web host a new tab. Without it
+   * the open button is not drawn.
+   */
+  onOpenExternal?: (request: SubsystemOpenExternalRequest) => void;
+}
+
+/** What the host is told when a reader opens an external's resource. */
+export interface SubsystemOpenExternalRequest {
+  /** An http(s) URL. */
+  url: string;
+  /** What the page is, e.g. `Public page`. */
+  label: string;
+  /** The component the button was on. */
+  componentAlias: string;
+  resourceKey: string;
 }
 
 /**
@@ -378,8 +399,16 @@ export function SubsystemComponentNode(
   // Primary identity: framework stereotypes may override the construct glyph
   // with an official technology mark; custom entities use their authored kind.
   const PrimaryIcon = iconForComponent(c);
-  const primaryBrand =
-    c.framework && c.stereotype ? technologyBrand(c.framework) : undefined;
+  // An external that names a resource wears its provider's mark, when we hold
+  // one, and offers the resource's first page.
+  const resourceView = externalResourceView(c);
+  const primaryBrand = resourceView
+    ? providerBrand(resourceView.resource.provider)
+    : c.framework && c.stereotype
+      ? technologyBrand(c.framework)
+      : undefined;
+  const openLink = resourceView?.links[0];
+  const openUrl = callbacks.onOpenExternal ? safeExternalUrl(openLink?.url) : undefined;
   const primaryLabel = constructBadgeLabel(c);
   const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
   const primaryColor = constructBadgeColor(c) ?? color;
@@ -511,7 +540,12 @@ export function SubsystemComponentNode(
         }}
       >
         {primaryBrand ? (
-          <TechMark brand={primaryBrand} size={24} showTitle={false} />
+          <TechMark
+            brand={primaryBrand}
+            size={24}
+            showTitle={false}
+            color={theme.colors.text}
+          />
         ) : (
           <PrimaryIcon
             size={c.construct === "function" ? 34 : 24}
@@ -535,6 +569,41 @@ export function SubsystemComponentNode(
         >
           {primaryLabel.toUpperCase()}
         </span>
+        {resourceView && openLink && openUrl && (
+          <button
+            type="button"
+            className="nodrag nopan"
+            title={`Open ${openLink.label.toLowerCase()} — ${resourceView.resource.name}`}
+            aria-label={`Open ${openLink.label.toLowerCase()} for ${resourceView.resource.name}`}
+            onClick={(e) => {
+              // The node's own click selects it; this one leaves the diagram.
+              e.stopPropagation();
+              callbacks.onOpenExternal?.({
+                url: openUrl,
+                label: openLink.label,
+                componentAlias: c.alias,
+                resourceKey: resourceView.resource.resourceKey,
+              });
+            }}
+            onDoubleClick={(e) => e.stopPropagation()}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flex: "0 0 auto",
+              width: PRIMARY_OPEN_BUTTON_SIZE,
+              height: PRIMARY_OPEN_BUTTON_SIZE,
+              padding: 0,
+              cursor: "pointer",
+              color: "inherit",
+              background: `color-mix(in srgb, ${primaryColor} 14%, transparent)`,
+              border: `1px solid color-mix(in srgb, ${primaryColor} 45%, transparent)`,
+              borderRadius: 4,
+            }}
+          >
+            <ExternalLink size={13} strokeWidth={2.25} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {working && (

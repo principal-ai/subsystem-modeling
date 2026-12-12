@@ -21,6 +21,7 @@ import type { GraphifyComponentDetail } from '../graphify';
 import type {
   SubsystemConstructDeclaration,
 } from '@principal-ai/subsystems-core';
+import { externalResourceView } from './externalResource';
 import { purlOwnerName, purlRepoKey } from './paths';
 import { technologyBrand } from './techIcons/brands';
 import { NODE_H, NODE_W, OPEN_HEADER_PAD, OPEN_SIDE_PAD } from './containerMetrics';
@@ -1757,17 +1758,22 @@ export function storageBadgeColor(component: {
  * rather than "function". When both framework and stereotype are set,
  * show `framework · stereotype` (e.g. `react · hook`) — except a React
  * component, which reads `UI component` beside the React mark. A custom
- * entity wears its `entityKind` (Person/agent/queue) as the badge.
+ * entity wears its `entityKind` (Person/agent/queue) as the badge. An external
+ * that names a resource of a kind we know reads as that kind (`GitHub App`)
+ * rather than `external`.
  */
 export function constructBadgeLabel(component: {
   construct: SubsystemComponentConstruct;
   framework?: string;
   stereotype?: string;
   entityKind?: string;
+  declaration?: AnyComponentDetail;
 }): string {
   if (component.construct === 'custom_entity' && component.entityKind) {
     return component.entityKind;
   }
+  const resourceNoun = externalResourceView(component)?.descriptor?.noun;
+  if (resourceNoun) return resourceNoun;
   const constructLabel =
     component.construct === 'type_alias'
       ? 'type alias'
@@ -1813,6 +1819,8 @@ const NODE_HORIZONTAL_CHROME = 36;
 /** Primary icon slot and the gap before its inline label. */
 const PRIMARY_ICON_SLOT = 24;
 const PRIMARY_LABEL_GAP = 6;
+/** The open-resource button at the end of the primary row. */
+export const PRIMARY_OPEN_BUTTON_SIZE = 22;
 /** Secondary icon, label gap, and box chrome (padding + border). */
 const SECONDARY_ICON_SIZE = 14;
 const SECONDARY_LABEL_GAP = 5;
@@ -1910,7 +1918,12 @@ export function nodeMinWidthForBadges(component: {
 }): number {
   const primaryLabel = constructBadgeLabel(component);
   const primaryTextWidth = Math.max(0, estimateBadgeLabelWidth(primaryLabel) - SECONDARY_BOX_CHROME);
-  const primaryWidth = PRIMARY_ICON_SLOT + PRIMARY_LABEL_GAP + primaryTextWidth;
+  // Reserved whenever the resource has a page, whether or not the host can
+  // open one: the layout must not depend on a callback.
+  const openButtonWidth = externalResourceView(component)?.links.length
+    ? PRIMARY_LABEL_GAP + PRIMARY_OPEN_BUTTON_SIZE
+    : 0;
+  const primaryWidth = PRIMARY_ICON_SLOT + PRIMARY_LABEL_GAP + primaryTextWidth + openButtonWidth;
   const secondaryLabels = [
     storageBadgeLabel(component),
     rightBadgeLabel(component),

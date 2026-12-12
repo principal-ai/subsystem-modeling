@@ -20,9 +20,15 @@ export function TechMark({
   brand,
   size = 14,
   showTitle = true,
+  color,
 }: {
-  brand: Pick<TechBrand, 'name' | 'source' | 'svg'>;
+  brand: Pick<TechBrand, 'name' | 'source' | 'svg' | 'monochrome'>;
   size?: number;
+  /**
+   * Text colour of the surface, for a monochrome mark. Ignored by full-colour
+   * marks, which carry their own fills.
+   */
+  color?: string;
   /** Render the attribution tooltip. Off inside rows that already explain themselves. */
   showTitle?: boolean;
 }) {
@@ -30,7 +36,13 @@ export function TechMark({
     <span
       {...(showTitle ? { title: `${brand.name} — ${brand.source}` } : {})}
       aria-label={brand.name}
-      style={{ display: 'inline-flex', width: size, height: size, flexShrink: 0 }}
+      style={{
+        display: 'inline-flex',
+        width: size,
+        height: size,
+        flexShrink: 0,
+        ...(brand.monochrome && color ? { color } : {}),
+      }}
       // The SVG is a static, vendored string — never user input.
       dangerouslySetInnerHTML={{ __html: brand.svg }}
     />

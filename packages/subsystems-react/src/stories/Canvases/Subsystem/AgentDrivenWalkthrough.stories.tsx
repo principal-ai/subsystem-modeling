@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import "@xyflow/react/dist/style.css";
 import type { Meta, StoryObj } from "@storybook/react";
 import {
@@ -12,6 +18,7 @@ import {
 } from "../../../subsystem/SubsystemComponentGraph";
 import {
   HOST_PROPOSAL_COLOR,
+  trailStepGraphEdgeId,
   type SubsystemComponent,
   type SubsystemTrail,
   type SubsystemTrailStep,
@@ -65,7 +72,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const PURL = "pkg:github/acme/booking-web";
+const PAY_PURL = "pkg:github/acme/payments";
 const stepPurl = (file: string) => `${PURL}#${file}`;
+const payStepPurl = (file: string) => `${PAY_PURL}#${file}`;
 
 const seedComponents: SubsystemComponent[] = [
   {
@@ -703,9 +712,694 @@ const componentDeclinedEvents = withFinalDecision(
   "RefundService would duplicate the mailer's responsibility, so I am keeping the model as is.",
 );
 
+/**
+ * Multi-proposal prototype: a proposal is context (trail-step refs that may
+ * span models) plus a delta on node-captured entities. Several proposals can
+ * share one decision boundary — a `HostChange`. The graph the user sees is a
+ * host-local synthetic model projected from the affected source trails.
+ */
+type SourceModelId = "booking" | "payments";
+type ProposalStatus = "staged" | "accepted" | "rejected";
+
+type ContextRef = {
+  modelId: SourceModelId;
+  trailId: string;
+  /** Stable claim fingerprint; survives reordering of the source trail. */
+  stepKey: string;
+  label: string;
+};
+
+type HostProposalDelta =
+  | {
+      kind: "trail-replace";
+      beforeTrailId: string;
+      afterTrail: SubsystemTrail;
+    }
+  | {
+      kind: "component-add";
+      component: SubsystemComponent;
+      trail: SubsystemTrail;
+    }
+  | { kind: "component-remove"; componentAlias: string };
+
+type HostProposal = {
+  id: string;
+  name: string;
+  context: ContextRef[];
+  delta: HostProposalDelta;
+  rationale: string;
+  status: ProposalStatus;
+};
+
+type HostChange = {
+  id: string;
+  name: string;
+  rationale: string;
+  proposals: HostProposal[];
+  status: ProposalStatus;
+};
+
+type SourceModel = {
+  id: SourceModelId;
+  name: string;
+  purl: string;
+  components: SubsystemComponent[];
+  trails: SubsystemTrail[];
+};
+
+type MultiDriveEvent =
+  | Extract<
+      DriveEvent,
+      {
+        kind:
+          | "prompt"
+          | "open-model"
+          | "agent"
+          | "agent-working"
+          | "agent-decision";
+      }
+    >
+  | {
+      kind: "open-proposal-context";
+      id: string;
+      tool: string;
+      text: string;
+      change: HostChange;
+    }
+  | {
+      kind: "activate-proposal";
+      id: string;
+      tool: string;
+      text: string;
+      proposalId: string;
+    }
+  | {
+      kind: "open-source-model";
+      id: string;
+      tool: string;
+      text: string;
+      sourceModelId: SourceModelId;
+      sourceTrailId: string;
+    }
+  | {
+      kind: "return-to-proposal";
+      id: string;
+      tool: string;
+      text: string;
+    };
+
+const sourceModels: Record<SourceModelId, SourceModel> = {
+  booking: {
+    id: "booking",
+    name: "Booking web",
+    purl: PURL,
+    components: seedComponents,
+    trails: seedTrails,
+  },
+  payments: {
+    id: "payments",
+    name: "Payments service",
+    purl: PAY_PURL,
+    components: [
+      {
+        alias: "pay-api",
+        name: "RefundApi",
+        construct: "function",
+        file: "src/refund/refundApi.ts",
+        purl: PAY_PURL,
+        symbol: "RefundApi",
+        purpose: "starts a refund",
+        process: "payments/service",
+      },
+      {
+        alias: "pay-gateway",
+        name: "PaymentGateway",
+        construct: "external",
+        file: "src/gateway/paymentGateway.ts",
+        purl: PAY_PURL,
+        symbol: "PaymentGateway",
+        purpose: "reverses a charge",
+        role: "service",
+      },
+      {
+        alias: "pay-ledger",
+        name: "RefundLedger",
+        construct: "class",
+        file: "src/ledger/refundLedger.ts",
+        purl: PAY_PURL,
+        symbol: "RefundLedger",
+        purpose: "records reversals",
+        process: "payments/service",
+      },
+    ],
+    trails: [
+      {
+        id: "pt-refund",
+        title: "Issue refund",
+        steps: [
+          {
+            from: "pay-api",
+            to: "pay-gateway",
+            mechanism: "calls",
+            file: "src/refund/refundApi.ts",
+            span: { startLine: 18, endLine: 18, contentHash: "fixture" },
+            purl: payStepPurl("src/refund/refundApi.ts"),
+            symbol: "RefundApi.refund",
+            annotation:
+              "The refund API asks the gateway to reverse the charge.",
+          },
+          {
+            from: "pay-gateway",
+            to: "pay-ledger",
+            mechanism: "writes",
+            file: "src/gateway/paymentGateway.ts",
+            span: { startLine: 24, endLine: 24, contentHash: "fixture" },
+            purl: payStepPurl("src/gateway/paymentGateway.ts"),
+            symbol: "PaymentGateway.reverse",
+            annotation:
+              "The gateway records the reversal in the refund ledger.",
+          },
+        ],
+      },
+      {
+        id: "pt-settlement",
+        title: "Settle a reversal",
+        steps: [
+          {
+            from: "pay-ledger",
+            to: "pay-api",
+            mechanism: "produces",
+            file: "src/ledger/refundLedger.ts",
+            span: { startLine: 31, endLine: 31, contentHash: "fixture" },
+            purl: payStepPurl("src/ledger/refundLedger.ts"),
+            symbol: "RefundLedger.settled",
+            annotation: "The ledger reports settlement back to the refund API.",
+          },
+        ],
+      },
+    ],
+  },
+};
+
+const allSourceComponents = Object.values(sourceModels).flatMap(
+  (model) => model.components,
+);
+
+function findComponentByAlias(alias: string): SubsystemComponent | undefined {
+  return allSourceComponents.find((component) => component.alias === alias);
+}
+
+function contextRefFromSource(
+  modelId: SourceModelId,
+  trailId: string,
+  stepIndex: number,
+  label: string,
+): ContextRef {
+  const step = sourceModels[modelId].trails.find(
+    (trail) => trail.id === trailId,
+  )?.steps[stepIndex];
+  if (!step) {
+    throw new Error(`Missing source step: ${modelId}/${trailId}/${stepIndex}`);
+  }
+  return { modelId, trailId, stepKey: stepClaimKey(step), label };
+}
+
+const proposedCancelRefundTrail: SubsystemTrail = {
+  id: "wt-cancel-refund",
+  title: "Cancel with a refund intent",
+  steps: [
+    {
+      from: "ui",
+      to: "api",
+      mechanism: "calls",
+      file: "src/ui/BookingPage.tsx",
+      span: { startLine: 61, endLine: 61, contentHash: "proposed" },
+      purl: stepPurl("src/ui/BookingPage.tsx"),
+      symbol: "BookingPage.cancel",
+      annotation: "Cancel still sends the booking id to the API.",
+    },
+    {
+      from: "api",
+      to: "pay-gateway",
+      mechanism: "produces",
+      file: "src/api/checkout.ts",
+      span: { startLine: 34, endLine: 34, contentHash: "proposed" },
+      purl: stepPurl("src/api/checkout.ts"),
+      symbol: "checkoutApi.refundIntent",
+      annotation: "Cancel emits a refund intent to the payments gateway.",
+    },
+    {
+      from: "pay-gateway",
+      to: "store",
+      mechanism: "writes",
+      file: "src/gateway/paymentGateway.ts",
+      span: { startLine: 25, endLine: 25, contentHash: "proposed" },
+      purl: payStepPurl("src/gateway/paymentGateway.ts"),
+      symbol: "PaymentGateway.recordRefund",
+      annotation: "The gateway records the reversal against the booking.",
+    },
+  ],
+};
+
+const proposedAuditComponent: SubsystemComponent = {
+  alias: "pay-audit",
+  name: "RefundAudit",
+  construct: "class",
+  file: "src/audit/refundAudit.ts",
+  purl: PAY_PURL,
+  symbol: "RefundAudit",
+  purpose: "records refund decisions",
+  process: "payments/service",
+};
+
+const proposedAuditTrail: SubsystemTrail = {
+  id: "pt-refund-audit",
+  title: "Record a refund decision",
+  steps: [
+    {
+      from: "pay-api",
+      to: "pay-audit",
+      mechanism: "writes",
+      file: "src/refund/refundApi.ts",
+      span: { startLine: 27, endLine: 27, contentHash: "proposed" },
+      purl: payStepPurl("src/refund/refundApi.ts"),
+      symbol: "RefundApi.audit",
+      annotation: "The refund API records why the reversal was requested.",
+    },
+    {
+      from: "pay-audit",
+      to: "ui",
+      mechanism: "feeds",
+      file: "src/audit/refundAudit.ts",
+      span: { startLine: 12, endLine: 12, contentHash: "proposed" },
+      purl: payStepPurl("src/audit/refundAudit.ts"),
+      symbol: "RefundAudit.status",
+      annotation: "The audit decision returns to the booking page.",
+    },
+  ],
+};
+
+const refundHandlingChange: HostChange = {
+  id: "chg-refund-handling",
+  name: "Add refund handling",
+  rationale:
+    "Three context-specific proposals share one accept/reject decision.",
+  status: "staged",
+  proposals: [
+    {
+      id: "p-cancel-trail",
+      name: "Replace cancel trail",
+      context: [
+        contextRefFromSource(
+          "booking",
+          "wt-cancel",
+          1,
+          "Cancel stops at the store",
+        ),
+        contextRefFromSource(
+          "payments",
+          "pt-refund",
+          0,
+          "Payments already reverses charges",
+        ),
+      ],
+      delta: {
+        kind: "trail-replace",
+        beforeTrailId: "wt-cancel",
+        afterTrail: proposedCancelRefundTrail,
+      },
+      rationale:
+        "One context covers the missing refund hop and the payments path that already knows how to reverse it.",
+      status: "staged",
+    },
+    {
+      id: "p-refund-audit",
+      name: "Add RefundAudit",
+      context: [
+        contextRefFromSource(
+          "payments",
+          "pt-refund",
+          1,
+          "The ledger has no audit owner",
+        ),
+        contextRefFromSource(
+          "booking",
+          "wt-cancel",
+          1,
+          "Cancel needs a recorded reason",
+        ),
+      ],
+      delta: {
+        kind: "component-add",
+        component: proposedAuditComponent,
+        trail: proposedAuditTrail,
+      },
+      rationale:
+        "The refund decision needs its own owner in the payments model, with a status seam back to booking.",
+      status: "staged",
+    },
+    {
+      id: "p-retire-mailer",
+      name: "Retire confirmation mailer",
+      context: [
+        contextRefFromSource(
+          "booking",
+          "wt-book",
+          2,
+          "Mailer is the final confirmation hop",
+        ),
+        contextRefFromSource(
+          "payments",
+          "pt-settlement",
+          0,
+          "Settlement no longer needs it",
+        ),
+      ],
+      delta: { kind: "component-remove", componentAlias: "mailer" },
+      rationale:
+        "Refund status now travels through the audit seam, so the old confirmation mailer can be retired.",
+      status: "staged",
+    },
+  ],
+};
+
+const multiProposalEvents: MultiDriveEvent[] = [
+  {
+    kind: "prompt",
+    id: "mp-prompt",
+    text: "Show refund handling across booking and payments, then propose a change.",
+  },
+  {
+    kind: "agent",
+    id: "mp-agent-1",
+    text: "I will project the affected trails from both models into one synthetic view, then walk the proposals in that view.",
+  },
+  {
+    kind: "open-model",
+    id: "mp-open-model",
+    tool: "open_subsystem_model",
+    text: "Open the synthetic proposal context so the change has somewhere to land.",
+  },
+  {
+    kind: "agent-working",
+    id: "mp-agent-2",
+    text: "The affected trails come from two models. I am projecting them into one context view before I stage anything.",
+    workingOn: "projecting affected trails from Booking and Payments",
+  },
+  {
+    kind: "open-proposal-context",
+    id: "mp-open-proposal-context",
+    tool: "open_proposal_context",
+    text: "Open one change containing three proposals with their own trail contexts.",
+    change: refundHandlingChange,
+  },
+  {
+    kind: "agent-working",
+    id: "mp-agent-3",
+    text: "The first proposal replaces the cancel trail. Its context includes the booking gap and the payments refund path.",
+    workingOn: "reviewing the cancel-trail replacement",
+  },
+  {
+    kind: "activate-proposal",
+    id: "mp-focus-audit",
+    tool: "focus_proposal_context",
+    text: "Switch the header to the RefundAudit proposal.",
+    proposalId: "p-refund-audit",
+  },
+  {
+    kind: "agent-working",
+    id: "mp-agent-4",
+    text: "The audit proposal needs the payments trail in its own model. I am opening that source explicitly, not as a focus side effect.",
+    workingOn: "checking the Payments refund trail in its own model",
+  },
+  {
+    kind: "open-source-model",
+    id: "mp-open-source",
+    tool: "open_source_model",
+    text: "Open the Payments model for additional context on the ledger step.",
+    sourceModelId: "payments",
+    sourceTrailId: "pt-refund",
+  },
+  {
+    kind: "return-to-proposal",
+    id: "mp-return",
+    tool: "return_to_proposal_view",
+    text: "Return to the synthetic change view.",
+  },
+  {
+    kind: "agent-working",
+    id: "mp-agent-5",
+    text: "The mailer retirement is the third proposal. It belongs in the same change, so it will share the same decision.",
+    workingOn: "reviewing the mailer retirement",
+  },
+  {
+    kind: "activate-proposal",
+    id: "mp-focus-mailer",
+    tool: "focus_proposal_context",
+    text: "Switch the header to the mailer retirement proposal.",
+    proposalId: "p-retire-mailer",
+  },
+  {
+    kind: "agent-decision",
+    id: "mp-decision",
+    text: "These three proposals answer one change request, so I am accepting them together.",
+    decision: "accepted",
+  },
+];
+
+const multiProposalDeclinedEvents = multiProposalEvents.map((event) =>
+  event.kind === "agent-decision"
+    ? {
+        ...event,
+        decision: "rejected" as const,
+        text: "The cancel path still needs its store write, so I am declining all three proposals together.",
+      }
+    : event,
+);
+
+function buildSyntheticModel(
+  change: HostChange,
+  activeProposal: HostProposal | undefined,
+  accepted: boolean,
+) {
+  const components = new Map<string, SubsystemComponent>();
+  const trails = new Map<string, SubsystemTrail>();
+  const removedComponentAliases = new Set<string>();
+  // Accepted changes keep their original steps as layout-only ghosts. The
+  // sidebar still renders only the live trails; the graph frames the ghosts
+  // with dim dashed `was …` edges beside the applied change.
+  const stepHistory: SubsystemTrailStepHistory[] = [];
+
+  const addSourceTrail = (ref: ContextRef) => {
+    const source = sourceModels[ref.modelId];
+    const trail = source.trails.find(
+      (candidate) => candidate.id === ref.trailId,
+    );
+    if (!trail) return;
+    trails.set(trail.id, {
+      ...trail,
+      title: `${trail.title} · ${source.name}`,
+    });
+    for (const step of trail.steps) {
+      for (const alias of [step.from, step.to]) {
+        const component = source.components.find(
+          (candidate) => candidate.alias === alias,
+        );
+        if (component) components.set(alias, component);
+      }
+    }
+  };
+
+  // The synthetic model always carries the union of context trails. Switching
+  // proposals changes focus and chrome, not the underlying projection.
+  change.proposals.forEach((proposal) =>
+    proposal.context.forEach(addSourceTrail),
+  );
+
+  for (const proposal of change.proposals) {
+    const applyDelta = accepted || proposal.id === activeProposal?.id;
+    if (!applyDelta) continue;
+
+    if (proposal.delta.kind === "trail-replace") {
+      if (accepted) {
+        const before = trails.get(proposal.delta.beforeTrailId);
+        const liveEdgeIds = new Set(
+          proposal.delta.afterTrail.steps.map(trailStepGraphEdgeId),
+        );
+        for (const [stepIndex, step] of (before?.steps ?? []).entries()) {
+          // An unchanged step is already live in the replacement; ghosting it
+          // would dim the applied edge. Only changed steps become `was` edges.
+          if (liveEdgeIds.has(trailStepGraphEdgeId(step))) continue;
+          stepHistory.push({
+            trailId: proposal.delta.afterTrail.id,
+            stepIndex,
+            previous: step,
+            kind: "changed",
+          });
+        }
+        trails.delete(proposal.delta.beforeTrailId);
+      }
+      trails.set(proposal.delta.afterTrail.id, proposal.delta.afterTrail);
+      for (const step of proposal.delta.afterTrail.steps) {
+        for (const alias of [step.from, step.to]) {
+          const component = findComponentByAlias(alias);
+          if (component) components.set(alias, component);
+        }
+      }
+    } else if (proposal.delta.kind === "component-add") {
+      components.set(proposal.delta.component.alias, proposal.delta.component);
+      trails.set(proposal.delta.trail.id, proposal.delta.trail);
+      for (const step of proposal.delta.trail.steps) {
+        for (const alias of [step.from, step.to]) {
+          const component =
+            alias === proposal.delta.component.alias
+              ? proposal.delta.component
+              : findComponentByAlias(alias);
+          if (component) components.set(alias, component);
+        }
+      }
+    } else if (accepted) {
+      removedComponentAliases.add(proposal.delta.componentAlias);
+      for (const [trailId, trail] of trails) {
+        const keptSteps: SubsystemTrailStep[] = [];
+        trail.steps.forEach((step, stepIndex) => {
+          if (
+            step.from === proposal.delta.componentAlias ||
+            step.to === proposal.delta.componentAlias
+          ) {
+            stepHistory.push({
+              trailId,
+              stepIndex: Math.min(stepIndex, keptSteps.length),
+              previous: step,
+              kind: "removed",
+            });
+          } else {
+            keptSteps.push(step);
+          }
+        });
+        trails.set(trailId, { ...trail, steps: keptSteps });
+      }
+    }
+  }
+
+  return {
+    components: [...components.values()],
+    trails: [...trails.values()],
+    removedComponentAliases,
+    stepHistory,
+  };
+}
+
+function proposalWorkingAliases(proposal: HostProposal | undefined) {
+  const aliases = new Set<string>();
+  if (!proposal) return aliases;
+  for (const ref of proposal.context) {
+    const source = sourceModels[ref.modelId];
+    const trail = source.trails.find(
+      (candidate) => candidate.id === ref.trailId,
+    );
+    const step = trail?.steps.find(
+      (candidate) => stepClaimKey(candidate) === ref.stepKey,
+    );
+    if (step) {
+      aliases.add(step.from);
+      aliases.add(step.to);
+    }
+  }
+  if (proposal.delta.kind === "trail-replace") {
+    proposal.delta.afterTrail.steps.forEach((step) => {
+      aliases.add(step.from);
+      aliases.add(step.to);
+    });
+  } else if (proposal.delta.kind === "component-add") {
+    aliases.add(proposal.delta.component.alias);
+  } else {
+    aliases.add(proposal.delta.componentAlias);
+  }
+  return aliases;
+}
+
+function proposalFocus(
+  proposal: HostProposal | undefined,
+  trails: readonly SubsystemTrail[],
+  accepted: boolean,
+  stepHistory: readonly SubsystemTrailStepHistory[],
+) {
+  if (!proposal) return undefined;
+  // After the decision, frame the applied change and its retained ghosts —
+  // not a surviving piece of the original context that happens to resolve.
+  if (accepted) {
+    if (proposal.delta.kind === "trail-replace") {
+      return {
+        trailId: proposal.delta.afterTrail.id,
+        stepIndex: 1,
+        showFile: false,
+      };
+    }
+    if (proposal.delta.kind === "component-add") {
+      return {
+        trailId: proposal.delta.trail.id,
+        stepIndex: 0,
+        showFile: false,
+      };
+    }
+    const removed = stepHistory.find(
+      (link) =>
+        (link.previous.from === proposal.delta.componentAlias ||
+          link.previous.to === proposal.delta.componentAlias) &&
+        trails.some((trail) => trail.id === link.trailId),
+    );
+    if (removed) {
+      return {
+        trailId: removed.trailId,
+        // Frame the last live step beside its ghost; the ghost itself joins
+        // the camera bounds through the graph's linked-edge history.
+        stepIndex: Math.max(0, removed.stepIndex - 1),
+        showFile: false,
+      };
+    }
+  }
+  for (const ref of proposal.context) {
+    const sourceTrail = sourceModels[ref.modelId].trails.find(
+      (candidate) => candidate.id === ref.trailId,
+    );
+    const stepIndex = sourceTrail?.steps.findIndex(
+      (candidate) => stepClaimKey(candidate) === ref.stepKey,
+    );
+    const projectedTrail = trails.find((trail) => trail.id === ref.trailId);
+    if (
+      stepIndex != null &&
+      stepIndex >= 0 &&
+      projectedTrail &&
+      stepIndex < projectedTrail.steps.length
+    ) {
+      return {
+        trailId: ref.trailId,
+        stepIndex,
+        showFile: false,
+      };
+    }
+  }
+  if (proposal.delta.kind === "trail-replace") {
+    return {
+      trailId: proposal.delta.afterTrail.id,
+      stepIndex: 0,
+      showFile: false,
+    };
+  }
+  if (proposal.delta.kind === "component-add") {
+    return {
+      trailId: proposal.delta.trail.id,
+      stepIndex: 0,
+      showFile: false,
+    };
+  }
+  return undefined;
+}
+
 // `Animate opening` replays through the open call so the artifact appears
 // immediately, then lets the rest of the stream continue behind it.
-function openingEventCountFor(events: DriveEvent[]) {
+function openingEventCountFor(events: readonly { kind: string }[]) {
   const index = events.findIndex((event) => event.kind === "open-model");
   return index < 0 ? 0 : index + 1;
 }
@@ -1067,7 +1761,58 @@ function usePrototypeTheme() {
 // Slow enough to read each tool call and watch the camera settle between steps.
 const AUTOPLAY_INTERVAL_MS = 1800;
 
-function ToolRow({ event }: { event: DriveEvent }) {
+const prototypeAnimationStyles = `
+  @keyframes agent-working-star {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
+  }
+  /* Only the sparkle arms twinkle; the wand, icon, and status dot stay put. */
+  .agent-working-icon path:nth-of-type(n+3) {
+    animation: agent-working-star 1.6s ease-in-out infinite;
+  }
+  .agent-working-icon path:nth-of-type(3),
+  .agent-working-icon path:nth-of-type(6) {
+    animation-delay: 0s;
+  }
+  .agent-working-icon path:nth-of-type(4),
+  .agent-working-icon path:nth-of-type(7) {
+    animation-delay: -0.55s;
+  }
+  .agent-working-icon path:nth-of-type(5),
+  .agent-working-icon path:nth-of-type(8) {
+    animation-delay: -1.1s;
+  }
+  @keyframes agent-model-opening-in {
+    from {
+      opacity: 0;
+      transform: translateY(22px) scale(0.985);
+      filter: blur(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+  }
+  .agent-model-opening {
+    animation: agent-model-opening-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 50% 35%;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .agent-working-dot,
+    .agent-working-icon,
+    .agent-working-icon path:nth-of-type(n+3) {
+      animation: none !important;
+    }
+    .agent-model-opening {
+      animation: none !important;
+    }
+  }
+`;
+
+type ToolStreamEvent = DriveEvent | MultiDriveEvent;
+
+function ToolRow({ event }: { event: ToolStreamEvent }) {
   const { theme, border, muted, accent, mono, small } = usePrototypeTheme();
   const isAgentEvent =
     event.kind === "agent" ||
@@ -1094,7 +1839,18 @@ function ToolRow({ event }: { event: DriveEvent }) {
             ? `add ${event.trail.id}`
             : event.kind === "propose-component"
               ? `add ${event.component.alias} + ${event.trail.id}`
-              : `change ${event.trailId} step ${event.stepIndex + 1}`;
+              : event.kind === "propose-step" ||
+                  event.kind === "propose-component-removal"
+                ? `change ${event.kind === "propose-step" ? event.trailId : event.componentAlias}${event.kind === "propose-step" ? ` step ${event.stepIndex + 1}` : ""}`
+                : event.kind === "open-proposal-context"
+                  ? `${event.change.proposals.length} proposals · ${event.change.name}`
+                  : event.kind === "activate-proposal"
+                    ? `focus ${event.proposalId}`
+                    : event.kind === "open-source-model"
+                      ? `${event.sourceModelId} · ${event.sourceTrailId}`
+                      : event.kind === "return-to-proposal"
+                        ? "return to proposal view"
+                        : event.text;
 
   return (
     <div
@@ -1744,54 +2500,7 @@ function Prototype({
         background: theme.colors.background,
       }}
     >
-      <style>{`
-        @keyframes agent-working-star {
-          0%, 100% { opacity: 0.45; }
-          50% { opacity: 1; }
-        }
-        /* Only the sparkle arms twinkle; the wand, icon, and status dot stay put. */
-        .agent-working-icon path:nth-of-type(n+3) {
-          animation: agent-working-star 1.6s ease-in-out infinite;
-        }
-        .agent-working-icon path:nth-of-type(3),
-        .agent-working-icon path:nth-of-type(6) {
-          animation-delay: 0s;
-        }
-        .agent-working-icon path:nth-of-type(4),
-        .agent-working-icon path:nth-of-type(7) {
-          animation-delay: -0.55s;
-        }
-        .agent-working-icon path:nth-of-type(5),
-        .agent-working-icon path:nth-of-type(8) {
-          animation-delay: -1.1s;
-        }
-        @keyframes agent-model-opening-in {
-          from {
-            opacity: 0;
-            transform: translateY(22px) scale(0.985);
-            filter: blur(4px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-            filter: blur(0);
-          }
-        }
-        .agent-model-opening {
-          animation: agent-model-opening-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
-          transform-origin: 50% 35%;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .agent-working-dot,
-          .agent-working-icon,
-          .agent-working-icon path:nth-of-type(n+3) {
-            animation: none !important;
-          }
-          .agent-model-opening {
-            animation: none !important;
-          }
-        }
-      `}</style>
+      <style>{prototypeAnimationStyles}</style>
       {state.modelOpen ? (
         <div
           key={openingKey}
@@ -1856,6 +2565,766 @@ function Prototype({
                   ? undefined
                   : "**Prototype boundary:** this is Storybook-only. The same tool-call shapes can later be emitted by the MCP bridge; the portable model document is untouched."
               }
+            />
+          </div>
+        </div>
+      ) : (
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            background: theme.colors.background,
+          }}
+        />
+      )}
+
+      <aside
+        style={{
+          width: 390,
+          flexShrink: 0,
+          display: "flex",
+          flexDirection: "column",
+          borderLeft: `1px solid ${border}`,
+          background: theme.colors.background,
+          overflow: "hidden",
+        }}
+      >
+        <header
+          style={{
+            padding: "14px 16px 10px",
+            borderBottom: `1px solid ${border}`,
+          }}
+        >
+          <div
+            style={{
+              fontFamily: mono,
+              fontSize: body,
+              color: theme.colors.text,
+            }}
+          >
+            Agent tool stream
+          </div>
+          <p
+            style={{
+              margin: "6px 0 0",
+              fontSize: small,
+              lineHeight: 1.5,
+              color: muted,
+            }}
+          >
+            Step through the fake calls or play them like a live session.
+          </p>
+          <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+            <button
+              type="button"
+              onClick={step}
+              disabled={cursor >= events.length}
+              style={{
+                padding: "4px 10px",
+                borderRadius: 4,
+                border: `1px solid ${border}`,
+                background:
+                  theme.colors.backgroundSecondary ?? theme.colors.background,
+                color: theme.colors.text,
+                fontFamily: mono,
+                fontSize: small,
+                cursor: cursor >= events.length ? "default" : "pointer",
+                opacity: cursor >= events.length ? 0.5 : 1,
+              }}
+            >
+              Next tool call
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlaying((prev) => !prev)}
+              disabled={cursor >= events.length && !playing}
+              style={{
+                padding: "4px 10px",
+                borderRadius: 4,
+                border: `1px solid ${accent}`,
+                background: `${accent}18`,
+                color: accent,
+                fontFamily: mono,
+                fontSize: small,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              {playing ? "Pause" : "Play"}
+            </button>
+            <button
+              type="button"
+              onClick={reset}
+              style={{
+                padding: "4px 10px",
+                borderRadius: 4,
+                border: `1px solid ${border}`,
+                background: "transparent",
+                color: muted,
+                fontFamily: mono,
+                fontSize: small,
+                cursor: "pointer",
+              }}
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={animateOpening}
+              style={{
+                padding: "4px 10px",
+                borderRadius: 4,
+                border: `1px solid ${border}`,
+                background: "transparent",
+                color: muted,
+                fontFamily: mono,
+                fontSize: small,
+                cursor: "pointer",
+              }}
+            >
+              Animate opening
+            </button>
+          </div>
+          <div style={{ marginTop: 8, fontSize: small, color: muted }}>
+            {cursor} / {events.length} calls replayed
+          </div>
+        </header>
+
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflow: "auto",
+            padding: "12px 16px",
+            display: "grid",
+            gap: 8,
+            alignContent: "start",
+          }}
+        >
+          {events.slice(0, cursor).map((event) => (
+            <ToolRow key={event.id} event={event} />
+          ))}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+type MultiDriveState = {
+  modelOpen: boolean;
+  change: HostChange | null;
+  activeProposalId: string | null;
+  view: "proposal" | "source";
+  sourceModelId: SourceModelId | null;
+  sourceTrailId: string | null;
+  agentWorkingOn: string | null;
+  decision: "accepted" | "rejected" | null;
+};
+
+const initialMultiState = (): MultiDriveState => ({
+  modelOpen: false,
+  change: null,
+  activeProposalId: null,
+  view: "proposal",
+  sourceModelId: null,
+  sourceTrailId: null,
+  agentWorkingOn: null,
+  decision: null,
+});
+
+function applyMultiEvent(
+  event: MultiDriveEvent,
+  state: MultiDriveState,
+): MultiDriveState {
+  switch (event.kind) {
+    case "open-model":
+      return { ...state, modelOpen: true };
+    case "agent":
+      return { ...state, agentWorkingOn: null };
+    case "agent-working":
+      return { ...state, agentWorkingOn: event.workingOn };
+    case "agent-decision":
+      return {
+        ...state,
+        decision: event.decision,
+        agentWorkingOn: null,
+        change: state.change
+          ? {
+              ...state.change,
+              status: event.decision,
+              proposals: state.change.proposals.map((proposal) => ({
+                ...proposal,
+                status: event.decision,
+              })),
+            }
+          : state.change,
+      };
+    case "open-proposal-context":
+      return {
+        ...state,
+        change: event.change,
+        activeProposalId: event.change.proposals[0]?.id ?? null,
+        view: "proposal",
+        sourceModelId: null,
+        sourceTrailId: null,
+      };
+    case "activate-proposal":
+      return {
+        ...state,
+        activeProposalId: event.proposalId,
+        view: "proposal",
+        sourceModelId: null,
+        sourceTrailId: null,
+      };
+    case "open-source-model":
+      return {
+        ...state,
+        view: "source",
+        sourceModelId: event.sourceModelId,
+        sourceTrailId: event.sourceTrailId,
+        agentWorkingOn: null,
+      };
+    case "return-to-proposal":
+      return {
+        ...state,
+        view: "proposal",
+        sourceModelId: null,
+        sourceTrailId: null,
+      };
+    default:
+      return state;
+  }
+}
+
+function MultiProposalPrototype({
+  events,
+  title,
+  persistKey,
+  description,
+}: {
+  events: MultiDriveEvent[];
+  title: string;
+  persistKey: string;
+  description: string;
+}) {
+  const { theme, border, muted, accent, proposal, mono, small, body } =
+    usePrototypeTheme();
+  const openingEventCount = useMemo(
+    () => openingEventCountFor(events),
+    [events],
+  );
+  const [state, setState] = useState<MultiDriveState>(initialMultiState);
+  const [cursor, setCursor] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [openingKey, setOpeningKey] = useState(0);
+  const [proposalMenuOpen, setProposalMenuOpen] = useState(false);
+  const proposalMenuRef = useRef<HTMLDivElement>(null);
+
+  const applyDriveEvent = useCallback((event: MultiDriveEvent) => {
+    setState((prev) => applyMultiEvent(event, prev));
+    if (event.kind === "open-model") {
+      setOpeningKey((prev) => prev + 1);
+    }
+  }, []);
+
+  // Agent-driven proposal switches and source-model drill-outs close the menu.
+  useEffect(() => {
+    setProposalMenuOpen(false);
+  }, [state.activeProposalId, state.view]);
+
+  useEffect(() => {
+    if (!proposalMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!proposalMenuRef.current?.contains(event.target as Node)) {
+        setProposalMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setProposalMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [proposalMenuOpen]);
+
+  useEffect(() => {
+    if (!playing) return;
+    if (cursor >= events.length) {
+      setPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      applyDriveEvent(events[cursor]!);
+      setCursor((prev) => prev + 1);
+    }, AUTOPLAY_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [cursor, playing, events, applyDriveEvent]);
+
+  const reset = useCallback(() => {
+    setState(initialMultiState());
+    setCursor(0);
+    setPlaying(false);
+  }, []);
+
+  const animateOpening = useCallback(() => {
+    setState(initialMultiState());
+    events.slice(0, openingEventCount).forEach(applyDriveEvent);
+    setCursor(openingEventCount);
+    setPlaying(true);
+  }, [applyDriveEvent, events, openingEventCount]);
+
+  const step = useCallback(() => {
+    if (cursor >= events.length) return;
+    applyDriveEvent(events[cursor]!);
+    setCursor((prev) => prev + 1);
+  }, [cursor, events, applyDriveEvent]);
+
+  const change = state.change;
+  const activeProposal = change?.proposals.find(
+    (candidate) => candidate.id === state.activeProposalId,
+  );
+  const activeIndex = change?.proposals.findIndex(
+    (candidate) => candidate.id === state.activeProposalId,
+  );
+  const synthetic = useMemo(
+    () =>
+      change
+        ? buildSyntheticModel(
+            change,
+            activeProposal,
+            state.decision === "accepted",
+          )
+        : {
+            components: [],
+            trails: [],
+            removedComponentAliases: new Set<string>(),
+            stepHistory: [] as SubsystemTrailStepHistory[],
+          },
+    [change, activeProposal, state.decision],
+  );
+
+  const sourceModel = state.sourceModelId
+    ? sourceModels[state.sourceModelId]
+    : undefined;
+  const sourceTrail = sourceModel?.trails.find(
+    (trail) => trail.id === state.sourceTrailId,
+  );
+  const activeSourceRef = activeProposal?.context.find(
+    (ref) =>
+      ref.modelId === state.sourceModelId &&
+      ref.trailId === state.sourceTrailId,
+  );
+  const sourceStepIndex = sourceTrail?.steps.findIndex(
+    (candidate) => stepClaimKey(candidate) === activeSourceRef?.stepKey,
+  );
+
+  const graphComponents =
+    state.view === "source" && sourceModel
+      ? sourceModel.components
+      : synthetic.components;
+  const graphTrails =
+    state.view === "source" && sourceTrail ? [sourceTrail] : synthetic.trails;
+
+  const focusedTrailStep =
+    state.view === "source" && sourceTrail
+      ? {
+          trailId: sourceTrail.id,
+          stepIndex:
+            sourceStepIndex && sourceStepIndex >= 0 ? sourceStepIndex : 0,
+          showFile: false,
+        }
+      : proposalFocus(
+          activeProposal,
+          synthetic.trails,
+          state.decision === "accepted",
+          synthetic.stepHistory,
+        );
+
+  const workingAliases = useMemo(() => {
+    if (!state.agentWorkingOn) return undefined;
+    if (state.view === "source" && focusedTrailStep?.stepIndex != null) {
+      const step = sourceTrail?.steps[focusedTrailStep.stepIndex];
+      if (step) return new Set([step.from, step.to]);
+    }
+    const aliases = proposalWorkingAliases(activeProposal);
+    return aliases.size ? aliases : undefined;
+  }, [
+    state.agentWorkingOn,
+    state.view,
+    focusedTrailStep,
+    sourceTrail,
+    activeProposal,
+  ]);
+
+  const proposalChromeActive = state.view === "proposal" && !state.decision;
+  const proposedTrailIds =
+    proposalChromeActive && activeProposal?.delta.kind === "trail-replace"
+      ? new Set([activeProposal.delta.afterTrail.id])
+      : proposalChromeActive && activeProposal?.delta.kind === "component-add"
+        ? new Set([activeProposal.delta.trail.id])
+        : undefined;
+  const proposedComponentAliases =
+    proposalChromeActive && activeProposal?.delta.kind === "component-add"
+      ? new Set([activeProposal.delta.component.alias])
+      : undefined;
+
+  const selectProposal = useCallback((proposalId: string) => {
+    setState((prev) => {
+      if (
+        prev.view !== "proposal" ||
+        !prev.change?.proposals.some((candidate) => candidate.id === proposalId)
+      ) {
+        return prev;
+      }
+      return { ...prev, activeProposalId: proposalId, agentWorkingOn: null };
+    });
+    setProposalMenuOpen(false);
+  }, []);
+
+  const openSourceForActive = useCallback(() => {
+    setState((prev) => {
+      const ref = prev.change?.proposals.find(
+        (candidate) => candidate.id === prev.activeProposalId,
+      )?.context[0];
+      if (!ref) return prev;
+      return {
+        ...prev,
+        view: "source",
+        sourceModelId: ref.modelId,
+        sourceTrailId: ref.trailId,
+        agentWorkingOn: null,
+      };
+    });
+  }, []);
+
+  const returnToProposal = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      view: "proposal",
+      sourceModelId: null,
+      sourceTrailId: null,
+    }));
+  }, []);
+
+  const agentStatusOverlay =
+    state.agentWorkingOn || state.decision ? (
+      <div
+        aria-live="polite"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "6px 12px",
+          borderRadius: 999,
+          border: `1px solid ${state.agentWorkingOn ? accent : proposal}`,
+          background:
+            theme.colors.backgroundSecondary ?? theme.colors.background,
+          boxShadow: "0 6px 20px rgba(0,0,0,0.35)",
+          fontFamily: mono,
+          fontSize: small,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {state.agentWorkingOn ? (
+          <>
+            <span
+              className="agent-working-dot"
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                background: accent,
+                flexShrink: 0,
+              }}
+            />
+            <span style={{ color: accent, fontWeight: 600 }}>
+              AGENT WORKING ON
+            </span>
+            <span style={{ color: theme.colors.text }}>
+              {state.agentWorkingOn}
+            </span>
+          </>
+        ) : (
+          <span style={{ color: proposal, fontWeight: 600 }}>
+            {state.decision === "accepted"
+              ? "AGENT COMMITTED CHANGE"
+              : "AGENT DECLINED CHANGE"}
+          </span>
+        )}
+      </div>
+    ) : null;
+
+  const header =
+    state.view === "source" ? (
+      <header
+        style={{
+          position: "relative",
+          zIndex: 30,
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          padding: "12px 16px",
+          background: theme.colors.background,
+          borderBottom: `1px solid ${border}`,
+          fontFamily: mono,
+        }}
+      >
+        <span
+          style={{
+            fontSize: small,
+            letterSpacing: "0.08em",
+            fontWeight: 600,
+            color: proposal,
+            whiteSpace: "nowrap",
+          }}
+        >
+          SOURCE CONTEXT
+        </span>
+        <span
+          style={{
+            position: "absolute",
+            left: "50%",
+            transform: "translateX(-50%)",
+            fontSize: theme.fontSizes[2],
+            color: theme.colors.text,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {sourceModel?.name ?? title}
+        </span>
+        <button
+          type="button"
+          onClick={returnToProposal}
+          aria-label="Back to proposal"
+          style={{
+            marginLeft: "auto",
+            padding: "4px 10px",
+            borderRadius: 4,
+            border: `1px solid ${accent}`,
+            background: `${accent}18`,
+            color: accent,
+            fontFamily: mono,
+            fontSize: small,
+            fontWeight: 600,
+            cursor: "pointer",
+            whiteSpace: "nowrap",
+          }}
+        >
+          Back to proposal
+        </button>
+      </header>
+    ) : (
+      <header
+        style={{
+          position: "relative",
+          zIndex: 30,
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          padding: "12px 16px",
+          background: theme.colors.background,
+          borderBottom: `1px solid ${border}`,
+          fontFamily: mono,
+        }}
+      >
+        <span
+          style={{
+            fontSize: small,
+            letterSpacing: "0.08em",
+            fontWeight: 600,
+            color: accent,
+            whiteSpace: "nowrap",
+          }}
+        >
+          AGENT-DRIVEN · CHANGE
+        </span>
+        <div
+          ref={proposalMenuRef}
+          style={{
+            position: "absolute",
+            left: "50%",
+            transform: "translateX(-50%)",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setProposalMenuOpen((prev) => !prev)}
+            aria-label="Select proposal"
+            aria-haspopup="listbox"
+            aria-expanded={proposalMenuOpen}
+            disabled={(change?.proposals.length ?? 0) < 2}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "4px 10px",
+              borderRadius: 4,
+              border: `1px solid ${proposal}`,
+              background: `${proposal}18`,
+              color: proposal,
+              fontFamily: mono,
+              fontSize: theme.fontSizes[2],
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+              cursor:
+                (change?.proposals.length ?? 0) < 2 ? "default" : "pointer",
+            }}
+          >
+            <span style={{ color: theme.colors.text }}>
+              {activeProposal?.name ?? title}
+            </span>
+            {(change?.proposals.length ?? 0) > 1 ? (
+              <span style={{ fontSize: small, color: proposal }}>
+                {(activeIndex ?? 0) + 1} / {change?.proposals.length}
+              </span>
+            ) : null}
+            <span
+              aria-hidden="true"
+              style={{ color: proposal, fontSize: small }}
+            >
+              ▾
+            </span>
+          </button>
+          {proposalMenuOpen && change && change.proposals.length > 1 ? (
+            <div
+              role="listbox"
+              aria-label="Proposals"
+              style={{
+                position: "absolute",
+                top: "calc(100% + 6px)",
+                left: "50%",
+                transform: "translateX(-50%)",
+                zIndex: 20,
+                minWidth: 260,
+                display: "grid",
+                gap: 2,
+                padding: 4,
+                borderRadius: 6,
+                border: `1px solid ${proposal}`,
+                background:
+                  theme.colors.backgroundSecondary ?? theme.colors.background,
+                boxShadow: "0 10px 28px rgba(0,0,0,0.4)",
+              }}
+            >
+              {change.proposals.map((candidate, index) => {
+                const selected = candidate.id === state.activeProposalId;
+                return (
+                  <button
+                    key={candidate.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => selectProposal(candidate.id)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "6px 8px",
+                      borderRadius: 4,
+                      border: "none",
+                      background: selected ? `${proposal}25` : "transparent",
+                      color: selected ? proposal : theme.colors.text,
+                      fontFamily: mono,
+                      fontSize: small,
+                      textAlign: "left",
+                      whiteSpace: "nowrap",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span style={{ color: proposal, minWidth: 12 }}>
+                      {index + 1}
+                    </span>
+                    <span>{candidate.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+        {activeProposal ? (
+          <button
+            type="button"
+            onClick={openSourceForActive}
+            aria-label="Open source model"
+            style={{
+              marginLeft: "auto",
+              padding: "4px 10px",
+              borderRadius: 4,
+              border: `1px solid ${border}`,
+              background: "transparent",
+              color: muted,
+              fontFamily: mono,
+              fontSize: small,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            Open source model
+          </button>
+        ) : null}
+      </header>
+    );
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        height: "100vh",
+        background: theme.colors.background,
+      }}
+    >
+      <style>{prototypeAnimationStyles}</style>
+      {state.modelOpen ? (
+        <div
+          key={openingKey}
+          className="agent-model-opening"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          {header}
+          <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+            <SubsystemComponentGraph
+              components={graphComponents}
+              trails={graphTrails}
+              focusedTrailStep={focusedTrailStep}
+              proposedTrailIds={proposedTrailIds}
+              proposedComponentAliases={proposedComponentAliases}
+              workingComponentAliases={workingAliases}
+              removedComponentAliases={
+                state.view === "proposal"
+                  ? synthetic.removedComponentAliases
+                  : undefined
+              }
+              stepHistory={
+                state.view === "proposal" ? synthetic.stepHistory : undefined
+              }
+              canvasOverlay={agentStatusOverlay}
+              trailFocusDurationMs={600}
+              focusVerticalBiasPx={96}
+              persistKey={persistKey}
+              hideHeader
+              title={title}
+              graphTitle={
+                state.view === "source"
+                  ? "SOURCE SUBSYSTEM MODEL"
+                  : "SYNTHETIC CONTEXT MODEL"
+              }
+              showTrailTitle
+              description={
+                state.view === "source"
+                  ? "Original trail context. Focus here never opens files; use the header to return to the change."
+                  : description
+              }
+              notes="**Prototype boundary:** the synthetic graph and proposal state are host-local. The source subsystem models stay untouched."
             />
           </div>
         </div>
@@ -2074,6 +3543,28 @@ export const ComponentProposalDeclined: Story = {
       title="Agent-driven component proposal · declined"
       persistKey="agent-driven-component-proposal-declined-prototype"
       description="The agent reviews the staged component and trail, declines them, and no new box appears in the model."
+    />
+  ),
+};
+
+export const MultiProposalChange: Story = {
+  render: () => (
+    <MultiProposalPrototype
+      events={multiProposalEvents}
+      title="Refund handling · synthetic change"
+      persistKey="agent-driven-multi-proposal-change-prototype"
+      description="One change groups three proposals from Booking and Payments. Click the header name to choose a proposal from the dropdown; source models open only through explicit agent steps or the header control."
+    />
+  ),
+};
+
+export const MultiProposalChangeDeclined: Story = {
+  render: () => (
+    <MultiProposalPrototype
+      events={multiProposalDeclinedEvents}
+      title="Refund handling · declined change"
+      persistKey="agent-driven-multi-proposal-change-declined-prototype"
+      description="The same three proposals are declined as one change, so the synthetic model keeps its original source trails and components."
     />
   ),
 };

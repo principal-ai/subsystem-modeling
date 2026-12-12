@@ -81,7 +81,14 @@ export function generateDeclarationString(component: SubsystemComponent): string
         const ext = declaration?.kind === 'external' ? declaration : undefined;
         const label = ext?.label ?? name;
         const attrs = ext && Array.isArray(ext.attributes) ? ext.attributes : [];
-        const attrLines = attrs.map((a) => `  ${a.key}: ${a.value}`).join('\n');
+        // The resource it names comes first: it is what the external *is*.
+        const resource = (ext as { resource?: { resourceKey?: unknown } } | undefined)?.resource;
+        const resourceKey =
+          typeof resource?.resourceKey === 'string' ? resource.resourceKey : undefined;
+        const attrLines = [
+          ...(resourceKey ? [`  resource: ${resourceKey}`] : []),
+          ...attrs.map((a) => `  ${a.key}: ${a.value}`),
+        ].join('\n');
         return attrLines ? `external '${label}'\n${attrLines}` : `external '${label}'`;
       }
     case 'custom_entity':

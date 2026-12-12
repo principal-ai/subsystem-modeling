@@ -1324,3 +1324,48 @@ describe('unroutedEdgeIds', () => {
     expect(unroutedEdgeIds([{ id: 'hidden', hidden: true, data: {} }])).toEqual([]);
   });
 });
+
+describe('an external that names a resource', () => {
+  const githubApp = {
+    construct: 'external' as const,
+    declaration: {
+      kind: 'external' as const,
+      resource: {
+        resourceKey: 'github:app:acme-review-bot',
+        provider: 'github',
+        resourceType: 'app',
+        name: 'acme-review-bot',
+      },
+    },
+  };
+
+  test('reads as its kind, not as "external"', () => {
+    expect(constructBadgeLabel(githubApp)).toBe('GitHub App');
+    expect(constructBadgeLabel({ construct: 'external' })).toBe('external');
+  });
+
+  test('a kind we hold nothing about stays "external"', () => {
+    expect(
+      constructBadgeLabel({
+        construct: 'external',
+        declaration: {
+          kind: 'external',
+          resource: { resourceKey: 'acme:thing:x', provider: 'acme', resourceType: 'thing', name: 'x' },
+        },
+      }),
+    ).toBe('external');
+  });
+
+  test('only an external carries one', () => {
+    expect(constructBadgeLabel({ ...githubApp, construct: 'function' })).toBe('function');
+  });
+
+  test('the node is wide enough for its open button', () => {
+    const plain = nodeMinWidthForBadges({
+      construct: 'external',
+      // Same label length, no resource.
+      stereotype: 'GitHub App',
+    });
+    expect(nodeMinWidthForBadges(githubApp)).toBeGreaterThanOrEqual(plain);
+  });
+});

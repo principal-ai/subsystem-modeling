@@ -8,6 +8,7 @@
 
 import { bunSvg } from './bun';
 import { cloudflareSvg } from './cloudflare';
+import { githubSvg } from './github';
 import { neonSvg } from './neon';
 import { nodeSvg } from './node';
 import { reactSvg } from './react';
@@ -26,6 +27,12 @@ export interface TechBrand {
    * mark, chosen to stay legible as a thin line.
    */
   color: string;
+  /**
+   * The mark is one colour and takes the text colour of its surface (its SVG
+   * fills with `currentColor`). Set for marks whose owner allows only black or
+   * white, so a caller knows not to let a state or construct hue tint it.
+   */
+  monochrome?: boolean;
 }
 
 /**
@@ -89,6 +96,15 @@ export const PROVIDER_BRANDS: readonly ProviderBrand[] = [
     source: 'https://neon.com/brand/neon-logomark-dark-color.svg',
     svg: neonSvg,
     color: '#34d59a',
+  },
+  {
+    provider: 'github',
+    name: 'GitHub',
+    source: 'https://github.com/primer/octicons/blob/main/icons/mark-github-24.svg',
+    svg: githubSvg,
+    // The mark has no hue of its own; this neutral is GitHub's own muted grey.
+    color: '#8b949e',
+    monochrome: true,
   },
 ];
 

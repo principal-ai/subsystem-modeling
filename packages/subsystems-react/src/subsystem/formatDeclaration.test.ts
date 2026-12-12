@@ -290,3 +290,24 @@ describe('generateDeclarationString — signature augmentation', () => {
     ).toBe('interface Foo {}');
   });
 });
+
+describe('an external that names a resource', () => {
+  test('leads with the resource key', () => {
+    expect(
+      generateDeclarationString({
+        name: 'acme-review-bot',
+        construct: 'external',
+        declaration: {
+          kind: 'external',
+          resource: {
+            resourceKey: 'github:app:acme-review-bot',
+            provider: 'github',
+            resourceType: 'app',
+            name: 'acme-review-bot',
+          },
+          attributes: [{ key: 'webhook', value: '/webhooks/github' }],
+        },
+      } as unknown as SubsystemComponent),
+    ).toBe("external 'acme-review-bot'\n  resource: github:app:acme-review-bot\n  webhook: /webhooks/github");
+  });
+});

@@ -279,7 +279,9 @@ export {
   SubsystemComponentNode,
   SubsystemCallbacksProvider,
 } from './subsystem/nodes';
-export type { SubsystemGraphCallbacks } from './subsystem/nodes';
+export type { SubsystemGraphCallbacks, SubsystemOpenExternalRequest } from './subsystem/nodes';
+export { externalResourceView } from './subsystem/externalResource';
+export type { ExternalResourceView } from './subsystem/externalResource';
 export type {
   SubsystemComponent,
   SubsystemGraphNodeData,
