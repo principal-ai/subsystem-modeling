@@ -463,3 +463,23 @@ export type {
   SnippetSlice,
   PierreSyntaxThemeName,
 } from './pierre';
+// --- Package dependency graph --------------------------------------------
+export { PackageGraph } from './subsystem/PackageGraph';
+export type { PackageGraphProps } from './subsystem/PackageGraph';
+export {
+  PACKAGE_DEPENDENCY_KINDS,
+  packageDegrees,
+  packageReach,
+  splitPackageName,
+  visiblePackageGraph,
+} from './subsystem/packageGraphModel';
+export type {
+  PackageDependencyKind,
+  PackageGraphDependency,
+  PackageGraphEdge,
+  PackageGraphFilter,
+  PackageGraphModel,
+  PackageGraphPackage,
+  PackageReach,
+  VisiblePackageGraph,
+} from './subsystem/packageGraphModel';
