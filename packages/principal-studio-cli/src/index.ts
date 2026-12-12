@@ -11,6 +11,7 @@ import { createAgentSessionsCommand } from './commands/agent-sessions.js';
 import { createAgentSessionCommand } from './commands/agent-session.js';
 import { createOpenStudioCommand } from './commands/open-studio.js';
 import { createSubsystemModelCommand } from './commands/subsystem-model.js';
+import { createPackageGraphCommand } from './commands/package-graph.js';
 
 // Keep in sync with package.json "version"
 declare const __CLI_VERSION__: string | undefined;
@@ -31,6 +32,7 @@ program.addCommand(createOpenStudioCommand());
 program.addCommand(createTourCommand());
 program.addCommand(createTopicCommand());
 program.addCommand(createC4SketchCommand());
+program.addCommand(createPackageGraphCommand());
 program.addCommand(createOpencodeCommand());
 program.addCommand(createAgentSessionsCommand());
 program.addCommand(createAgentSessionCommand());
