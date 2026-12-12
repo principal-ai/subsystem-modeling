@@ -12,6 +12,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { handleRemoteModelRequest, type OpenRemoteModelsHandler } from "./remote-model-http";
+import { handlePackageGraphRequest, type PackageGraphHttpHandlers } from "./package-graph-http";
 import { handleMergedPullRequestHttpRequest } from "./merged-pull-request-http";
 import { handleSettingsRequest, type SettingsHttpHandlers } from "./settings-http";
 import { handleThemeRequest } from "./theme-http";
@@ -388,6 +389,7 @@ export async function handleSubsystemModelRequest(
 	onDeleteC4Sketch?: DeleteC4SketchHandler,
 	onOpenRemoteModels?: OpenRemoteModelsHandler,
 	settings?: SettingsHttpHandlers,
+	packageGraphs?: PackageGraphHttpHandlers,
 ): Promise<Response> {
 	const url = new URL(req.url);
 	const path = url.pathname;
@@ -395,6 +397,9 @@ export async function handleSubsystemModelRequest(
 
 	const remote = await handleRemoteModelRequest(req, onOpenRemoteModels);
 	if (remote) return remote;
+
+	const packageGraph = await handlePackageGraphRequest(req, packageGraphs);
+	if (packageGraph) return packageGraph;
 
 	if (settings) {
 		const theme = await handleThemeRequest(req, settings);
@@ -1121,6 +1126,7 @@ export function startHttpServer(
 	onDeleteC4Sketch?: DeleteC4SketchHandler,
 	onOpenRemoteModels?: OpenRemoteModelsHandler,
 	settings?: SettingsHttpHandlers,
+	packageGraphs?: PackageGraphHttpHandlers,
 ): void {
 	onProposalsChanged = proposalsChanged ?? null;
 	server = Bun.serve({
@@ -1131,7 +1137,7 @@ export function startHttpServer(
 		// off mid-pass on larger models.
 		idleTimeout: 255,
 		async fetch(req) {
-			return handleSubsystemModelRequest(req, onOpenTab, onDeleteGraph, onOpenShowcase, maintain, onOpenC4, onOpenC4Sketch, onDeleteC4Sketch, onOpenRemoteModels, settings);
+			return handleSubsystemModelRequest(req, onOpenTab, onDeleteGraph, onOpenShowcase, maintain, onOpenC4, onOpenC4Sketch, onDeleteC4Sketch, onOpenRemoteModels, settings, packageGraphs);
 		},
 	});
 

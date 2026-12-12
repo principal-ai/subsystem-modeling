@@ -55,6 +55,11 @@ export type TabState =
 			sketchId: string;
 	  }
 	| {
+			kind: "package-graph";
+			id: string;
+			packageGraphId: string;
+	  }
+	| {
 			kind: "deployment-prs";
 			id: string;
 			sketchId: string;

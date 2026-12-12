@@ -108,6 +108,11 @@ export const c4SketchChangeSubscribers = new Set<
 	(payload: StudioMessages["c4SketchChanged"]) => void
 >();
 
+/** Package graph store writes + disk watch push `packageGraphChanged`. */
+export const packageGraphChangeSubscribers = new Set<
+	(payload: StudioMessages["packageGraphChanged"]) => void
+>();
+
 /** Agent walkthrough events push `agentWalkthroughEvent`. */
 export const agentWalkthroughEventSubscribers = new Set<
 	(payload: StudioMessages["agentWalkthroughEvent"]) => void
@@ -188,6 +193,9 @@ const rpc = Electroview.defineRPC<StudioRPC>({
 			},
 			c4SketchChanged: (payload) => {
 				for (const fn of c4SketchChangeSubscribers) fn(payload);
+			},
+			packageGraphChanged: (payload) => {
+				for (const fn of packageGraphChangeSubscribers) fn(payload);
 			},
 			agentWalkthroughEvent: (payload) => {
 				for (const fn of agentWalkthroughEventSubscribers) fn(payload);

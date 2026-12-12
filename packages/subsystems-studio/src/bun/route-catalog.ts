@@ -694,6 +694,67 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 		],
 	},
 	{
+		name: "package-graphs",
+		description:
+			"Store, read, open, or delete package graphs: a repo's packages and the dependencies between them, read from its manifests.",
+		routes: [
+			{
+				method: "GET",
+				path: "/api/package-graphs",
+				summary: "List stored package graphs, optionally for one repo key.",
+				query: { repo: "string (optional): repo key, e.g. pkg:github/owner/name." },
+				response: "{ ok: true, packageGraphs }",
+			},
+			{
+				method: "POST",
+				path: "/api/package-graphs",
+				summary: "Store a scanned package graph, replacing the one already stored for the same repo.",
+				body: {
+					model:
+						"{ title?, packages: [{ id, name, version?, path?, external?, … }], dependencies: [{ from, to, kind, range?, drift? }] }.",
+					title: "string (optional): defaults to the model's title, then the repo name.",
+					repoKey: "string (optional): pkg:github/owner/name of the scanned repo.",
+					repoPath: "string (optional): absolute path of the scanned working tree.",
+					scannedAt: "string (optional): ISO timestamp of the scan; defaults to now.",
+				},
+				response: "{ ok: true, created, packageGraph }",
+				errors: {
+					"400": "Invalid JSON, or the model failed validation (problems joined with '; ').",
+				},
+				notes: [
+					"Returns 201 when a record was created and 200 when the repo's existing record was replaced; the id is kept on replace.",
+					"The repo is matched on repoPath when given, otherwise on repoKey. With neither, every post creates a record.",
+					"Studio does not read the repo. Build the model first, e.g. with `principal-ai package-graph create <dir>`.",
+					"Storing does not open a tab; follow with POST /api/package-graphs/:id/open.",
+				],
+			},
+			{
+				method: "GET",
+				path: "/api/package-graphs/:id",
+				summary: "Read one stored package graph.",
+				parameters: { id: "Package graph id (pkg-…)." },
+				response: "{ ok: true, packageGraph }",
+				errors: { "404": "Unknown package graph id." },
+			},
+			{
+				method: "POST",
+				path: "/api/package-graphs/:id/open",
+				summary: "Open (or focus) a package graph's tab.",
+				parameters: { id: "Package graph id (pkg-…)." },
+				response: "{ ok: true, tabId }",
+				errors: { "404": "Unknown package graph id.", "503": "Tab opening unavailable." },
+			},
+			{
+				method: "DELETE",
+				path: "/api/package-graphs/:id",
+				summary: "Delete a package graph and close any tab rendering it.",
+				parameters: { id: "Package graph id (pkg-…)." },
+				response: "{ ok: true }",
+				errors: { "404": "Unknown package graph id." },
+			},
+		],
+	},
+	{
 		name: "graphify",
 		description:
 			"Inspect, install, and ensure Graphify code graphs used for verification.",

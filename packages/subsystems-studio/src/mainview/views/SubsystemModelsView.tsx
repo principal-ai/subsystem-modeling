@@ -9,11 +9,12 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { LayoutDashboard, PencilRuler, Search, Trash2, X } from "lucide-react";
+import { LayoutDashboard, Package, PencilRuler, Search, Trash2, X } from "lucide-react";
 import { useTheme } from "@principal-ade/industry-theme";
 import { purlRepoKey } from "@principal-ai/subsystems-react";
 import type {
 	C4SketchSummary,
+	PackageGraphSummary,
 	SubsystemModelSummary,
 	StudioMessages,
 } from "../../shared/contract";
@@ -21,12 +22,14 @@ import {
 	electrobun,
 	showFailedRepoCityCardsSubscribers,
 	c4SketchChangeSubscribers,
+	packageGraphChangeSubscribers,
 	graphifyChangeSubscribers,
 	subsystemModelChangeSubscribers,
 	subsystemModelProposalsChangeSubscribers,
 } from "../rpc";
 import { SubsystemModelCard } from "../components/SubsystemModelCard";
 import { SubsystemSketchCard } from "../components/SubsystemSketchCard";
+import { PackageGraphCard } from "../components/PackageGraphCard";
 import {
 	Modal,
 	ModalBody,
@@ -461,6 +464,7 @@ export function SubsystemModelsView({
 	const [graphs, setGraphs] = useState<SubsystemModelSummary[] | null>(null);
 	const [showFailedRepos, setShowFailedRepos] = useState(false);
 	const [sketches, setSketches] = useState<C4SketchSummary[] | null>(null);
+	const [packageGraphs, setPackageGraphs] = useState<PackageGraphSummary[]>([]);
 	const [error, setError] = useState<string | null>(null);
 	const [confirmId, setConfirmId] = useState<string | null>(null);
 	const [editedWindow, setEditedWindow] = useState<EditedWindow>("today");
@@ -522,10 +526,13 @@ export function SubsystemModelsView({
 
 	const refresh = useCallback(async () => {
 		try {
-			const [subResult, sketchResult] = await Promise.all([
+			const [subResult, sketchResult, packageGraphResult] = await Promise.all([
 				electrobun.rpc!.request.listSubsystemModels({}),
 				electrobun.rpc!.request
 					.listC4Sketches({})
+					.catch(() => null),
+				electrobun.rpc!.request
+					.listPackageGraphs({})
 					.catch(() => null),
 			]);
 			// Keep the previous array identity when a push-triggered refresh finds
@@ -543,6 +550,11 @@ export function SubsystemModelsView({
 				return prev !== null && JSON.stringify(prev) === JSON.stringify(next)
 					? prev
 					: next;
+			});
+			setPackageGraphs((prev) => {
+				if (!packageGraphResult?.ok) return prev;
+				const next = packageGraphResult.packageGraphs ?? [];
+				return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
 			});
 			setError(null);
 		} catch (err) {
@@ -569,13 +581,18 @@ export function SubsystemModelsView({
 		graphifyChangeSubscribers.add(onGraphify);
 		subsystemModelChangeSubscribers.add(onSubsystem);
 		subsystemModelProposalsChangeSubscribers.add(onProposals);
+		const onPackageGraph = (_payload: StudioMessages["packageGraphChanged"]) => {
+			void refresh();
+		};
 		c4SketchChangeSubscribers.add(onC4Sketch);
+		packageGraphChangeSubscribers.add(onPackageGraph);
 		void refresh();
 		return () => {
 			graphifyChangeSubscribers.delete(onGraphify);
 			subsystemModelChangeSubscribers.delete(onSubsystem);
 			subsystemModelProposalsChangeSubscribers.delete(onProposals);
 			c4SketchChangeSubscribers.delete(onC4Sketch);
+			packageGraphChangeSubscribers.delete(onPackageGraph);
 		};
 	}, [refresh]);
 
@@ -592,6 +609,27 @@ export function SubsystemModelsView({
 	/** Open an authored C4 hypothesis in its own tab. */
 	const onOpenSketch = useCallback((sketch: C4SketchSummary) => {
 		void electrobun.rpc!.request.openC4Sketch({ sketchId: sketch.id });
+	}, []);
+
+	/** Open a repo's package graph in its own tab. */
+	const onOpenPackageGraph = useCallback((graph: PackageGraphSummary) => {
+		void electrobun.rpc!.request.openPackageGraph({ packageGraphId: graph.id });
+	}, []);
+
+	/** Delete a package graph, then drop it from the in-memory list. */
+	const onDeletePackageGraph = useCallback(async (graph: PackageGraphSummary) => {
+		try {
+			const res = await electrobun.rpc!.request.deletePackageGraph({
+				packageGraphId: graph.id,
+			});
+			if (!res.ok) {
+				setError(res.error ?? "Could not delete package graph");
+				return;
+			}
+			setPackageGraphs((prev) => prev.filter((g) => g.id !== graph.id));
+		} catch (err) {
+			setError(err instanceof Error ? err.message : String(err));
+		}
 	}, []);
 
 	/** Delete a sketch, then drop it from the in-memory list. */
@@ -687,7 +725,7 @@ export function SubsystemModelsView({
 			</SubsystemsTabShell>
 		);
 	}
-	if (graphs.length === 0 && sketches.length === 0) {
+	if (graphs.length === 0 && sketches.length === 0 && packageGraphs.length === 0) {
 		return (
 			<SubsystemsTabShell>
 				<SubsystemsTabBody>
@@ -719,6 +757,14 @@ export function SubsystemModelsView({
 		if (!matchesTitle(sketch.title)) return false;
 		if (selectedRepos.size > 0 && !sketch.repoKeys.some((k) => selectedRepos.has(k))) return false;
 		if (editedWindow !== "all" && !editedInWindow(sketch.updatedAt, editedWindow, now)) return false;
+		return true;
+	});
+	// Package graphs filter the same way; a graph belongs to one repo.
+	const visiblePackageGraphs = packageGraphs.filter((graph) => {
+		if (scope) return false;
+		if (!matchesTitle(graph.title)) return false;
+		if (selectedRepos.size > 0 && !(graph.repoKey && selectedRepos.has(graph.repoKey))) return false;
+		if (editedWindow !== "all" && !editedInWindow(graph.updatedAt, editedWindow, now)) return false;
 		return true;
 	});
 	// Showcase scope: an explicit, ordered id set. When present it wins over
@@ -846,6 +892,48 @@ export function SubsystemModelsView({
 		</div>
 	) : null;
 
+	const packageGraphSection = visiblePackageGraphs.length > 0 ? (
+		<div
+			style={{
+				borderBottom: `1px solid ${theme.colors.border}`,
+			}}
+		>
+			<div
+				style={{
+					display: "flex",
+					alignItems: "center",
+					gap: 6,
+					padding: "12px 24px 6px",
+					color: muted,
+					fontSize: theme.fontSizes[0],
+					fontFamily: theme.fonts.monospace,
+					letterSpacing: 0.3,
+					textTransform: "uppercase",
+				}}
+			>
+				<Package size={12} aria-hidden="true" />
+				Package graphs
+				<span style={{ color: theme.colors.textMuted }}>
+					{visiblePackageGraphs.length}
+				</span>
+			</div>
+			{visiblePackageGraphs.map((graph) => (
+				<div
+					key={graph.id}
+					style={{
+						boxShadow: `inset 0 1px 0 ${theme.colors.border}`,
+					}}
+				>
+					<PackageGraphCard
+						graph={graph}
+						onOpen={() => onOpenPackageGraph(graph)}
+						onDelete={() => void onDeletePackageGraph(graph)}
+					/>
+				</div>
+			))}
+		</div>
+	) : null;
+
 	const modelList = (
 windowedGraphs.length === 0 ? (
 				<SubsystemEmptyState
@@ -919,6 +1007,7 @@ windowedGraphs.length === 0 ? (
 					</div>
 				)}
 				{sketchSection}
+				{packageGraphSection}
 				{modelList}
 			</div>
 		</div>
@@ -937,7 +1026,7 @@ windowedGraphs.length === 0 ? (
 				onClearAll={onClearFilters}
 			/>
 			)}
-			{panelGraphs.length === 0 && visibleSketches.length > 0 ? (
+			{panelGraphs.length === 0 && visibleSketches.length + visiblePackageGraphs.length > 0 ? (
 				<SubsystemsTabBody>
 					<div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
 						<div
@@ -949,6 +1038,7 @@ windowedGraphs.length === 0 ? (
 							}}
 						>
 							{sketchSection}
+							{packageGraphSection}
 						</div>
 					</div>
 				</SubsystemsTabBody>

@@ -711,6 +711,48 @@ export type {
 	C4SketchSummary,
 } from "@principal-ai/subsystems-react";
 
+/** The package graph model and its view live in the React package. */
+import type { PackageGraphModel } from "@principal-ai/subsystems-react";
+export type { PackageGraphModel } from "@principal-ai/subsystems-react";
+
+/**
+ * A stored package graph: one repo's packages and dependencies as last read
+ * from its manifests. Derived, never authored — `scannedAt` says how old the
+ * reading is, and `repoPath` says what to read again.
+ */
+export interface StoredPackageGraph {
+	id: string;
+	title: string;
+	/** `pkg:github/owner/name` of the repo that was scanned. */
+	repoKey?: string;
+	/** Absolute path of the working tree that was scanned. */
+	repoPath?: string;
+	model: PackageGraphModel;
+	/** ISO timestamp of when the manifests were read. */
+	scannedAt: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** Lightweight row for listing package graphs without their models. */
+export interface PackageGraphSummary {
+	id: string;
+	title: string;
+	repoKey?: string;
+	repoPath?: string;
+	scannedAt: string;
+	createdAt: string;
+	updatedAt: string;
+	counts: {
+		/** Packages declared by a manifest in the repo. */
+		packages: number;
+		externals: number;
+		dependencies: number;
+		/** Ranges that do not accept the sibling's version on disk. */
+		drifted: number;
+	};
+}
+
 /** Result of verifying one subsystem component (declaration-panel Verify). */
 export interface SubsystemComponentVerificationResult {
 	ok: boolean;
@@ -1724,7 +1766,7 @@ export interface ConstructInventoryRepo extends Omit<VerifiedConstructRepo, "pac
 
 export interface TabSummary {
 	id: string;
-	kind: "library" | "tour" | "agent-sessions" | "maintenance-sessions" | "session-events" | "repo-insights" | "subsystem-model" | "agent-walkthrough" | "subsystem-c4" | "c4-sketch" | "deployment-prs" | "subsystem-showcase" | "subsystems" | "shared-subsystems" | "remote-subsystem-model" | "constructs" | "maintenance" | "graphify" | "package-layers" | "opencode-v2" | "merged-pull-requests" | "recent-commits";
+	kind: "library" | "tour" | "agent-sessions" | "maintenance-sessions" | "session-events" | "repo-insights" | "subsystem-model" | "agent-walkthrough" | "subsystem-c4" | "c4-sketch" | "package-graph" | "deployment-prs" | "subsystem-showcase" | "subsystems" | "shared-subsystems" | "remote-subsystem-model" | "constructs" | "maintenance" | "graphify" | "package-layers" | "opencode-v2" | "merged-pull-requests" | "recent-commits";
 	title: string;
 	mode?: ViewerMode;
 	/** For `subsystem-model` tabs — absolute path to the persisted JSON. */
@@ -1754,6 +1796,8 @@ export interface TabFullState {
 	c4Source?: SubsystemC4Source;
 	/** For `c4-sketch` and `deployment-prs` tabs — the sketch the tab renders/scopes to. */
 	sketchId?: string;
+	/** For `package-graph` tabs — the stored graph the tab renders. */
+	packageGraphId?: string;
 	/** For `subsystem-model` tabs opened from a trail row — the
 	 *  trail to select when the view mounts. */
 	focusTrailId?: string;
@@ -2272,6 +2316,32 @@ export type StudioRequests = {
 	/** Delete a sketch and close any tab rendering it. */
 	deleteC4Sketch: {
 		params: { sketchId: string };
+		response: { ok: boolean; error?: string };
+	};
+	/** List stored package graphs, optionally for one repo key. */
+	listPackageGraphs: {
+		params: { repoKey?: string };
+		response: { ok: boolean; error?: string; packageGraphs?: PackageGraphSummary[] };
+	};
+	/** Read one package graph by id. */
+	getPackageGraph: {
+		params: { packageGraphId: string };
+		response: {
+			ok: boolean;
+			error?: string;
+			packageGraph?: StoredPackageGraph;
+			/** Absolute path of the graph's JSON file on disk, for copy-location flows. */
+			path?: string;
+		};
+	};
+	/** Open (or focus) a package graph tab. */
+	openPackageGraph: {
+		params: { packageGraphId: string };
+		response: { ok: boolean; error?: string; tabId?: string };
+	};
+	/** Delete a package graph and close any tab rendering it. */
+	deletePackageGraph: {
+		params: { packageGraphId: string };
 		response: { ok: boolean; error?: string };
 	};
 	/**
@@ -3144,6 +3214,11 @@ export type StudioMessages = {
 	/** A C4 sketch was written through the store or changed on disk externally. */
 	c4SketchChanged: {
 		sketchId: string;
+		reason: "created" | "updated" | "deleted" | "external";
+	};
+	/** A package graph was written through the store or changed on disk externally. */
+	packageGraphChanged: {
+		packageGraphId: string;
 		reason: "created" | "updated" | "deleted" | "external";
 	};
 	/**

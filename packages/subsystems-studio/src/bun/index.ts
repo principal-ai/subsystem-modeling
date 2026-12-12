@@ -66,6 +66,14 @@ import {
 	setC4SketchChangeListener,
 	startC4SketchDirWatcher,
 } from "./c4-sketch-store";
+import {
+	deletePackageGraph,
+	getPackageGraph,
+	listPackageGraphs,
+	packageGraphFilePath,
+	setPackageGraphChangeListener,
+	startPackageGraphDirWatcher,
+} from "./package-graph-store";
 import { listDeploymentObservations } from "./deployment-observation-store";
 import {
 	checkDeployments,
@@ -718,6 +726,14 @@ interface C4SketchTabState {
 	sketchId: string;
 }
 
+/** A repo's packages and their dependencies, as last scanned. */
+interface PackageGraphTabState {
+	id: string;
+	kind: "package-graph";
+	title: string;
+	packageGraphId: string;
+}
+
 /** Merged PRs for the repos declared by a C4 sketch, beside that sketch. */
 interface DeploymentPullRequestsTabState {
 	id: string;
@@ -758,6 +774,7 @@ type TabState =
 	| SubsystemC4TabState
 	| AgentWalkthroughTabState
 	| C4SketchTabState
+	| PackageGraphTabState
 	| DeploymentPullRequestsTabState
 	| SubsystemShowcaseTabState
 	| TourTabState;
@@ -1502,6 +1519,46 @@ async function openDeploymentPullRequestsTab(sketchId: string): Promise<string |
 	return id;
 }
 
+async function openPackageGraphTab(packageGraphId: string): Promise<string | null> {
+	const requestWindow = currentRequestWindowId;
+	for (const existing of tabs.values()) {
+		if (existing.kind === "package-graph" && existing.packageGraphId === packageGraphId) {
+			suggestTab(existing.id);
+			broadcastTabsChanged(existing.id);
+			return existing.id;
+		}
+	}
+
+	const graph = await getPackageGraph(packageGraphId);
+	if (!graph) return null;
+	const id = String(nextTabId++);
+	tabs.set(id, {
+		id,
+		kind: "package-graph",
+		title: `Packages · ${graph.title}`,
+		packageGraphId,
+	});
+	placeNewTab(id, requestWindow);
+	console.log(`[principal-studio] package-graph tab ${id} added: ${packageGraphId}`);
+	broadcastTabsChanged(id);
+	return id;
+}
+
+/** Delete a package graph and close any tab rendering it. */
+async function deletePackageGraphAndCloseTabs(
+	packageGraphId: string,
+): Promise<{ ok: boolean; error?: string }> {
+	for (const tab of Array.from(tabs.values())) {
+		if (tab.kind === "package-graph" && tab.packageGraphId === packageGraphId) {
+			closeTabById(tab.id);
+		}
+	}
+	const deleted = await deletePackageGraph(packageGraphId);
+	return deleted
+		? { ok: true }
+		: { ok: false, error: `unknown package graph: ${packageGraphId}` };
+}
+
 /** Delete a sketch and close any tab rendering it. */
 async function deleteC4SketchAndCloseTabs(
 	sketchId: string,
@@ -1825,6 +1882,9 @@ function summarize(tab: TabState): TabSummary {
 	if (tab.kind === "c4-sketch") {
 		return { id: tab.id, kind: "c4-sketch", title: tab.title };
 	}
+	if (tab.kind === "package-graph") {
+		return { id: tab.id, kind: "package-graph", title: tab.title };
+	}
 	if (tab.kind === "deployment-prs") {
 		return { id: tab.id, kind: "deployment-prs", title: tab.title };
 	}
@@ -1907,6 +1967,15 @@ function fullState(tab: TabState): TabFullState {
 			kind: "c4-sketch",
 			title: tab.title,
 			sketchId: tab.sketchId,
+		};
+	}
+	if (tab.kind === "package-graph") {
+		return {
+			ok: true,
+			id: tab.id,
+			kind: "package-graph",
+			title: tab.title,
+			packageGraphId: tab.packageGraphId,
 		};
 	}
 	if (tab.kind === "deployment-prs") {
@@ -2811,6 +2880,24 @@ const requests: RequestHandlers = {
 				return { ok: true, tabId };
 			},
 			deleteC4Sketch: async ({ sketchId }) => deleteC4SketchAndCloseTabs(sketchId),
+			listPackageGraphs: async ({ repoKey }) => ({
+				ok: true,
+				packageGraphs: await listPackageGraphs(repoKey ? { repoKey } : undefined),
+			}),
+			getPackageGraph: async ({ packageGraphId }) => {
+				const packageGraph = await getPackageGraph(packageGraphId);
+				if (!packageGraph) {
+					return { ok: false, error: `unknown package graph: ${packageGraphId}` };
+				}
+				return { ok: true, packageGraph, path: packageGraphFilePath(packageGraphId) };
+			},
+			openPackageGraph: async ({ packageGraphId }) => {
+				const tabId = await openPackageGraphTab(packageGraphId);
+				if (!tabId) return { ok: false, error: `unknown package graph: ${packageGraphId}` };
+				return { ok: true, tabId };
+			},
+			deletePackageGraph: async ({ packageGraphId }) =>
+				deletePackageGraphAndCloseTabs(packageGraphId),
 			deleteSubsystemModel: async ({ graphId }) => deleteGraphAndCloseTabs(graphId),
 			shareSubsystemModelAsGist: async ({ graphId }) => {
 				const graph = await getSubsystemModel(graphId);
@@ -3599,6 +3686,12 @@ function broadcastC4SketchChanged(
 	payload: StudioMessages["c4SketchChanged"],
 ): void {
 	sendToAllWindows("c4SketchChanged", payload);
+}
+
+function broadcastPackageGraphChanged(
+	payload: StudioMessages["packageGraphChanged"],
+): void {
+	sendToAllWindows("packageGraphChanged", payload);
 }
 
 function broadcastAgentWalkthroughEvent(
@@ -4754,6 +4847,7 @@ const maintenanceOutcomeSender = createMaintenanceOutcomeSender({
 maintenanceOutcomeSender.start();
 setSubsystemModelChangeListener(broadcastSubsystemModelChanged);
 setC4SketchChangeListener(broadcastC4SketchChanged);
+setPackageGraphChangeListener(broadcastPackageGraphChanged);
 onRepoMonitorChanged(broadcastRepoMonitorChanged);
 process.on("exit", () => void shutdownRepoMonitor());
 void startSubsystemModelDirWatcher().then(() => {
@@ -4761,6 +4855,9 @@ void startSubsystemModelDirWatcher().then(() => {
 });
 void startC4SketchDirWatcher().then(() => {
 	console.log("[principal-studio] watching ~/.principal/c4-sketches for changes");
+});
+void startPackageGraphDirWatcher().then(() => {
+	console.log("[principal-studio] watching ~/.principal/package-graphs for changes");
 });
 setAgentWalkthroughEventHandler((graphId, event) => {
 	// `open-model` opens the tab. The view replays the buffered events on mount,
@@ -4810,6 +4907,15 @@ startHttpServer(
 	async (sketchId) => deleteC4SketchAndCloseTabs(sketchId),
 	openRemoteModelsTab,
 	settingsHandlers,
+	{
+		open: async (packageGraphId) => {
+			const tabId = await openPackageGraphTab(packageGraphId);
+			if (!tabId) return { ok: false, error: `unknown package graph: ${packageGraphId}` };
+			focusWindowForTab(tabId);
+			return { ok: true, tabId };
+		},
+		delete: deletePackageGraphAndCloseTabs,
+	},
 );
 
 /**

@@ -41,6 +41,7 @@ import { SessionEventsView } from "./views/SessionEventsView";
 import { SubsystemModelView } from "./views/SubsystemModelView";
 import { SubsystemC4View } from "./views/SubsystemC4View";
 import { C4SketchView } from "./views/C4SketchView";
+import { PackageGraphView } from "./views/PackageGraphView";
 import { AgentWalkthroughView } from "./agentWalkthrough/AgentWalkthroughView";
 import { DeploymentPullRequestsView } from "./views/DeploymentPullRequestsView";
 import { TourViewer } from "./views/TourViewer";
@@ -233,6 +234,14 @@ function ActiveTab({
 					});
 					return;
 				}
+				if (tab.kind === "package-graph") {
+					setState({
+						kind: "package-graph",
+						id: tab.id,
+						packageGraphId: tab.packageGraphId ?? "",
+					});
+					return;
+				}
 				if (tab.kind === "deployment-prs") {
 					setState({
 						kind: "deployment-prs",
@@ -363,6 +372,9 @@ function ActiveTab({
 	}
 	if (state.kind === "c4-sketch") {
 		return <C4SketchView tabId={state.id} sketchId={state.sketchId} />;
+	}
+	if (state.kind === "package-graph") {
+		return <PackageGraphView tabId={state.id} packageGraphId={state.packageGraphId} />;
 	}
 	if (state.kind === "deployment-prs") {
 		return <DeploymentPullRequestsView tabId={state.id} sketchId={state.sketchId} />;
