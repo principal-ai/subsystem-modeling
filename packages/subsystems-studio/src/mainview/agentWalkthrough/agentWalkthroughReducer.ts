@@ -15,9 +15,11 @@ import type {
 import { variationStepNumber } from "@principal-ai/subsystems-react";
 import type {
 	AgentWalkthroughEvent,
+	GuideScope,
 	GuideStep,
 	HostChange,
 } from "../../shared/agentWalkthroughEvents";
+import type { ComposedWalkthrough } from "./composeModel";
 
 export type StepChange = {
 	trailId: string;
@@ -32,9 +34,22 @@ export type WalkthroughState = {
 	records: StepEmphasisRecord[];
 	walkthrough: {
 		question: string;
+		/** The agent's own description of what the walkthrough covers. */
+		description?: string;
 		steps: GuideStep[];
 		activeStepId?: string;
+		/** The trails the guide declared it will visit; absent = a guide over the open model. */
+		scope?: GuideScope;
+		/**
+		 * A scoped guide starts on the open model's data and is swapped onto the composed model
+		 * once its source models have loaded (`rebaseWalkthrough`). True after that.
+		 */
+		rebased?: boolean;
+		/** References the composed model could not resolve, to flag. */
+		unresolved?: string[];
 	} | null;
+	/** The open model's own components and trails, to return to when a guide has no scope. */
+	base: { components: SubsystemComponent[]; trails: SubsystemTrail[] };
 	pendingTrail: SubsystemTrail | null;
 	pendingComponent: SubsystemComponent | null;
 	/** Component alias staged for removal. */
@@ -90,6 +105,7 @@ export const initialWalkthroughState = (seed: {
 	modelOpen: false,
 	components: seed.components,
 	trails: seed.trails,
+	base: { components: seed.components, trails: seed.trails },
 	records: [],
 	walkthrough: null,
 	pendingTrail: null,
@@ -312,15 +328,24 @@ function reduceEvent(
 				agentWorkingProposalId: null,
 			};
 		}
-		case "guide":
+		case "guide": {
+			const scoped = event.scope !== undefined;
 			return {
 				...state,
+				// A scoped guide is swapped onto its composed model once that is ready; one without a
+				// scope is over the open model, so return to it if a scoped guide had replaced it.
+				components: scoped ? state.components : state.base.components,
+				trails: scoped ? state.trails : state.base.trails,
 				walkthrough: {
 					question: event.question,
+					description: event.description,
 					steps: event.steps,
 					activeStepId: event.steps[0]?.id,
+					scope: event.scope,
+					rebased: false,
 				},
 			};
+		}
 		case "walk-steps":
 			return {
 				...state,
@@ -530,5 +555,37 @@ export function applyWalkthroughEvent(
 	return {
 		...next,
 		activity: activity.length > ACTIVITY_MAX ? activity.slice(-ACTIVITY_MAX) : activity,
+	};
+}
+
+/**
+ * Swap a scoped guide onto its composed model: the components and trails become the
+ * composed ones, and each step is rewritten to name its composed trail and the step's
+ * index in it (a step the composition dropped falls back to the whole trail). Idempotent:
+ * a guide is rebased once.
+ */
+export function rebaseWalkthrough(
+	state: WalkthroughState,
+	composed: ComposedWalkthrough,
+): WalkthroughState {
+	const walkthrough = state.walkthrough;
+	if (!walkthrough?.scope || walkthrough.rebased) return state;
+	return {
+		...state,
+		components: composed.components,
+		trails: composed.trails,
+		walkthrough: {
+			...walkthrough,
+			rebased: true,
+			unresolved: composed.unresolved,
+			steps: walkthrough.steps.map((step) => ({
+				...step,
+				trailId: composed.trailId(step.modelId, step.trailId),
+				stepIndex:
+					step.stepIndex === undefined
+						? undefined
+						: (composed.stepIndex(step.modelId, step.trailId, step.stepIndex) ?? undefined),
+			})),
+		},
 	};
 }

@@ -433,6 +433,10 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				body: {
 					kind: "string (required): open-model | prompt | agent | agent-working | agent-decision | guide | walk-steps | propose-trail | propose-step | propose-component | propose-component-removal | open-proposal-context | activate-proposal | open-source-model | return-to-proposal.",
 					id: "string (required): unique event id.",
+					description:
+						"guide only, optional: what the walkthrough covers, in your words. Shown in the sidebar.",
+					scope:
+						"guide only, optional: { trails: [{ modelId, trailId }] }, the trails the guide will visit, declared up front. With it the walkthrough shows exactly these trails, composed from their models, and nothing else. Each step may carry `modelId` (default: the open model) and must be one of the declared trails. Omit it for a guide over the open model, which shows the whole model; naming another model without a scope is rejected.",
 					proposalId:
 						"agent-working only, optional: the proposal the work is about. Omit it for work that is not about one proposal. With it, the status shows only on that proposal's view (and the model view), not on other proposals'.",
 					change:
@@ -441,7 +445,7 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				response: "{ ok: true, delivered: boolean }",
 				errors: {
 					"400":
-						"Unknown kind, missing id, or a proposal delta without a modelId (the message says which).",
+						"Unknown kind, missing id, a proposal delta without a modelId, or a guide step in a trail its scope does not declare (the message says which).",
 				},
 			},
 			{

@@ -287,6 +287,39 @@ hand-author `declaration` (`kind: "custom_entity"` + `attributes` as ordered
 group by `process` / `module` / `layer` and participate in trail steps
 exactly like code nodes.
 
+An `external` that is one concrete thing at a provider can say so with
+`declaration.resource`. The node then reads as that kind (`GITHUB APP`, with
+the provider's mark) instead of `EXTERNAL`, and offers a button that opens it:
+
+```json
+{
+  "alias": "github-app",
+  "name": "acme-review-bot",
+  "construct": "external",
+  "role": "service",
+  "file": "",
+  "purl": "external",
+  "declaration": {
+    "kind": "external",
+    "resource": {
+      "resourceKey": "github:app:acme-review-bot",
+      "provider": "github",
+      "resourceType": "app",
+      "name": "acme-review-bot"
+    }
+  }
+}
+```
+
+`resourceKey` is `<provider>:<resourceType>:<identifier>` and must begin with
+the same `provider` and `resourceType` the record carries, or the model is
+rejected. `name` is the provider's own name for it — for a GitHub App, the slug
+in `github.com/apps/<slug>`. Only `github:app` is recognised so far; any other
+kind is accepted but still draws as a plain external. Set it only when you have
+read the real name from the repo or the user — never guess a slug. It holds no
+secret and no live fact: permissions, events and installation state are not
+authored here. Needs CLI ≥ 0.52.19.
+
 ### `status` — planned work on the model
 
 When the model describes a plan, not only what exists, mark what the plan

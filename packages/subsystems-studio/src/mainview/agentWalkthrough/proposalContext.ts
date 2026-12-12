@@ -25,13 +25,7 @@ import {
 	type SubsystemTrailStepHistory,
 } from "@principal-ai/subsystems-react";
 import type { HostProposal } from "../../shared/agentWalkthroughEvents";
-
-export type ContextSourceModel = {
-	id: string;
-	title: string;
-	components: SubsystemComponent[];
-	trails: SubsystemTrail[];
-};
+import { createComposer, modelOfTrail, qualify, type ContextSourceModel } from "./composeModel";
 
 export type ProposalCitation = {
 	modelId: string;
@@ -59,38 +53,34 @@ export type ProjectedProposal = {
 	 * Steps the proposal leaves alone are not listed.
 	 */
 	stepChanges: Map<string, Map<number, TrailChange>>;
+	/** What the proposal does to each component, by projected alias: added or removed. */
+	componentChanges: Map<string, TrailChange>;
 	proposedComponentAliases: Set<string>;
 	removedComponentAliases: Set<string>;
 	stepHistory: SubsystemTrailStepHistory[];
-	focusedTrailStep: { trailId: string; stepIndex: number; showFile: false } | undefined;
+	/**
+	 * Where the graph opens focused. The graph hides components that are not on the focused
+	 * trail, so this is chosen so the proposal's point is on screen: the first cited step, or
+	 * for a component add its new trail (whole), which is where the new component is.
+	 */
+	focusedTrailStep: { trailId: string; stepIndex?: number; showFile: false } | undefined;
 	citations: ProposalCitation[];
 	/** References we could not resolve, for the view to flag. */
 	unresolved: string[];
 };
 
-const SEP = "::";
-export const qualify = (modelId: string, name: string): string => `${modelId}${SEP}${name}`;
-
-/** The model a projected trail belongs to (its id is `modelId::trailId`). */
-export function modelOfTrail(projectedTrailId: string): string {
-	const i = projectedTrailId.indexOf(SEP);
-	return i < 0 ? projectedTrailId : projectedTrailId.slice(0, i);
-}
-
-function splitRef(ref: string): { modelId: string; alias: string } | null {
-	const i = ref.indexOf(SEP);
-	return i < 0 ? null : { modelId: ref.slice(0, i), alias: ref.slice(i + SEP.length) };
-}
+export { qualify, modelOfTrail, type ContextSourceModel };
 
 export function projectProposal(
 	proposal: HostProposal,
 	sources: ReadonlyMap<string, ContextSourceModel>,
 ): ProjectedProposal {
-	const components = new Map<string, SubsystemComponent>();
-	const trails = new Map<string, SubsystemTrail>();
+	const composer = createComposer(sources);
+	const { components, trails, unresolved, introduced, resolve, ensureComponent, namespaceTrail } = composer;
 	const proposedTrailIds = new Set<string>();
 	const trailChanges = new Map<string, TrailChange>();
 	const stepChanges = new Map<string, Map<number, TrailChange>>();
+	const componentChanges = new Map<string, TrailChange>();
 	const markStep = (trailId: string, stepIndex: number, change: TrailChange) => {
 		let marks = stepChanges.get(trailId);
 		if (!marks) stepChanges.set(trailId, (marks = new Map()));
@@ -99,90 +89,23 @@ export function projectProposal(
 	const proposedComponentAliases = new Set<string>();
 	const removedComponentAliases = new Set<string>();
 	const stepHistory: SubsystemTrailStepHistory[] = [];
-	const unresolved = new Set<string>();
-	/** Components the proposal itself introduces, by namespaced alias. */
-	const introduced = new Map<string, SubsystemComponent>();
-
-	const hasComponent = (modelId: string, alias: string) =>
-		introduced.has(qualify(modelId, alias)) ||
-		(sources.get(modelId)?.components.some((c) => c.alias === alias) ?? false);
-
-	/** Namespaced alias for a reference written in a trail owned by `owner`, or null. */
-	const resolve = (ref: string, owner: string): string | null => {
-		const qualified = splitRef(ref);
-		if (qualified) {
-			return hasComponent(qualified.modelId, qualified.alias)
-				? qualify(qualified.modelId, qualified.alias)
-				: null;
-		}
-		if (hasComponent(owner, ref)) return qualify(owner, ref);
-		const hits = [...sources.values()].filter((s) => hasComponent(s.id, ref));
-		return hits.length === 1 ? qualify(hits[0]!.id, ref) : null;
-	};
-
-	const ensureComponent = (ns: string) => {
-		if (components.has(ns)) return;
-		const fromProposal = introduced.get(ns);
-		if (fromProposal) {
-			components.set(ns, fromProposal);
-			return;
-		}
-		const ref = splitRef(ns);
-		const found = ref && sources.get(ref.modelId)?.components.find((c) => c.alias === ref.alias);
-		if (found) components.set(ns, { ...found, alias: ns });
-	};
-
-	/**
-	 * Rewrite a trail into the namespace. Steps whose endpoints do not resolve are
-	 * dropped and reported. `indexMap[i]` is the new index of original step `i`,
-	 * or -1 when it was dropped.
-	 */
-	const namespaceTrail = (
-		trail: SubsystemTrail,
-		owner: string,
-		title = trail.title,
-	): { trail: SubsystemTrail; indexMap: number[] } => {
-		const steps: SubsystemTrailStep[] = [];
-		const indexMap: number[] = [];
-		for (const step of trail.steps) {
-			const from = resolve(step.from, owner);
-			const to = resolve(step.to, owner);
-			if (!from || !to) {
-				if (!from) unresolved.add(`${owner}/${trail.id}: ${step.from}`);
-				if (!to) unresolved.add(`${owner}/${trail.id}: ${step.to}`);
-				indexMap.push(-1);
-				continue;
-			}
-			ensureComponent(from);
-			ensureComponent(to);
-			indexMap.push(steps.length);
-			steps.push({ ...step, from, to });
-		}
-		return { trail: { ...trail, id: qualify(owner, trail.id), title, steps }, indexMap };
-	};
 
 	// Context: every cited trail, whole, titled with the model it came from.
 	const citations: ProposalCitation[] = [];
 	let focusedTrailStep: ProjectedProposal["focusedTrailStep"];
 	for (const ref of proposal.context) {
-		const source = sources.get(ref.modelId);
 		citations.push({
 			modelId: ref.modelId,
-			modelTitle: source?.title ?? ref.modelId,
+			modelTitle: sources.get(ref.modelId)?.title ?? ref.modelId,
 			label: ref.label,
 		});
-		const original = source?.trails.find((t) => t.id === ref.trailId);
-		if (!source || !original) {
-			unresolved.add(`${ref.modelId}/${ref.trailId}`);
-			continue;
-		}
-		const projected = namespaceTrail(original, source.id);
-		trails.set(projected.trail.id, projected.trail);
+		const added = composer.addSourceTrail(ref.modelId, ref.trailId);
+		if (!added) continue;
 		if (!focusedTrailStep) {
-			const index = original.steps.findIndex((step) => stepClaimKey(step) === ref.stepKey);
-			const mapped = index >= 0 ? projected.indexMap[index] : undefined;
+			const index = added.original.steps.findIndex((step) => stepClaimKey(step) === ref.stepKey);
+			const mapped = index >= 0 ? added.indexMap[index] : undefined;
 			if (mapped !== undefined && mapped >= 0) {
-				focusedTrailStep = { trailId: projected.trail.id, stepIndex: mapped, showFile: false };
+				focusedTrailStep = { trailId: added.trail.id, stepIndex: mapped, showFile: false };
 			}
 		}
 	}
@@ -235,9 +158,13 @@ export function projectProposal(
 		const ns = qualify(delta.modelId, delta.component.alias);
 		introduced.set(ns, { ...delta.component, alias: ns });
 		ensureComponent(ns);
+		componentChanges.set(ns, "added");
 		const added = namespaceTrail(delta.trail, delta.modelId).trail;
 		trails.set(added.id, added);
 		trailChanges.set(added.id, "added");
+		// Open on the new trail: the new component is only on it, and would otherwise be hidden
+		// behind the cited trail's focus.
+		focusedTrailStep = { trailId: added.id, showFile: false };
 		if (preview) {
 			proposedTrailIds.add(added.id);
 			proposedComponentAliases.add(ns);
@@ -245,6 +172,8 @@ export function projectProposal(
 	} else if (delta.kind === "component-remove" && (accepted || preview)) {
 		const ns = resolve(delta.componentAlias, delta.modelId);
 		if (ns) {
+			// Marked while staged too, so the node says what is about to happen to it.
+			componentChanges.set(ns, "removed");
 			if (accepted) {
 				ensureComponent(ns);
 				removedComponentAliases.add(ns);
@@ -289,6 +218,7 @@ export function projectProposal(
 		proposedTrailIds,
 		trailChanges,
 		stepChanges,
+		componentChanges,
 		proposedComponentAliases,
 		removedComponentAliases,
 		stepHistory,

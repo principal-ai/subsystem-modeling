@@ -272,4 +272,40 @@ describe("c4 sketch store", () => {
 		});
 		expect(result.ok).toBe(false);
 	});
+
+	test("an external system may name the resource it is, and a malformed one is rejected", () => {
+		const external = (resource: unknown) => ({
+			...MODEL,
+			nodes: [
+				...MODEL.nodes,
+				{
+					kind: "external-system",
+					id: "external:review-bot",
+					label: "Review bot",
+					state: "accepted",
+					resource,
+				},
+			],
+		});
+		expect(
+			validateC4SketchModel(
+				external({
+					resourceKey: "github:app:acme-review-bot",
+					provider: "github",
+					resourceType: "app",
+					name: "acme-review-bot",
+				}),
+			),
+		).toEqual([]);
+		const index = MODEL.nodes.length;
+		expect(validateC4SketchModel(external("github:app:acme-review-bot"))).toEqual([
+			`nodes[${index}].resource must be an object`,
+		]);
+		expect(
+			validateC4SketchModel(external({ resourceKey: "github:app:x", provider: "github" })),
+		).toEqual([
+			`nodes[${index}].resource.resourceType is required`,
+			`nodes[${index}].resource.name is required`,
+		]);
+	});
 });

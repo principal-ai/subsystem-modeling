@@ -771,7 +771,7 @@ export async function handleSubsystemModelRequest(
 		}
 		if (method === "POST") {
 			const body = await parseBody(req);
-			const checked = checkAgentWalkthroughEvent(body);
+			const checked = checkAgentWalkthroughEvent(body, id);
 			if (!checked.ok) return error(checked.error);
 			const event = checked.event;
 			const buffer = walkthroughBuffers.get(id) ?? [];

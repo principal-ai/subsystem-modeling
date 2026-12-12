@@ -6,6 +6,7 @@
 
 import type { ProposalStatus } from "../../shared/agentWalkthroughEvents";
 import type { ActivityEntry, WalkthroughState } from "./agentWalkthroughReducer";
+import { trailsAffectedByRemoval } from "./trailEffects";
 
 export type OverviewPhase = "idle" | "working" | "awaiting" | "accepted" | "declined";
 
@@ -207,6 +208,9 @@ export function deriveOverview(
 		return row;
 	};
 
+	// The trails a scoped walkthrough declared it will visit, across its models.
+	for (const ref of state.walkthrough?.scope?.trails ?? []) trailRow(ref.modelId, ref.trailId);
+
 	// Cited trails. A step is cited, but the trail is what the card lists.
 	for (const p of state.change?.proposals ?? []) {
 		for (const ref of p.context) {
@@ -216,27 +220,13 @@ export function deriveOverview(
 		}
 	}
 
-	/**
-	 * Trails a component removal affects in the open model: gone if every step
-	 * touched the component, otherwise shortened. Counts steps already dropped
-	 * by an accepted removal (kept in `stepHistory`) so the answer is stable
-	 * before and after the decision. Other models' trails are unknown here.
-	 */
+	/** A component removal's effect on the open model's trails (see `trailsAffectedByRemoval`). */
 	const applyRemoval = (proposalId: string, alias: string) => {
-		for (const trail of state.trails) {
-			const touchesNow = trail.steps.filter((st) => st.from === alias || st.to === alias).length;
-			const dropped = state.stepHistory.filter(
-				(h) =>
-					h.kind === "removed" &&
-					h.trailId === trail.id &&
-					(h.previous.from === alias || h.previous.to === alias),
-			).length;
-			if (touchesNow + dropped === 0) continue;
-			const remaining = trail.steps.length - touchesNow;
-			trailRow(context.primary.id, trail.id, trail.title).effects.push({
-				proposalId,
-				kind: remaining === 0 ? "remove-trail" : "change-trail",
-			});
+		// A scoped walkthrough swaps in a composed model whose trail ids are namespaced, so the
+		// open model's own trails are not what is in `state.trails`.
+		if (state.walkthrough?.rebased) return;
+		for (const { trail, kind } of trailsAffectedByRemoval(state.trails, state.stepHistory, alias)) {
+			trailRow(context.primary.id, trail.id, trail.title).effects.push({ proposalId, kind });
 		}
 	};
 

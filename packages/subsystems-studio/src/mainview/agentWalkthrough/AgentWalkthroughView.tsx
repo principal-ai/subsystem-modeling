@@ -20,6 +20,11 @@ import { AgentOverviewPanel } from "./AgentOverviewPanel";
 import { deriveOverview } from "./agentOverview";
 import { ProposalContextView } from "./ProposalContextView";
 import { useSourceModels } from "./useSourceModels";
+import { useDrawsOn } from "./useDrawsOn";
+import { FilePenLine, Footprints, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { composeWalkthrough } from "./composeModel";
+
+const NO_TRAILS: never[] = [];
 
 const animationStyles = `
   @keyframes agent-working-star {
@@ -87,9 +92,28 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 			ids.add(p.delta.modelId);
 		}
 		if (walkthrough?.state.sourceModelId) ids.add(walkthrough.state.sourceModelId);
+		// A guide that declared a scope visits trails in these models.
+		for (const ref of walkthrough?.state.walkthrough?.scope?.trails ?? []) ids.add(ref.modelId);
 		return [...ids];
-	}, [walkthrough?.state.change, walkthrough?.state.sourceModelId]);
+	}, [walkthrough?.state.change, walkthrough?.state.sourceModelId, walkthrough?.state.walkthrough?.scope]);
 	const { sources, loading: sourcesLoading } = useSourceModels(changeModelIds, graph);
+
+	// A scoped guide's composed model gets the same "Draws on" as a proposal's, linked to its graph.
+	const scopedComposed = !!walkthrough?.state.walkthrough?.scope && !!walkthrough.state.walkthrough.rebased;
+	const scopedTrails = useMemo(
+		() => (scopedComposed ? (walkthrough?.state.trails ?? NO_TRAILS) : NO_TRAILS),
+		[scopedComposed, walkthrough?.state.trails],
+	);
+	const drawsOn = useDrawsOn({ trails: scopedTrails, sources });
+
+	// A guide with a declared scope starts on the open model and is swapped onto the model
+	// composed from just the trails it declared, once those models have loaded.
+	const scopeToCompose = walkthrough?.scopeToCompose ?? null;
+	const rebase = walkthrough?.rebase;
+	useEffect(() => {
+		if (!scopeToCompose || !rebase || sourcesLoading) return;
+		rebase(composeWalkthrough(scopeToCompose, sources, graphId));
+	}, [scopeToCompose, rebase, sourcesLoading, sources, graphId]);
 	const overview = useMemo(
 		() =>
 			walkthrough && graph
@@ -179,6 +203,25 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 				</span>
 			</div>
 		) : null;
+
+	// What the composed model could not resolve, so a bad reference is visible, not silently absent.
+	const scopeWarning = state.walkthrough?.unresolved?.length ? (
+		<div style={{ fontFamily: mono, fontSize: small, lineHeight: 1.5, color: theme.colors.warning ?? "#eab308" }}>
+			Could not resolve: {state.walkthrough.unresolved.join(", ")}
+		</div>
+	) : null;
+	const afterDescription =
+		guidePanel || scopeWarning || (scopedComposed && drawsOn.node) ? (
+			<div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+				{scopedComposed && drawsOn.node}
+				{guidePanel}
+				{scopeWarning}
+			</div>
+		) : null;
+	// A scoped guide has its own composed model, so it keeps its own saved layout.
+	const scopeKey = state.walkthrough?.scope
+		? state.walkthrough.scope.trails.map((t) => `${t.modelId}/${t.trailId}`).join(",")
+		: null;
 
 	const navButton = (primary: boolean, disabled: boolean): CSSProperties => ({
 		padding: "4px 10px",
@@ -419,6 +462,13 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 		</span>
 	);
 
+	// The icon beside the title says what it names.
+	const titleKind: { Icon: LucideIcon; label: string } = selectedProposal
+		? { Icon: FilePenLine, label: "Proposal" }
+		: state.walkthrough
+			? { Icon: Footprints, label: "Walkthrough" }
+			: { Icon: LayoutDashboard, label: "Subsystem model" };
+
 	// A proposal always gets the driven header: it carries Back and Overview.
 	const drivenHeader = drivenHeaderMode || inProposal ? (
 		<header
@@ -436,31 +486,26 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 		>
 			<span
 				style={{
-					fontSize: small,
-					letterSpacing: "0.08em",
-					fontWeight: 600,
-					color: accent,
-					whiteSpace: "nowrap",
-				}}
-			>
-				AGENT-DRIVEN
-			</span>
-			<span
-				style={{
 					position: "absolute",
 					left: "50%",
 					transform: "translateX(-50%)",
 					maxWidth: "calc(100% - 320px)",
+					display: "flex",
+					alignItems: "center",
+					gap: 10,
 					fontSize: theme.fontSizes[2],
 					color: theme.colors.text,
-					whiteSpace: "nowrap",
-					overflow: "hidden",
-					textOverflow: "ellipsis",
-					textAlign: "center",
 					pointerEvents: "none",
 				}}
 			>
-				{selectedProposal?.name ?? state.walkthrough?.question ?? graph.title}
+				{/* What the title names: a proposal, a walkthrough (it is the guide's question), or the
+				    subsystem model itself. */}
+				<span title={titleKind.label} style={{ display: "inline-flex", flexShrink: 0, color: muted }}>
+					<titleKind.Icon size={20} strokeWidth={1.75} aria-label={titleKind.label} />
+				</span>
+				<span style={{ minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+					{selectedProposal?.name ?? state.walkthrough?.question ?? graph.title}
+				</span>
 			</span>
 			<span style={{ marginLeft: "auto" }}>{headerButtons}</span>
 		</header>
@@ -504,19 +549,22 @@ export function AgentWalkthroughView({ graphId }: { graphId: string }) {
 									canvasOverlay={statusOnlyStack}
 								/>
 							)
+						) : walkthrough.scopeToCompose ? (
+							<Centered color={muted}>Loading the models this walkthrough visits…</Centered>
 						) : (
 						<SubsystemComponentGraph
 							{...walkthrough.graphProps}
+							{...(scopedComposed ? drawsOn.graphProps : {})}
 							canvasOverlay={graphCardStack}
 							trailFocusDurationMs={600}
 							focusVerticalBiasPx={96}
-							persistKey={`${graphId}:agent-walkthrough`}
+							persistKey={scopeKey ? `${graphId}:walkthrough:${scopeKey}` : `${graphId}:agent-walkthrough`}
 							onRemoveStepEmphasis={onRemoveStepEmphasis}
-							sidebarAfterDescription={guidePanel}
+							sidebarAfterDescription={afterDescription}
 							hideHeader={drivenHeaderMode}
 							headerActions={drivenHeaderMode ? undefined : headerButtons}
 							title={graph.title}
-							description={state.walkthrough ? undefined : graph.description}
+							description={state.walkthrough?.description ?? (state.walkthrough ? undefined : graph.description)}
 							notes={state.walkthrough ? undefined : graph.notes}
 						/>
 						)}

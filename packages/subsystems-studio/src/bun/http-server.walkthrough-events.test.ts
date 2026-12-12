@@ -69,4 +69,40 @@ describe("walkthrough-events route", () => {
 		const ok = await call("POST", change({ kind: "component-remove", modelId: "booking", componentAlias: "mailer" }));
 		expect(ok.status).toBe(202);
 	});
+
+	describe("a guide that walks trails in other models must declare them up front", () => {
+		// The route's model is m1.
+		const guide = (extra: Record<string, unknown>, steps: Record<string, unknown>[]) => ({
+			kind: "guide",
+			id: "g",
+			question: "q",
+			steps: steps.map((s, i) => ({ id: `s${i}`, title: `${i}`, body: "b", ...s })),
+			...extra,
+		});
+		const errorOf = async (res: Response) => ((await res.json()) as { error: string }).error;
+
+		test("a guide over the open model needs no scope", async () => {
+			expect((await call("POST", guide({}, [{ trailId: "t1" }]))).status).toBe(202);
+			expect((await call("POST", guide({}, [{ modelId: "m1", trailId: "t1" }]))).status).toBe(202);
+		});
+
+		test("naming another model without a scope is rejected, pointing at scope", async () => {
+			const res = await call("POST", guide({}, [{ modelId: "m2", trailId: "t9" }]));
+			expect(res.status).toBe(400);
+			expect(await errorOf(res)).toContain("declares no scope");
+		});
+
+		test("with a scope, every step must be one of the declared trails", async () => {
+			const scope = { trails: [{ modelId: "m1", trailId: "t1" }, { modelId: "m2", trailId: "t9" }] };
+			expect((await call("POST", guide({ scope }, [{ trailId: "t1" }, { modelId: "m2", trailId: "t9" }]))).status).toBe(202);
+			const undeclared = await call("POST", guide({ scope }, [{ modelId: "m2", trailId: "other" }]));
+			expect(undeclared.status).toBe(400);
+			expect(await errorOf(undeclared)).toContain("m2/other");
+		});
+
+		test("a malformed scope is rejected", async () => {
+			expect((await call("POST", guide({ scope: { trails: [] } }, [{ trailId: "t1" }]))).status).toBe(400);
+			expect((await call("POST", guide({ scope: { trails: [{ modelId: "m1" }] } }, [{ trailId: "t1" }]))).status).toBe(400);
+		});
+	});
 });

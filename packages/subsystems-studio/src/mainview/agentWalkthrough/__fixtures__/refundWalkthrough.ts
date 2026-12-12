@@ -135,6 +135,8 @@ export const stepProposalScript: AgentWalkthroughEvent[] = [
 		id: "s-4",
 		tool: "subsystem_model_guided_walkthrough",
 		question: "Where does cancellation stop, and what should happen next?",
+		description:
+			"Follows a cancellation through the Booking model to the point where it stops at the store, then looks at what the next step should be.",
 		steps: [
 			{ id: "gs-frame", title: "1 · Frame the cancel trail", trailId: "wt-cancel", body: "Select the whole cancel flow first. No file opens." },
 			{ id: "gs-send", title: "2 · Send the cancel", trailId: "wt-cancel", stepIndex: 0, body: "The page sends the booking id to the API." },
@@ -256,6 +258,8 @@ export const refundChangeScript: AgentWalkthroughEvent[] = [
 		id: "c-4",
 		tool: "subsystem_model_guided_walkthrough",
 		question: "How does a booking get confirmed or cancelled, and where would refunds fit?",
+		description:
+			"Walks the booking and cancel flows in Booking, to see where a refund would have to hook in before staging a change that also touches Payments.",
 		steps: [
 			{ id: "cg-book", title: "1 · Booking flow", trailId: "wt-book", body: "The booking path ends in a confirmation email." },
 			{ id: "cg-cancel", title: "2 · Cancel flow", trailId: "wt-cancel", body: "Cancellation stops at the store — no refund hop." },
@@ -272,6 +276,38 @@ export const refundChangeScript: AgentWalkthroughEvent[] = [
 	{ kind: "agent-working", id: "c-13", text: "The mailer retirement is the third proposal, in the same change.", workingOn: "reviewing the mailer retirement", proposalId: "p-retire-mailer" },
 	{ kind: "activate-proposal", id: "c-14", tool: "focus_proposal_context", text: "Switch to the mailer retirement proposal.", proposalId: "p-retire-mailer" },
 	{ kind: "agent-decision", id: "c-15", text: "These three proposals answer one change request, so I am accepting them together.", decision: "accepted" },
+];
+
+// ---------------------------------------------------------------------------
+// Script 3 — a walkthrough across two models, with its scope declared up front.
+// ---------------------------------------------------------------------------
+
+export const crossModelWalkthroughScript: AgentWalkthroughEvent[] = [
+	{ kind: "prompt", id: "x-1", text: "Walk me through how a cancel reaches payments." },
+	{ kind: "agent", id: "x-2", text: "I will follow the cancel flow in Booking, then the refund path it would hand off to in Payments." },
+	{ kind: "open-model", id: "x-3", tool: "open_subsystem_model", text: "Open the booking model." },
+	{
+		kind: "guide",
+		id: "x-4",
+		tool: "subsystem_model_guided_walkthrough",
+		question: "How does a cancel reach payments?",
+		description:
+			"Follows a cancellation through Booking until it stops at the store, then the refund path Payments already has. Nothing connects the two today.",
+		// The trails the guide visits, declared up front. Only these are drawn.
+		scope: {
+			trails: [
+				{ modelId: BOOKING_ID, trailId: "wt-cancel" },
+				{ modelId: PAYMENTS_ID, trailId: "pt-refund" },
+			],
+		},
+		steps: [
+			{ id: "xg-frame", title: "1 · Frame the cancel flow", trailId: "wt-cancel", body: "Cancellation in the Booking model: the page sends the booking id, the API marks it cancelled." },
+			{ id: "xg-stops", title: "2 · Where it stops", trailId: "wt-cancel", stepIndex: 1, body: "It stops at the store. Nothing hands off to payments.", guidance: "This is where a refund would have to start." },
+			{ id: "xg-pay", title: "3 · The refund path", modelId: PAYMENTS_ID, trailId: "pt-refund", body: "Payments already knows how to reverse a charge." },
+			{ id: "xg-ledger", title: "4 · Recorded in the ledger", modelId: PAYMENTS_ID, trailId: "pt-refund", stepIndex: 1, body: "The gateway records the reversal in the refund ledger." },
+		],
+	},
+	{ kind: "walk-steps", id: "x-5", tool: "subsystem_model_walkthrough_steps", pauseMs: 1500, stepIds: ["xg-frame", "xg-stops", "xg-pay", "xg-ledger"] },
 ];
 
 /** Seed for the reducer when a story reduces a script without the tab. */

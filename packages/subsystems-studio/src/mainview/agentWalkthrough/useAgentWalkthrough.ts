@@ -24,12 +24,16 @@ import {
 } from "@principal-ai/subsystems-react";
 import type {
 	AgentWalkthroughEvent,
+	GuideScope,
 	GuideStep,
 } from "../../shared/agentWalkthroughEvents";
+import type { ComposedWalkthrough } from "./composeModel";
 import { agentWalkthroughEventSubscribers, electrobun } from "../rpc";
+import { deriveWalkthroughMarks } from "./walkthroughMarks";
 import {
 	applyWalkthroughEvent,
 	initialWalkthroughState,
+	rebaseWalkthrough,
 	type WalkthroughState,
 } from "./agentWalkthroughReducer";
 
@@ -49,6 +53,9 @@ type GraphOverlayProps = Pick<
 	| "workingComponentAliases"
 	| "removedComponentAliases"
 	| "stepEmphasis"
+	| "trailChanges"
+	| "stepChanges"
+	| "componentChanges"
 >;
 
 export type AgentWalkthrough = {
@@ -58,6 +65,10 @@ export type AgentWalkthrough = {
 	activeGuideIndex: number;
 	stepCount: number;
 	moveStep: (delta: number) => void;
+	/** The scope of a guide that still has to be swapped onto its composed model, else null. */
+	scopeToCompose: GuideScope | null;
+	/** Swap the guide onto its composed model (once its source models have loaded). */
+	rebase: (composed: ComposedWalkthrough) => void;
 	/** Remove the guidance emphasis attached to one step. */
 	removeGuidance: (trail: SubsystemTrail, stepIndex: number) => void;
 	/** Drop all walkthrough state and return to the plain model view. */
@@ -172,6 +183,12 @@ export function useAgentWalkthrough(
 	}, []);
 
 	const dismiss = useCallback(() => setState(null), []);
+
+	const rebase = useCallback(
+		(composed: ComposedWalkthrough) =>
+			setState((prev) => (prev ? rebaseWalkthrough(prev, composed) : prev)),
+		[],
+	);
 
 	const removeGuidance = useCallback((trail: SubsystemTrail, stepIndex: number) => {
 		const target = trail.steps[stepIndex];
@@ -336,6 +353,13 @@ export function useAgentWalkthrough(
 		};
 	}, [state?.walkthrough, activeGuideStep]);
 
+	// What proposals do to the open model's trails, drawn with the same colour and badge as in a
+	// proposal's own view.
+	const marks = useMemo(
+		() => (state ? deriveWalkthroughMarks(state, graphId, visibleTrails) : null),
+		[state, graphId, visibleTrails],
+	);
+
 	return useMemo(() => {
 		if (!state) return null;
 		const staged = !state.lastDecision;
@@ -345,6 +369,9 @@ export function useAgentWalkthrough(
 			activeGuideIndex,
 			stepCount: state.walkthrough?.steps.length ?? 0,
 			moveStep,
+			scopeToCompose:
+				state.walkthrough?.scope && !state.walkthrough.rebased ? state.walkthrough.scope : null,
+			rebase,
 			removeGuidance,
 			dismiss,
 			graphProps: {
@@ -369,6 +396,9 @@ export function useAgentWalkthrough(
 				workingComponentAliases,
 				removedComponentAliases: state.removedComponentAliases,
 				stepEmphasis: emphasis,
+				trailChanges: marks?.trailChanges,
+				stepChanges: marks?.stepChanges,
+				componentChanges: marks?.componentChanges,
 			},
 		};
 	}, [
@@ -376,6 +406,7 @@ export function useAgentWalkthrough(
 		activeGuideStep,
 		activeGuideIndex,
 		moveStep,
+		rebase,
 		removeGuidance,
 		dismiss,
 		visibleComponents,
@@ -385,5 +416,6 @@ export function useAgentWalkthrough(
 		stepNumberLabels,
 		workingComponentAliases,
 		emphasis,
+		marks,
 	]);
 }

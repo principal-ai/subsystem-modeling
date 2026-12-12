@@ -26,6 +26,7 @@ import {
 	type SymbolInspection,
 	type TrailViewerContext,
 } from "@principal-ai/subsystems-react";
+import { openExternalResource } from "../openExternalResource";
 import { electrobun, maintainLivePanelSubscribers, opencodeLiveFeedSubscribers, reloadSubscribers, subsystemModelChangeSubscribers, subsystemModelMaintainChangeSubscribers } from "../rpc";
 import type { SubsystemVerificationLane, VerificationLaneStatus } from "../../shared/contract";
 import { CenteredMessage } from "../ui";
@@ -706,6 +707,7 @@ export function SubsystemModelView({
 				components={graph.components}
 				trails={graph.trails}
 				persistKey={graphId}
+				onOpenExternal={openExternalResource}
 				onReorderTrails={onReorderTrails}
 				initialTrailId={focusTrailId}
 				onShare={() => setShareOpen(true)}

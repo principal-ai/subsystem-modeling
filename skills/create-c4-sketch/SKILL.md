@@ -129,13 +129,19 @@ an existing container id.
 |---|---|---|
 | `container` | `id`, `label`, `containerKind` (`application` or `data-store`) | `technology`, `process`, `description`, `parentId` |
 | `component` | `id`, `label`, `container` | `technology`, `members`, `description` |
-| `external-system` | `id`, `label` | `technology`, `members`, `description` |
+| `external-system` | `id`, `label` | `technology`, `members`, `description`, `resource` |
 | `person` | `id`, `label` | `description` |
 
 - `state` is forced to `proposed` by the store. Do not send `accepted` or
   `rejected`.
 - `technology` is usually expected by C4, but a sketch may leave it blank when
   unknown. The card shows what is missing.
+- `resource` says which concrete thing at a provider an external system is:
+  `{ "resourceKey": "github:app:<slug>", "provider": "github", "resourceType":
+  "app", "name": "<slug>" }`. All four fields are required when it is set. The
+  card then shows the provider's mark and a link that opens it. Only
+  `github:app` has a link so far. Set it only when you have read the real name
+  from the repo or the user; never guess a slug. Needs Studio ≥ 0.20.57.
 - `description` is the short sidebar blurb: plain text or light Markdown, at
   most **200 characters**. It renders at the top of the left sidebar.
 - `notes` is the extended Markdown document. When set, the description's

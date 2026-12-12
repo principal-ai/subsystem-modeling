@@ -10,6 +10,7 @@ import {
 import { AgentWalkthroughView } from "./AgentWalkthroughView";
 import {
 	BOOKING_ID,
+	crossModelWalkthroughScript,
 	fixtureModels,
 	refundChangeScript,
 	stepProposalScript,
@@ -157,4 +158,13 @@ export const RefundChange: Story = {
  */
 export const OpenedMidRun: Story = {
 	args: { script: refundChangeScript, preloaded: 10 },
+};
+
+/**
+ * A walkthrough across two models. The guide declares up front the trails it visits, so the
+ * graph shows just those two trails and the components they run through, composed from
+ * Booking and Payments, instead of the whole open model. Steps 3 and 4 are in Payments.
+ */
+export const CrossModelWalkthrough: Story = {
+	args: { script: crossModelWalkthroughScript },
 };

@@ -150,6 +150,20 @@ export function c4SketchFilePath(id: string): string {
  * fields a top-down sketch may not know yet (technology, description); strict
  * on identity and references, so a broken edge/container cannot be stored.
  */
+function pushAnchorProblems(problems: string[], anchor: unknown, path: string): void {
+	if (anchor === undefined) return;
+	if (!isRecord(anchor)) {
+		problems.push(`${path} must be an object`);
+		return;
+	}
+	for (const field of ["resourceKey", "provider", "resourceType", "name"]) {
+		const value = anchor[field];
+		if (typeof value !== "string" || !value.trim()) {
+			problems.push(`${path}.${field} is required`);
+		}
+	}
+}
+
 export function validateC4SketchModel(model: unknown): string[] {
 	const problems: string[] = [];
 	if (!isRecord(model)) return ["model is required"];
@@ -209,19 +223,12 @@ export function validateC4SketchModel(model: unknown): string[] {
 			}
 			// The configured anchor is optional, but a malformed one would draw a
 			// badge that joins to no observation.
-			const deployment = node["deployment"];
-			if (deployment !== undefined) {
-				if (!isRecord(deployment)) {
-					problems.push(`nodes[${index}].deployment must be an object`);
-				} else {
-					for (const field of ["resourceKey", "provider", "resourceType", "name"]) {
-						const value = deployment[field];
-						if (typeof value !== "string" || !value.trim()) {
-							problems.push(`nodes[${index}].deployment.${field} is required`);
-						}
-					}
-				}
-			}
+			pushAnchorProblems(problems, node["deployment"], `nodes[${index}].deployment`);
+		}
+		if (kind === "external-system") {
+			// The resource an external system names itself as (a GitHub App, say)
+			// is the same anchor, and fails the same way when malformed.
+			pushAnchorProblems(problems, node["resource"], `nodes[${index}].resource`);
 		}
 		if (kind === "component") {
 			const container = node["container"];

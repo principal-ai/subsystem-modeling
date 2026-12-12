@@ -18,9 +18,18 @@ import type {
 	SubsystemTrailStep,
 } from "@principal-ai/subsystems-react";
 
+/**
+ * The trails a guide will visit, declared up front. When present the walkthrough shows
+ * exactly these trails, composed from their models — nothing else (light, like a
+ * proposal's view). Omit it for a guide over the open model, which shows the whole model.
+ */
+export type GuideScope = { trails: { modelId: string; trailId: string }[] };
+
 export type GuideStep = {
 	id: string;
 	title: string;
+	/** The model the trail is in. Defaults to the open model. */
+	modelId?: string;
 	trailId: string;
 	/** Omit for whole-trail focus (no file drawer). */
 	stepIndex?: number;
@@ -102,6 +111,10 @@ export type AgentWalkthroughEvent =
 			tool?: string;
 			question: string;
 			steps: GuideStep[];
+			/** What this walkthrough covers, in the agent's words. Shown in the sidebar. */
+			description?: string;
+			/** Declare the trails the steps visit, across any models. See `GuideScope`. */
+			scope?: GuideScope;
 	  }
 	| {
 			kind: "walk-steps";
@@ -190,6 +203,8 @@ export const AGENT_WALKTHROUGH_EVENT_KINDS: ReadonlySet<string> = new Set([
  */
 export function checkAgentWalkthroughEvent(
 	value: unknown,
+	/** The model the walkthrough is open on (the route's `:id`), for checking a guide's steps. */
+	openModelId?: string,
 ): { ok: true; event: AgentWalkthroughEvent } | { ok: false; error: string } {
 	if (typeof value !== "object" || value === null) {
 		return { ok: false, error: "body must be a JSON object" };
@@ -201,6 +216,10 @@ export function checkAgentWalkthroughEvent(
 			ok: false,
 			error: `unknown \`kind\`; expected one of: ${[...AGENT_WALKTHROUGH_EVENT_KINDS].join(", ")}`,
 		};
+	}
+	if (v["kind"] === "guide") {
+		const problem = checkGuide(v, openModelId);
+		if (problem) return { ok: false, error: problem };
 	}
 	if (v["kind"] === "open-proposal-context") {
 		const proposals = (v["change"] as { proposals?: unknown } | undefined)?.proposals;
@@ -218,6 +237,46 @@ export function checkAgentWalkthroughEvent(
 		}
 	}
 	return { ok: true, event: value as AgentWalkthroughEvent };
+}
+
+/**
+ * A guide that visits trails in other models must say so up front: `scope` lists every
+ * trail it will visit, and each step must be one of them. A guide without a scope is
+ * over the open model, so none of its steps may name a different model.
+ */
+function checkGuide(v: Record<string, unknown>, openModelId: string | undefined): string | null {
+	const steps = v["steps"];
+	if (!Array.isArray(steps)) return "`steps` must be an array";
+	const scope = v["scope"] as { trails?: unknown } | undefined;
+	if (scope === undefined) {
+		for (const [i, step] of steps.entries()) {
+			const modelId = (step as { modelId?: unknown } | null)?.modelId;
+			if (typeof modelId === "string" && modelId !== "" && openModelId !== undefined && modelId !== openModelId) {
+				return `steps[${i}] is in model "${modelId}", but the guide declares no scope. Declare \`scope: { trails: [...] }\` to walk trails in other models.`;
+			}
+		}
+		return null;
+	}
+	if (!Array.isArray(scope.trails) || scope.trails.length === 0) {
+		return "`scope.trails` must be a non-empty array of { modelId, trailId }";
+	}
+	const declared = new Set<string>();
+	for (const [i, ref] of scope.trails.entries()) {
+		const r = ref as { modelId?: unknown; trailId?: unknown } | null;
+		if (typeof r?.modelId !== "string" || r.modelId === "" || typeof r.trailId !== "string" || r.trailId === "") {
+			return `scope.trails[${i}] must have a string modelId and trailId`;
+		}
+		declared.add(`${r.modelId}/${r.trailId}`);
+	}
+	for (const [i, step] of steps.entries()) {
+		const s = step as { modelId?: unknown; trailId?: unknown } | null;
+		const modelId = typeof s?.modelId === "string" && s.modelId !== "" ? s.modelId : openModelId;
+		if (modelId === undefined) continue; // no open model to default to; nothing to check against
+		if (typeof s?.trailId !== "string" || !declared.has(`${modelId}/${s.trailId}`)) {
+			return `steps[${i}] visits ${modelId}/${String(s?.trailId)}, which the guide's scope does not declare`;
+		}
+	}
+	return null;
 }
 
 export function parseAgentWalkthroughEvent(value: unknown): AgentWalkthroughEvent | null {

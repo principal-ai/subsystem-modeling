@@ -6,6 +6,7 @@ import {
 } from "@principal-ai/subsystems-react";
 import { remoteModelSourceUrl, type RemoteModel } from "../../shared/remote-models";
 import { electrobun } from "../rpc";
+import { openExternalResource } from "../openExternalResource";
 import { CenteredMessage } from "../ui";
 
 /** Read-only graph: no local store identity, mutations, audits, or maintenance. */
@@ -74,6 +75,7 @@ export function RemoteSubsystemGraph({ model, onRefresh }: { model: RemoteModel;
 					description={model.document.description}
 					notes={model.document.notes}
 					persistKey={`remote:${model.source.id}:${model.key}`}
+					onOpenExternal={openExternalResource}
 					renderFileViewer={renderFileViewer}
 					renderTrailViewer={renderTrailViewer}
 				/>

@@ -237,4 +237,24 @@ describe("deriveOverview", () => {
 			["Two steps", ["change-trail"]],
 		]);
 	});
+
+	test("a scoped walkthrough lists the models and trails it declared it will visit", () => {
+		const o = deriveOverview(
+			run([
+				{
+					kind: "guide",
+					id: "g",
+					question: "q",
+					scope: { trails: [{ modelId: "m-main", trailId: "t1" }, { modelId: "payments", trailId: "pt-refund" }] },
+					steps: [{ id: "s", title: "1", trailId: "t1", body: "b" }],
+				},
+			]),
+			{ ...ctx, trailTitle: (m, t) => (m === "payments" && t === "pt-refund" ? "Issue refund" : undefined) },
+		);
+		const byId = Object.fromEntries(o.models.map((m) => [m.id, m]));
+		expect(Object.keys(byId)).toEqual(["m-main", "payments"]);
+		expect(byId["m-main"]!.trails.map((t) => t.title)).toEqual(["Book a slot"]);
+		expect(byId["payments"]!.title).toBe("Payments");
+		expect(byId["payments"]!.trails.map((t) => [t.title, t.effects, t.citedBy])).toEqual([["Issue refund", [], []]]);
+	});
 });

@@ -237,4 +237,46 @@ describe("projectProposal", () => {
 			expect(projectProposal(proposal("p-cancel-trail", "rejected"), sources).stepChanges.size).toBe(0);
 		});
 	});
+
+	describe("componentChanges: which components are added or removed", () => {
+		const components = (p: ReturnType<typeof projectProposal>) => Object.fromEntries(p.componentChanges);
+
+		test("a component add marks the new component, before and after the decision", () => {
+			for (const status of ["staged", "accepted"] as const) {
+				expect(components(projectProposal(proposal("p-refund-audit", status), sources))).toEqual({
+					[`${PAYMENTS_ID}::pay-audit`]: "added",
+				});
+			}
+		});
+
+		test("a component removal marks it removed even while staged, so the node says what is about to happen", () => {
+			for (const status of ["staged", "accepted"] as const) {
+				expect(components(projectProposal(proposal("p-retire-mailer", status), sources))).toEqual({
+					[`${BOOKING_ID}::mailer`]: "removed",
+				});
+			}
+		});
+
+		test("a trail replacement touches no component; neither does a declined proposal", () => {
+			expect(projectProposal(proposal("p-cancel-trail"), sources).componentChanges.size).toBe(0);
+			expect(projectProposal(proposal("p-retire-mailer", "rejected"), sources).componentChanges.size).toBe(0);
+		});
+	});
+
+	describe("focusedTrailStep: the graph opens where the proposal's point is on screen", () => {
+		test("a component add opens on its new trail, so the new component is not hidden", () => {
+			for (const status of ["staged", "accepted"] as const) {
+				expect(projectProposal(proposal("p-refund-audit", status), sources).focusedTrailStep).toEqual({
+					trailId: `${PAYMENTS_ID}::pt-refund-audit`,
+					showFile: false,
+				});
+			}
+		});
+
+		test("the others open on the first cited step", () => {
+			expect(projectProposal(proposal("p-cancel-trail"), sources).focusedTrailStep?.trailId).toBe(`${BOOKING_ID}::wt-cancel`);
+			// The mailer is on the cited trail, so it is on screen without moving the focus.
+			expect(projectProposal(proposal("p-retire-mailer"), sources).focusedTrailStep?.trailId).toBe(`${BOOKING_ID}::wt-book`);
+		});
+	});
 });
