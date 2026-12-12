@@ -24,7 +24,7 @@ export function ShareButton({ onClick }: { onClick: () => void }) {
         padding: '0 10px',
         borderRadius: 6,
         border: `1px solid ${theme.colors.border}`,
-        background: hover ? theme.colors.backgroundSecondary ?? theme.colors.border : 'transparent',
+        background: hover ? theme.colors.backgroundSecondary : 'transparent',
         color: theme.colors.textSecondary,
         font: 'inherit',
         fontSize: theme.fontSizes[1],

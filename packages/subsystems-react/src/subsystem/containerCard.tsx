@@ -88,7 +88,7 @@ export function ContainerCardHeader({
   centered = false,
 }: ContainerCardHeaderProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <>
       {/* The label row: the name, then the kind mark. Two lines rather than an

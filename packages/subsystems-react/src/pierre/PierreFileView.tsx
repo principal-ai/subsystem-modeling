@@ -135,7 +135,7 @@ export function PierreFileView({
       );
     }
     return (
-      <div style={{ padding: 16, color: theme.colors.error ?? '#e5534b' }}>
+      <div style={{ padding: 16, color: theme.colors.errorText }}>
         {error}
       </div>
     );

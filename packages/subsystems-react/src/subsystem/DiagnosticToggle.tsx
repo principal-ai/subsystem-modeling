@@ -114,7 +114,7 @@ export function SubsystemDiagnosticToggle({
 }: SubsystemDiagnosticToggleProps) {
   const { theme } = useTheme();
   const [hover, setHover] = useState(false);
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const color = diagnosticStatusColor(status, theme.colors, muted);
   const label = diagnosticTitle({
     status,
@@ -129,7 +129,7 @@ export function SubsystemDiagnosticToggle({
   // Green regardless of status: this marks "a click fixes this", not severity,
   // and green is the same accent the per-finding Apply button uses.
   const showFixable = fixableCount > 0 && !busy;
-  const fixableColor = theme.colors.success ?? '#2da44e';
+  const fixableColor = theme.colors.success;
   const background = active
     ? segmented ? theme.colors.border : hexWithAlpha(color, hover ? 0.24 : 0.16)
     : hover
@@ -183,7 +183,7 @@ export function SubsystemDiagnosticToggle({
                 height: 6,
                 borderRadius: '50%',
                 border: `1.5px solid ${color}`,
-                background: theme.colors.backgroundSecondary ?? theme.colors.background,
+                background: theme.colors.backgroundSecondary,
               }}
             />
           )}

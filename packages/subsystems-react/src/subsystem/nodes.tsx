@@ -205,7 +205,7 @@ function NodeStateMarker({
   count?: number;
 }) {
   const { theme } = useTheme();
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const nodeBg = theme.colors.backgroundSecondary;
   const showCount = (count ?? 0) > 1;
   return (
     <div
@@ -281,7 +281,7 @@ function NodeChangeMarker({
 }) {
   const { theme } = useTheme();
   const tone = trailChangeColor(theme, change);
-  const ring = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const ring = theme.colors.backgroundSecondary;
   const label = COMPONENT_CHANGE_LABEL[change];
   return (
     <div
@@ -334,7 +334,7 @@ function IssueChip({
   anchor: React.CSSProperties;
 }) {
   const { theme } = useTheme();
-  const badgeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const badgeBg = theme.colors.backgroundSecondary;
   return (
     <div
       aria-hidden
@@ -368,7 +368,8 @@ function IssueChip({
 export function SubsystemComponentNode(
   props: NodeProps<Node<SubsystemGraphNodeData, "subsystem-component">>,
 ) {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const callbacks = useSubsystemCallbacks();
   const { data, selected, width: nodeWidth, height: nodeHeight } = props;
   const c = data.component;
@@ -385,7 +386,7 @@ export function SubsystemComponentNode(
   // built node, so its border stays solid.
   const unbuilt = proposal === "add";
   const working = data.working === true;
-  const workingColor = theme.colors.accent ?? theme.colors.primary ?? "#a78bfa";
+  const workingColor = theme.colors.accent;
   const removed = data.removed === true;
   const removedColor = DEPRECATED_COLOR;
   // The host's explicit change wins; the older flags read as added / removed.
@@ -394,8 +395,8 @@ export function SubsystemComponentNode(
   const issue = data.issue;
   const issueColor =
     issue?.severity === "error"
-      ? (theme.colors.error ?? "#e5534b")
-      : (theme.colors.warning ?? "#d4a017");
+      ? theme.colors.error
+      : theme.colors.warning;
   // Primary identity: framework stereotypes may override the construct glyph
   // with an official technology mark; custom entities use their authored kind.
   const PrimaryIcon = iconForComponent(c);
@@ -410,7 +411,7 @@ export function SubsystemComponentNode(
   const openLink = resourceView?.links[0];
   const openUrl = callbacks.onOpenExternal ? safeExternalUrl(openLink?.url) : undefined;
   const primaryLabel = constructBadgeLabel(c);
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const nodeBg = theme.colors.backgroundSecondary;
   const primaryColor = constructBadgeColor(c) ?? color;
   const configuredMax = callbacks.maxNodeWidth;
   const maxWidth = configuredMax ?? 300;
@@ -439,7 +440,7 @@ export function SubsystemComponentNode(
   const [showRemoval, setShowRemoval] = useState(false);
   const fileMatch = data.fileMatch as boolean | undefined;
   const hoverBg =
-    theme.colors.backgroundHover ?? theme.colors.backgroundTertiary ?? nodeBg;
+    theme.colors.backgroundHover;
   // State rides on markers, badges and border style, not on a different border hue.
   const borderColor = removed
     ? removedColor
@@ -509,9 +510,9 @@ export function SubsystemComponentNode(
         borderStyle,
         borderColor,
         boxShadow: working
-          ? `0 0 0 3px ${workingColor}55, 0 0 18px ${workingColor}44`
+          ? `0 0 0 3px color-mix(in srgb, ${workingColor} 33%, transparent), 0 0 18px color-mix(in srgb, ${workingColor} 27%, transparent)`
           : fileMatch
-            ? `0 1px 4px rgba(0,0,0,0.25), 0 0 12px ${theme.colors.primary}55`
+            ? `0 1px 4px rgba(0,0,0,0.25), 0 0 12px color-mix(in srgb, ${theme.colors.primary} 33%, transparent)`
             : "0 1px 4px rgba(0,0,0,0.25)",
         opacity: removed
           ? 0.45
@@ -922,7 +923,7 @@ function CardFrame(
         boxSizing: "border-box",
         borderRadius: frameRadius,
         border: `2px ${frameStyle} ${color}`,
-        background: theme.colors.backgroundSecondary ?? theme.colors.background,
+        background: theme.colors.backgroundSecondary,
         boxShadow: "0 1px 4px rgba(0,0,0,0.25)",
         opacity: hidden ? 0 : dimmed ? 0.35 : 1,
         // React Flow snaps the wrapper to the new size; this box eases between
@@ -983,7 +984,7 @@ function CardFrame(
             borderRadius: 4,
             border: `1px solid ${color}`,
             background:
-              theme.colors.backgroundSecondary ?? theme.colors.background,
+              theme.colors.backgroundSecondary,
             color,
             cursor: "pointer",
             lineHeight: 1,
@@ -997,8 +998,8 @@ function CardFrame(
         <IssueChip
           color={
             data.issue.severity === "error"
-              ? (theme.colors.error ?? "#e5534b")
-              : (theme.colors.warning ?? "#d4a017")
+              ? theme.colors.error
+              : theme.colors.warning
           }
           Icon={ISSUE_KIND_ICON[data.issue.kind]!}
           count={data.issue.count}
@@ -1067,7 +1068,7 @@ function BadgeFrame(
   const hoveredLabel = canToggle
     ? moduleBadgeHoverLabel(label, availableBadgeWidth)
     : label;
-  const badgeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const badgeBg = theme.colors.backgroundSecondary;
   // Code folders stay dashed until selected; the body is transparent so nested
   // frames don't stack washes.
   const frameStyle = selected ? "solid" : "dashed";
@@ -1181,8 +1182,8 @@ function BadgeFrame(
         <IssueChip
           color={
             data.issue.severity === "error"
-              ? (theme.colors.error ?? "#e5534b")
-              : (theme.colors.warning ?? "#d4a017")
+              ? theme.colors.error
+              : theme.colors.warning
           }
           Icon={ISSUE_KIND_ICON[data.issue.kind]!}
           count={data.issue.count}

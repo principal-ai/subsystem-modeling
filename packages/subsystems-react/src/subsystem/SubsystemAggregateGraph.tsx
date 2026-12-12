@@ -114,7 +114,7 @@ function AggregateFrameGroupView(
   // at a glance; externals keep the warning accent, meaning "outside the repo".
   // Dashed stays reserved for containment — solid chrome means a real entity.
   const color = external
-    ? (theme.colors.warning ?? theme.colors.accent ?? theme.colors.info)
+    ? theme.colors.warning
     : props.data.color;
   return (
     <div
@@ -178,8 +178,8 @@ function AggregateHubNodeView(
   const { hub } = props.data;
   const color =
     hub.group.kind === 'external'
-      ? (theme.colors.warning ?? theme.colors.accent ?? theme.colors.info)
-      : (theme.colors.border ?? '#333');
+      ? theme.colors.warning
+      : theme.colors.border;
   return (
     <div
       style={{
@@ -192,7 +192,7 @@ function AggregateHubNodeView(
         borderRadius: HUB_H / 2,
         border: `1px solid ${color}`,
         background: theme.colors.background,
-        color: theme.colors.textMuted ?? theme.colors.textSecondary,
+        color: theme.colors.textMuted,
         fontFamily: theme.fonts.monospace,
         fontSize: theme.fontSizes[0],
         letterSpacing: 0.4,
@@ -217,7 +217,7 @@ function AggregateFrameNodeView(
   const { theme } = useTheme();
   const { data } = props;
   const f = data.frame;
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   // Process buckets read as sub-regions, not entities: dashed boundary
   // chrome and a flat fill, mirroring the group frames. Externals are real
   // systems — solid chrome like other nodes, just without a module tag.
@@ -247,9 +247,9 @@ function AggregateFrameNodeView(
         // staying transparent, so routed edges don't show through its label.
         background: boundaryStyled
           ? theme.colors.background
-          : (theme.colors.backgroundSecondary ?? theme.colors.background),
+          : theme.colors.backgroundSecondary,
         border: `2px ${boundaryStyled ? 'dashed' : 'solid'} ${
-          data.selected ? theme.colors.primary : (theme.colors.border ?? '#333')
+          data.selected ? theme.colors.primary : theme.colors.border
         }`,
         boxShadow: boundaryStyled ? 'none' : '0 1px 4px rgba(0,0,0,0.25)',
         transition: 'border-color 120ms ease',
@@ -264,7 +264,7 @@ function AggregateFrameNodeView(
             fontSize: theme.fontSizes[0],
             letterSpacing: 0.5,
             textTransform: 'uppercase',
-            color: theme.colors.accent ?? theme.colors.info,
+            color: theme.colors.accent,
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -341,7 +341,7 @@ function Inner({
 }: SubsystemAggregateGraphProps) {
   const { theme } = useTheme();
   const { fitView } = useReactFlow();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const [nodes, setNodes] = useState<Node[]>([]);
   const [rfEdges, setRfEdges] = useState<Edge[]>([]);
   const [ready, setReady] = useState(false);
@@ -492,8 +492,7 @@ function Inner({
               label: def?.key ?? id,
               color:
                 (def?.kind === 'process' ? boundaryColors.get(def.key) : undefined) ??
-                theme.colors.border ??
-                '#333',
+                theme.colors.border,
               kind: def?.kind ?? 'process',
             },
           });
@@ -713,8 +712,8 @@ function Inner({
             fontSize: theme.fontSizes[2],
             fontWeight: 600,
             color: theme.colors.text,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
-            border: `1px solid ${theme.colors.border ?? '#333'}`,
+            background: theme.colors.backgroundSecondary,
+            border: `1px solid ${theme.colors.border}`,
             borderRadius: 6,
             padding: '4px 10px',
           }}
@@ -733,8 +732,8 @@ function Inner({
             display: 'flex',
             flexDirection: 'column',
             gap: 3,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
-            border: `1px solid ${theme.colors.border ?? '#333'}`,
+            background: theme.colors.backgroundSecondary,
+            border: `1px solid ${theme.colors.border}`,
             borderRadius: 6,
             padding: '6px 10px',
             // Only the header toggles; the body must not eat canvas panning.
@@ -819,8 +818,8 @@ function Inner({
             width: 280,
             maxHeight: 'calc(100% - 24px)',
             overflowY: 'auto',
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
-            border: `1px solid ${theme.colors.border ?? '#333'}`,
+            background: theme.colors.backgroundSecondary,
+            border: `1px solid ${theme.colors.border}`,
             borderRadius: 8,
             padding: '10px 12px',
           }}

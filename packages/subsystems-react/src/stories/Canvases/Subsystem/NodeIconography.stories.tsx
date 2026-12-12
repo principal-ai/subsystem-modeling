@@ -238,7 +238,7 @@ function NodeSpecimen({
     'pierre-dark',
   );
   const { Icon } = choice;
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const nodeBg = theme.colors.backgroundSecondary;
 
   return (
     <div
@@ -328,7 +328,7 @@ function SecondaryBadgeSpecimen({
 }) {
   const { theme } = useTheme();
   const nodeColor = componentColor({ construct } as Pick<SubsystemComponent, 'construct'>, 'pierre-dark');
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const nodeBg = theme.colors.backgroundSecondary;
   const BrandIcon = primaryBrand ? technologyBrand(primaryBrand) : undefined;
   const PrimaryIcon = primaryIcon;
   const badgePosition: React.CSSProperties =
@@ -453,7 +453,7 @@ function PrimaryOverrideSpecimen({
   showIconLabel: boolean;
 }) {
   const { theme } = useTheme();
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const nodeBg = theme.colors.backgroundSecondary;
   const BrandIcon = choice.brand ? technologyBrand(choice.brand) : undefined;
   const Icon = choice.Icon;
 
@@ -520,7 +520,7 @@ function PrimaryOverrideSpecimen({
 
 function NodeStateSpecimen({ choice }: { choice: NodeStateChoice }) {
   const { theme } = useTheme();
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const nodeBg = theme.colors.backgroundSecondary;
   const component = choice.component;
   const primaryIcon = ICON_CHOICES.find((item) => item.construct === component.construct)?.Icon;
   const PrimaryIcon = primaryIcon;
@@ -529,13 +529,13 @@ function NodeStateSpecimen({ choice }: { choice: NodeStateChoice }) {
   const proposed = choice.state.proposed === true;
   const removed = choice.state.removed === true;
   const working = choice.state.working === true;
-  const proposalColor = theme.colors.warning ?? '#d4a017';
+  const proposalColor = theme.colors.warning;
   const removedColor = '#6b7280';
-  const workingColor = theme.colors.accent ?? theme.colors.primary ?? '#a78bfa';
+  const workingColor = theme.colors.accent;
   const issueColor =
     issue?.severity === 'error'
-      ? (theme.colors.error ?? '#e5534b')
-      : (theme.colors.warning ?? '#d4a017');
+      ? theme.colors.error
+      : theme.colors.warning;
   const borderColor = removed
     ? removedColor
     : constructColor;
@@ -656,7 +656,7 @@ function IconographyGallery() {
   const [showSecondaryIconLabels, setShowSecondaryIconLabels] = useState(true);
   const [secondaryBadgePlacement, setSecondaryBadgePlacement] =
     useState<SecondaryBadgePlacement>('bottom-center');
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const border = theme.colors.border;
 
   return (
@@ -697,7 +697,7 @@ function IconographyGallery() {
             padding: '6px 10px',
             border: `1px solid ${theme.colors.border}`,
             borderRadius: 6,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
+            background: theme.colors.backgroundSecondary,
             color: theme.colors.textSecondary,
             fontFamily: theme.fonts.monospace,
             fontSize: 11,
@@ -756,7 +756,7 @@ function IconographyGallery() {
             padding: '6px 10px',
             border: `1px solid ${theme.colors.border}`,
             borderRadius: 6,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
+            background: theme.colors.backgroundSecondary,
             color: theme.colors.textSecondary,
             fontFamily: theme.fonts.monospace,
             fontSize: 11,
@@ -851,7 +851,7 @@ function IconographyGallery() {
             padding: '6px 10px',
             border: `1px solid ${theme.colors.border}`,
             borderRadius: 6,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
+            background: theme.colors.backgroundSecondary,
             color: theme.colors.textSecondary,
             fontFamily: theme.fonts.monospace,
             fontSize: 11,
@@ -884,7 +884,7 @@ function IconographyGallery() {
               background:
                 secondaryBadgePlacement === placement
                   ? `${theme.colors.primary}18`
-                  : theme.colors.backgroundSecondary ?? theme.colors.background,
+                  : theme.colors.backgroundSecondary,
               color: secondaryBadgePlacement === placement ? theme.colors.primary : theme.colors.textSecondary,
               fontFamily: theme.fonts.monospace,
               fontSize: 10,

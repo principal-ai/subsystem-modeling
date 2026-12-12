@@ -203,7 +203,8 @@ export function PierreTrailCodeView({
   resolveSymbol,
   onSymbolClick,
 }: PierreTrailCodeViewProps) {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const background = backgroundProp ?? theme.colors.background;
   // The per-file header renders the step's file path (Pierre's `[data-title]`),
   // so this font size is what the path reads at. It also drives CodeView's

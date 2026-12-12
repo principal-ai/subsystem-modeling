@@ -78,7 +78,8 @@ export default meta;
 type Story = StoryObj;
 
 function MultiFileSnippetsDemo() {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const viewRef = useRef<CodeViewHandle<undefined, undefined>>(null);
   const [activeId, setActiveId] = React.useState<string | null>(SNIPPETS[0]?.id ?? null);
 
@@ -153,7 +154,7 @@ function MultiFileSnippetsDemo() {
         style={{
           width: 260,
           flexShrink: 0,
-          borderRight: `1px solid ${theme.colors.border ?? '#333'}`,
+          borderRight: `1px solid ${theme.colors.border}`,
           padding: 16,
           display: 'flex',
           flexDirection: 'column',
@@ -175,11 +176,11 @@ function MultiFileSnippetsDemo() {
               textAlign: 'left',
               padding: '8px 10px',
               borderRadius: 6,
-              border: `1px solid ${theme.colors.border ?? '#333'}`,
+              border: `1px solid ${theme.colors.border}`,
               background:
                 activeId === spec.id
-                  ? (theme.colors.surfaceHover ?? theme.colors.surface ?? 'transparent')
-                  : (theme.colors.surface ?? 'transparent'),
+                  ? theme.colors.surfaceHover
+                  : theme.colors.surface,
               color: theme.colors.text,
               cursor: 'pointer',
               fontSize: 12,

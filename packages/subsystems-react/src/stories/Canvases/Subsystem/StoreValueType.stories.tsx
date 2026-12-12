@@ -190,7 +190,7 @@ function Cell({
   component: ProposedStoreComponent;
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const valueType = component.declaration?.valueType;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 280 }}>

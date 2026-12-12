@@ -74,7 +74,7 @@ function StackedRow({
   labelSize?: number;
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <span
@@ -199,7 +199,8 @@ function renderTokenLines(
  * main panel. Falls back to the plain generated string until tokens arrive.
  */
 function DeclarationPreview({ info }: { info: SymbolInspection }) {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const [tokens, setTokens] = useState<SubsystemDeclToken[] | null>(null);
   const component = useMemo(() => componentForInspection(info), [info]);
   const fallbackText = useMemo(
@@ -231,7 +232,8 @@ function DeclarationPreview({ info }: { info: SymbolInspection }) {
 
 /** Raw source declaration text, syntax-colored with the file's grammar. */
 function TokenizedSource({ code, lang }: { code: string; lang: SourceSyntaxLang }) {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const [tokens, setTokens] = useState<SubsystemDeclToken[] | null>(null);
 
   useEffect(() => {
@@ -265,7 +267,7 @@ export function SymbolInspectionCard({
   style,
 }: SymbolInspectionCardProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const mono = theme.fonts.monospace;
   const small = theme.fontSizes[0];
   const body = theme.fontSizes[1];
@@ -345,7 +347,7 @@ export function SymbolInspectionCard({
         }}
       >
         {error && (
-          <span style={{ color: '#e5534b', fontFamily: theme.fonts.body, fontSize: small }}>
+          <span style={{ color: theme.colors.errorText, fontFamily: theme.fonts.body, fontSize: small }}>
             {error}
           </span>
         )}
@@ -363,7 +365,7 @@ export function SymbolInspectionCard({
         )}
 
         {!error && !hasBody && (
-          <span style={{ color: theme.colors.accent ?? theme.colors.secondary, fontWeight: 600 }}>
+          <span style={{ color: theme.colors.accent, fontWeight: 600 }}>
             {symbolRef.name}
           </span>
         )}
@@ -387,7 +389,7 @@ export function SymbolInspectionCard({
                 onClick={openFile}
                 style={{
                   cursor: 'pointer',
-                  color: theme.colors.accent ?? theme.colors.secondary,
+                  color: theme.colors.accent,
                 }}
               >
                 <WrappablePath path={node.sourceFile} />
@@ -429,7 +431,7 @@ export function SymbolInspectionCard({
                     style={{
                       fontFamily: mono,
                       fontSize: body,
-                      color: theme.colors.accent ?? theme.colors.secondary,
+                      color: theme.colors.accent,
                       cursor: onOpenFile ? 'pointer' : 'default',
                       textDecorationLine:
                         onOpenFile && hoveredCandidate === c.nodeId ? 'underline' : 'none',

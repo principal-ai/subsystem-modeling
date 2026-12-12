@@ -476,21 +476,13 @@ export function groupIssuesByCategory(
   });
 }
 
-/** `#rrggbb` → `rgba(...)`; used for hover washes on translucent surfaces. */
-function withAlpha(hex: string, alpha: number): string {
-  const h = hex.replace('#', '');
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
-  const n = parseInt(full.slice(0, 6), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
-
 function severityColor(
   severity: SubsystemIssueSeverity,
   colors: { error: string; info: string; warning: string },
 ): string {
-  if (severity === 'error') return colors.error ?? '#e5534b';
+  if (severity === 'error') return colors.error;
   // `info` severity = unconfirmed findings; amber, matching the lane icons.
-  return colors.warning ?? '#d4a017';
+  return colors.warning;
 }
 
 export interface SubsystemIssueCardProps {
@@ -524,7 +516,7 @@ export function SubsystemIssueCard({
   // catalogue of problems; clicking a card reveals the message and any fix.
   const [expanded, setExpanded] = useState(false);
   const showDetail = expanded;
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const color = severityColor(issue.severity, theme.colors);
   // Leading icon: an explicit kind glyph (boundary badge, span family) wins;
   // else the verification rung (construct ladder); else the target kind; else
@@ -652,13 +644,13 @@ export function SubsystemIssueCard({
                   alignItems: 'center',
                   gap: 5,
                   padding: '3px 8px',
-                  border: `1px solid ${theme.colors.success ?? '#2da44e'}`,
+                  border: `1px solid ${theme.colors.successBorder}`,
                   borderRadius: 4,
                   background:
                     onApplyFix != null && fixHover
-                      ? withAlpha(theme.colors.success ?? '#2da44e', 0.16)
+                      ? theme.colors.successBg
                       : 'transparent',
-                  color: theme.colors.success ?? '#2da44e',
+                  color: theme.colors.successText,
                   fontFamily: theme.fonts.monospace,
                   fontSize: theme.fontSizes[1],
                   cursor: onApplyFix == null ? 'default' : 'pointer',
@@ -722,7 +714,7 @@ export function SubsystemIssueList({
   laneStatus,
 }: SubsystemIssueListProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const categories = groupIssuesByCategory(issues);
   // Collapsed categories (by id). Every layer starts collapsed, so the list
   // opens as a scannable summary of layers + counts; a layer opens on click.
@@ -820,12 +812,8 @@ export function SubsystemIssueList({
                 gap: 8,
                 padding: '9px 12px',
                 background: isHovered
-                  ? (theme.colors.backgroundTertiary ??
-                    theme.colors.backgroundHover ??
-                    theme.colors.backgroundSecondary ??
-                    theme.colors.background)
-                  : (theme.colors.backgroundSecondary ??
-                    theme.colors.background),
+                  ? theme.colors.backgroundTertiary
+                  : theme.colors.backgroundSecondary,
                 border: 'none',
                 borderTop: `1px solid ${theme.colors.border}`,
                 borderBottom: `1px solid ${theme.colors.border}`,

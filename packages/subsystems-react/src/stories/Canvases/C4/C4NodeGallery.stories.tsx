@@ -316,7 +316,7 @@ const KINDS = ['container', 'component', 'external-system', 'person'] as const;
 
 function Gallery() {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? '#9a9aa0';
+  const muted = theme.colors.textMuted;
 
   const legend: Array<[string, string]> = [
     ['accepted', nodeStyle(node({ id: 'x', label: '', state: 'accepted' }), theme).color],

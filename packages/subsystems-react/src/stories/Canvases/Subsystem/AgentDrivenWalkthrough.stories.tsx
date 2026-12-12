@@ -1748,9 +1748,9 @@ function usePrototypeTheme() {
   const { theme } = useTheme();
   return {
     theme,
-    border: theme.colors.border ?? "#2d3034",
-    muted: theme.colors.textMuted ?? theme.colors.textSecondary ?? "#8b95a3",
-    accent: theme.colors.accent ?? theme.colors.primary ?? "#a78bfa",
+    border: theme.colors.border,
+    muted: theme.colors.textMuted,
+    accent: theme.colors.accent,
     proposal: HOST_PROPOSAL_COLOR,
     mono: theme.fonts.monospace,
     small: theme.fontSizes[0],
@@ -1861,10 +1861,8 @@ function ToolRow({ event }: { event: ToolStreamEvent }) {
         display: "grid",
         gap: 4,
         background: isAgentEvent
-          ? (theme.colors.backgroundHover ??
-            theme.colors.backgroundSecondary ??
-            theme.colors.background)
-          : (theme.colors.backgroundSecondary ?? theme.colors.background),
+          ? theme.colors.backgroundHover
+          : theme.colors.backgroundSecondary,
       }}
     >
       <div
@@ -2310,7 +2308,7 @@ function Prototype({
           borderRadius: 6,
           border: `1px solid ${accent}55`,
           background:
-            theme.colors.backgroundSecondary ?? theme.colors.background,
+            theme.colors.backgroundSecondary,
           boxShadow: "0 8px 28px rgba(0,0,0,0.32)",
           fontFamily: mono,
           color: theme.colors.text,
@@ -2360,7 +2358,7 @@ function Prototype({
           borderRadius: 999,
           border: `1px solid ${state.agentWorkingOn ? accent : proposal}`,
           background:
-            theme.colors.backgroundSecondary ?? theme.colors.background,
+            theme.colors.backgroundSecondary,
           boxShadow: "0 6px 20px rgba(0,0,0,0.35)",
           fontFamily: mono,
           fontSize: small,
@@ -2624,7 +2622,7 @@ function Prototype({
                 borderRadius: 4,
                 border: `1px solid ${border}`,
                 background:
-                  theme.colors.backgroundSecondary ?? theme.colors.background,
+                  theme.colors.backgroundSecondary,
                 color: theme.colors.text,
                 fontFamily: mono,
                 fontSize: small,
@@ -3021,7 +3019,7 @@ function MultiProposalPrototype({
           borderRadius: 999,
           border: `1px solid ${state.agentWorkingOn ? accent : proposal}`,
           background:
-            theme.colors.backgroundSecondary ?? theme.colors.background,
+            theme.colors.backgroundSecondary,
           boxShadow: "0 6px 20px rgba(0,0,0,0.35)",
           fontFamily: mono,
           fontSize: small,
@@ -3207,7 +3205,7 @@ function MultiProposalPrototype({
                 borderRadius: 6,
                 border: `1px solid ${proposal}`,
                 background:
-                  theme.colors.backgroundSecondary ?? theme.colors.background,
+                  theme.colors.backgroundSecondary,
                 boxShadow: "0 10px 28px rgba(0,0,0,0.4)",
               }}
             >
@@ -3384,7 +3382,7 @@ function MultiProposalPrototype({
                 borderRadius: 4,
                 border: `1px solid ${border}`,
                 background:
-                  theme.colors.backgroundSecondary ?? theme.colors.background,
+                  theme.colors.backgroundSecondary,
                 color: theme.colors.text,
                 fontFamily: mono,
                 fontSize: small,

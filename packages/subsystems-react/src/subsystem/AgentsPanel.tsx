@@ -41,8 +41,8 @@ export function SubsystemAgentsPanel({
   onRun,
 }: SubsystemAgentsPanelProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const accent = theme.colors.primary ?? '#7dd3fc';
+  const muted = theme.colors.textMuted;
+  const accent = theme.colors.primary;
 
   if (agents.length === 0) {
     return (
@@ -77,7 +77,7 @@ export function SubsystemAgentsPanel({
               gap: 8,
               padding: '9px 12px',
               borderBottom: `1px solid ${theme.colors.border}`,
-              background: isNext ? `${accent}14` : 'transparent',
+              background: isNext ? theme.colors.backgroundSelected : 'transparent',
             }}
           >
             <Bot

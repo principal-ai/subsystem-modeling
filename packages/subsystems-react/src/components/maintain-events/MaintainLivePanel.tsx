@@ -29,8 +29,8 @@ export function MaintainLivePanel({
   defaultCollapsed = false,
 }: MaintainLivePanelProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const border = theme.colors.border ?? 'rgba(255,255,255,0.12)';
+  const muted = theme.colors.textMuted;
+  const border = theme.colors.border;
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
   return (
@@ -44,7 +44,7 @@ export function MaintainLivePanel({
         zIndex: 5,
         display: 'flex',
         flexDirection: 'column',
-        background: theme.colors.backgroundSecondary ?? theme.colors.background,
+        background: theme.colors.backgroundSecondary,
         borderTop: `1px solid ${border}`,
         boxShadow: '0 -8px 24px rgba(0,0,0,0.35)',
         overflow: 'hidden',

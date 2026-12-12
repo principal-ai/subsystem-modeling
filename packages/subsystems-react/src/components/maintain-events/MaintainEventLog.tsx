@@ -58,7 +58,7 @@ export function MaintainEventLog({
   showHeader = true,
 }: MaintainEventLogProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const logRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -114,7 +114,7 @@ export function MaintainEventLog({
             {events.length < total ? ` (showing last ${events.length})` : null}
           </div>
           {error ? (
-            <div style={{ marginTop: 8, color: theme.colors.error, fontSize: theme.fontSizes[0] }}>
+            <div style={{ marginTop: 8, color: theme.colors.errorText, fontSize: theme.fontSizes[0] }}>
               {error}
             </div>
           ) : null}
@@ -127,8 +127,8 @@ export function MaintainEventLog({
           minHeight: 0,
           overflow: 'auto',
           borderRadius: 8,
-          border: `1px solid ${theme.colors.border ?? 'rgba(255,255,255,0.12)'}`,
-          background: 'rgba(0,0,0,0.25)',
+          border: `1px solid ${theme.colors.border}`,
+          background: theme.colors.backgroundDark,
           padding: '10px 12px',
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
           fontSize: theme.fontSizes[0],
@@ -141,7 +141,7 @@ export function MaintainEventLog({
           events.map((ev, i) => (
             <div key={`${ev.at}-${ev.type}-${i}`} style={{ marginBottom: 6 }}>
               <span style={{ color: muted }}>{formatTime(ev.at)}</span>{' '}
-              <span style={{ color: theme.colors.primary ?? '#8fd' }}>{ev.type}</span>
+              <span style={{ color: theme.colors.primaryText }}>{ev.type}</span>
               {ev.summary && ev.summary !== ev.type ? <span> — {ev.summary}</span> : null}
             </div>
           ))

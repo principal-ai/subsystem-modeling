@@ -23,8 +23,8 @@ export function trailChangeColor(theme: Theme, change: TrailChange): string {
   return change === 'added'
     ? PROPOSED_ADD_COLOR
     : change === 'removed'
-      ? (theme.colors.error ?? '#ef4444')
-      : (theme.colors.warning ?? '#eab308');
+      ? theme.colors.error
+      : theme.colors.warning;
 }
 
 /** A proposed addition's green — brighter than the theme's success tone, which
@@ -134,7 +134,7 @@ export function TrailIcon({
   }
   const tone = trailChangeColor(theme, change);
   // The badge sits on the icon's corner, ringed in the panel colour to separate the two.
-  const ring = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const ring = theme.colors.backgroundSecondary;
   return (
     <span
       role="img"

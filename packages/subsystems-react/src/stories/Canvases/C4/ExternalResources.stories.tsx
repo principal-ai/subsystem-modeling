@@ -236,7 +236,7 @@ function driftCount(resource: MockResource, observation: MockObservation | undef
 type Theme = ReturnType<typeof useTheme>['theme'];
 
 function phaseTone(phase: Phase, descriptor: ResourceDescriptor, theme: Theme) {
-  const muted = theme.colors.textTertiary ?? '#999';
+  const muted = theme.colors.textTertiary;
   switch (phase) {
     case 'verified':
       return { color: descriptor.color, Icon: Check, word: descriptor.liveWord };
@@ -276,7 +276,7 @@ function Mark({ descriptor, size, dim }: { descriptor: ResourceDescriptor; size:
 function ResourceBadge({ phase, descriptor }: { phase: Phase; descriptor: ResourceDescriptor }) {
   const { theme } = useTheme();
   const tone = phaseTone(phase, descriptor, theme);
-  const surface = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const surface = theme.colors.backgroundSecondary;
   return (
     <span
       title={`${descriptor.noun} · ${tone.word}`}
@@ -870,7 +870,7 @@ function Connector({
   rows: Array<{ label: string; direction: 'right' | 'left'; verified?: string }>;
 }) {
   const { theme } = useTheme();
-  const line = theme.colors.textTertiary ?? '#999';
+  const line = theme.colors.textTertiary;
   return (
     <div style={{ width: 120, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16 }}>
       {rows.map((row) => (
@@ -1167,9 +1167,10 @@ function ResourceNode({
   selected?: boolean;
   onClick?: () => void;
 }) {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const color = componentColor(component, resolvePierreSyntaxThemeName(mode));
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const nodeBg = theme.colors.backgroundSecondary;
   // No state badge. Found live reads from the mark and a tick; anything wrong
   // is an issue on the marker.
   const live = phase === 'verified' || phase === 'drift';
@@ -1366,7 +1367,7 @@ function IssuesList({ issues, name, onOpen }: { issues: ResourceIssue[]; name: s
           letterSpacing: 0.5,
           textTransform: 'uppercase',
           color: theme.colors.textSecondary,
-          background: theme.colors.backgroundSecondary ?? theme.colors.background,
+          background: theme.colors.backgroundSecondary,
           borderBottom: issues.length ? `1px solid ${theme.colors.border}` : 'none',
         }}
       >

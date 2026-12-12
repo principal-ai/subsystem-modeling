@@ -92,8 +92,8 @@ export function TrailStepsNav({
   trailChanges,
 }: TrailStepsNavProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const hoverBg = theme.colors.backgroundHover ?? theme.colors.backgroundSecondary ?? '#232323';
+  const muted = theme.colors.textMuted;
+  const hoverBg = theme.colors.backgroundHover;
   const transition = `transform ${transitionMs}ms cubic-bezier(0.2, 0, 0, 1)`;
 
   // Hovering a collapsed row previews the whole trail while nothing is focused;
@@ -289,7 +289,7 @@ export function TrailStepsNav({
                   padding: 0,
                   border: 'none',
                   borderRadius: 4,
-                  background: headerHover ? (theme.colors.border ?? hoverBg) : 'transparent',
+                  background: headerHover ? theme.colors.border : 'transparent',
                   color: headerHover ? theme.colors.text : muted,
                   cursor: 'pointer',
                   transition: 'background 120ms ease, color 120ms ease',
@@ -361,7 +361,7 @@ export function TrailStepsNav({
                             overflowWrap: 'anywhere',
                             fontSize: theme.fontSizes[1],
                             fontFamily: theme.fonts.monospace,
-                            color: theme.colors.primary,
+                            color: theme.colors.primaryText,
                             lineHeight: 1.35,
                           }}
                         >

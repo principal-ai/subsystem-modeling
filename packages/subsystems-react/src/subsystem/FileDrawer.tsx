@@ -51,7 +51,7 @@ export function FileDrawer({
   children?: ReactNode;
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const open = title !== null && !hidden;
   const showProgress = progress != null && progress.total > 1;
   const [closeHover, setCloseHover] = useState(false);

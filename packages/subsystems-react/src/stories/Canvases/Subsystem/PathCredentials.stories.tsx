@@ -274,9 +274,9 @@ function pathIssues(path: MockPath, phase: Phase): PathIssue[] {
 type Theme = ReturnType<typeof useTheme>['theme'];
 
 function statusColor(status: Status, theme: Theme): string {
-  if (status === 'ok') return theme.colors.success ?? '#3fb950';
-  if (status === 'bad') return theme.colors.error ?? '#e5534b';
-  return theme.colors.textTertiary ?? '#888';
+  if (status === 'ok') return theme.colors.success;
+  if (status === 'bad') return theme.colors.error;
+  return theme.colors.textTertiary;
 }
 
 /**
@@ -305,8 +305,8 @@ function PathChip({
 }) {
   const { theme } = useTheme();
   const color = edgeColor({ mechanism } as Parameters<typeof edgeColor>[0]);
-  const issueColor = severity === 'error' ? (theme.colors.error ?? '#e5534b') : (theme.colors.warning ?? '#d4a017');
-  const surface = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const issueColor = severity === 'error' ? theme.colors.error : theme.colors.warning;
+  const surface = theme.colors.backgroundSecondary;
   return (
     <div
       onClick={onClick}
@@ -375,7 +375,7 @@ function PathChip({
 
 function Wire({ direction }: { direction: 'right' | 'left' | 'none' }) {
   const { theme } = useTheme();
-  const line = theme.colors.textTertiary ?? '#999';
+  const line = theme.colors.textTertiary;
   return (
     <svg width="44" height="10" viewBox="0 0 44 10" aria-hidden style={{ flexShrink: 0 }}>
       <line x1="0" y1="5" x2="44" y2="5" stroke={line} strokeWidth="1.5" />
@@ -553,7 +553,7 @@ function PathPanel({
         display: 'flex',
         flexDirection: 'column',
         gap: 12,
-        background: theme.colors.backgroundSecondary ?? theme.colors.background,
+        background: theme.colors.backgroundSecondary,
         border: inline ? `1px solid ${theme.colors.border}` : 'none',
         borderLeft: `1px solid ${theme.colors.border}`,
         borderRadius: inline ? 6 : 0,
@@ -680,7 +680,7 @@ function IssuesList({ issues, onOpen }: { issues: PathIssue[]; onOpen: (pathId: 
           letterSpacing: 0.5,
           textTransform: 'uppercase',
           color: theme.colors.textSecondary,
-          background: theme.colors.backgroundSecondary ?? theme.colors.background,
+          background: theme.colors.backgroundSecondary,
           borderBottom: issues.length ? `1px solid ${theme.colors.border}` : 'none',
         }}
       >

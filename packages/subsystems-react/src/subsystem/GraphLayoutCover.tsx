@@ -26,7 +26,7 @@ export function GraphLayoutCover({
   label = 'Laying out graph…',
 }: GraphLayoutCoverProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const [coverUp, setCoverUp] = useState(true);
 
   useEffect(() => {

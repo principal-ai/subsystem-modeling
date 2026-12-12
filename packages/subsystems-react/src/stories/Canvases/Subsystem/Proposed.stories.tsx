@@ -141,7 +141,7 @@ function NodeCell({ component }: { component: SubsystemComponent }) {
 
 function Comparison() {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const head: React.CSSProperties = {
     fontFamily: MONO,
     fontSize: 11,
@@ -187,7 +187,7 @@ function Comparison() {
 /** One function and one store under each action, beside the built original. */
 function ActionsGrid() {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const head: React.CSSProperties = {
     fontFamily: MONO,
     fontSize: 11,

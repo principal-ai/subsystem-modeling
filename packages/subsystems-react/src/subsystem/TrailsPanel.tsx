@@ -166,7 +166,7 @@ function TrailFlow({
 }) {
   const { theme } = useTheme();
   const proposalColor = HOST_PROPOSAL_COLOR;
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const hoverBg = theme.colors.background;
   const wholeFlowActive = active !== null && active.stepIndex === null;
   // Emphasis is keyed by trail + claim fingerprint, so the count follows the
@@ -400,7 +400,7 @@ function TrailFlow({
               height: 20,
               fontSize: theme.fontSizes[0],
               fontFamily: theme.fonts.monospace,
-              color: theme.colors.accent ?? theme.colors.primary ?? muted,
+              color: theme.colors.accent,
             }}
           >
             <Star size={11} strokeWidth={2} fill="currentColor" />
@@ -657,7 +657,7 @@ function TrailFlow({
                         change={stepChangeMark}
                         size={14}
                         tone={stepTone}
-                        ring={theme.colors.backgroundSecondary ?? theme.colors.background}
+                        ring={theme.colors.backgroundSecondary}
                       />
                     )}
                   </span>
@@ -683,7 +683,7 @@ function TrailFlow({
                             ? muted
                             : stepProposed
                               ? proposalColor
-                              : theme.colors.primary,
+                              : theme.colors.primaryText,
                           lineHeight: 1.35,
                         }}
                       >
@@ -956,7 +956,7 @@ export function TrailsPanel({
     [dragIndex, dropBoundary, onReorder, resetDrag, trails],
   );
 
-  const accent = theme.colors.accent ?? theme.colors.primary ?? theme.colors.text;
+  const accent = theme.colors.accent;
   const isHoverSuppressed = useCallback(() => suppressHoverRef.current, []);
 
   const list = (

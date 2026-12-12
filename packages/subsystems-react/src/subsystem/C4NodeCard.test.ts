@@ -59,13 +59,6 @@ describe('nodeStyle — one axis per channel', () => {
     });
   });
 
-  test('selected uses the same accent fallback as the decoration panel', () => {
-    const primaryOnly = { colors: { primary: '#123456' } } as Parameters<typeof nodeStyle>[1];
-    const textOnly = { colors: { text: '#abcdef' } } as Parameters<typeof nodeStyle>[1];
-    expect(nodeStyle(node(), primaryOnly, true).color).toBe('#123456');
-    expect(nodeStyle(node(), textOnly, true).color).toBe('#abcdef');
-  });
-
   test('accepted is solid', () => {
     expect(nodeStyle(node({ state: 'accepted' }), theme).dash).toBe('solid');
   });
@@ -125,11 +118,6 @@ describe('nodeStyle — one axis per channel', () => {
       });
       expect(nodeStyle(component, theme, true).color).toBe(theme.colors.accent);
     }
-  });
-
-  test('components fall back to the border color when primary is absent', () => {
-    const borderOnly = { colors: { border: '#555' } } as Parameters<typeof nodeStyle>[1];
-    expect(nodeStyle(node({ kind: 'component' }), borderOnly).color).toBe('#555');
   });
 
   test('falls back safely when the theme has no colour', () => {

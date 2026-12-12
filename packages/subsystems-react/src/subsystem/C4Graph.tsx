@@ -409,7 +409,7 @@ function C4EdgeLabels({
 }) {
   const { theme } = useTheme();
   const viewport = useViewport();
-  const surface = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const surface = theme.colors.backgroundSecondary;
   const byId = useMemo(() => new Map(edges.map((e) => [e.id, e])), [edges]);
 
   return (
@@ -517,7 +517,7 @@ function C4EdgeLabels({
  */
 function StepDrawerFallback({ step }: { step: SubsystemTrail['steps'][number] }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <div
       style={{
@@ -556,7 +556,7 @@ function StepDrawerFallback({ step }: { step: SubsystemTrail['steps'][number] })
 function SubsystemEdgeLabels({ edges }: { edges: Edge[] }) {
   const { theme } = useTheme();
   const viewport = useViewport();
-  const surface = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const surface = theme.colors.backgroundSecondary;
   return (
     <div
       style={{
@@ -1112,9 +1112,10 @@ export function hidesComponentDuringMorph(
 }
 
 function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controlledSelectedEdgeId, onSelectNode, onSelectEdge, onTrailClick, onToggleContainer, onOpenContainer, onCloseContainer, gutter = 28, dimmedElementIds, dimmedEdgeIds, hiddenElementIds, hiddenEdgeIds, dimmedConstructIds, dimmedConstructEdgeIds, constructGraphByContainer, focusedStep, onCloseStep, renderFileViewer, renderTrailViewer, hideDrawer = false }: C4GraphProps) {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const { fitView, fitBounds } = useReactFlow();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const [nodes, setNodes] = useState<Node[]>([]);
   /** Latest rendered nodes, for the step-focus camera fit without re-firing on
    *  every layout change. */
@@ -1590,10 +1591,10 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
         const element = model.nodes.find((n) => n.id === id);
         const frameColor =
           def?.kind === 'system'
-            ? (theme.colors.text ?? '#888')
+            ? theme.colors.text
             : element
               ? nodeStyle(element, theme).color
-              : (theme.colors.accent ?? theme.colors.info);
+              : theme.colors.accent;
         return {
           id,
           type: 'c4-group',
@@ -2223,8 +2224,8 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
     width: 280,
     maxHeight: 'calc(100% - 24px)',
     overflowY: 'auto',
-    background: theme.colors.backgroundSecondary ?? theme.colors.background,
-    border: `1px solid ${theme.colors.border ?? '#333'}`,
+    background: theme.colors.backgroundSecondary,
+    border: `1px solid ${theme.colors.border}`,
     borderRadius: 8,
     padding: '10px 12px',
   };
@@ -2336,7 +2337,7 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
                   style={{
                     fontFamily: theme.fonts.monospace,
                     fontSize: theme.fontSizes[0],
-                    color: technology ? muted : (theme.colors.warning ?? '#e8a33a'),
+                    color: technology ? muted : theme.colors.warningText,
                     margin: '4px 0 8px',
                   }}
                 >
@@ -2353,7 +2354,7 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
                 fontFamily: theme.fonts.monospace,
                 fontSize: theme.fontSizes[0],
                 color: muted,
-                borderTop: `1px solid ${theme.colors.border ?? '#333'}`,
+                borderTop: `1px solid ${theme.colors.border}`,
                 paddingTop: 6,
                 marginBottom: 8,
                 whiteSpace: 'normal',
@@ -2373,7 +2374,7 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 6,
-                borderTop: `1px solid ${theme.colors.border ?? '#333'}`,
+                borderTop: `1px solid ${theme.colors.border}`,
                 paddingTop: 8,
               }}
             >
@@ -2429,7 +2430,7 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 6,
-                borderTop: `1px solid ${theme.colors.border ?? '#333'}`,
+                borderTop: `1px solid ${theme.colors.border}`,
                 paddingTop: 8,
               }}
             >
@@ -2526,7 +2527,7 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
               gap: 6,
               flexWrap: 'wrap',
               marginTop: 6,
-              borderTop: `1px solid ${theme.colors.border ?? '#333'}`,
+              borderTop: `1px solid ${theme.colors.border}`,
               paddingTop: 6,
             }}
           >
@@ -2537,7 +2538,7 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
                   fontFamily: theme.fonts.monospace,
                   fontSize: theme.fontSizes[0],
                   color: theme.colors.text,
-                  border: `1px solid ${theme.colors.border ?? '#333'}`,
+                  border: `1px solid ${theme.colors.border}`,
                   borderRadius: 4,
                   padding: '1px 6px',
                 }}
@@ -2557,7 +2558,7 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
               display: 'flex',
               flexDirection: 'column',
               gap: 4,
-              borderTop: `1px solid ${theme.colors.border ?? '#333'}`,
+              borderTop: `1px solid ${theme.colors.border}`,
               paddingTop: 6,
               marginTop: 6,
             }}
@@ -2696,8 +2697,8 @@ function Inner({ model, containerFocus, selectedNodeId, selectedEdgeId: controll
                 marginTop: 6,
                 marginBottom: 0,
                 padding: '6px 8px',
-                borderTop: `1px solid ${theme.colors.border ?? '#333'}`,
-                background: theme.colors.background ?? 'transparent',
+                borderTop: `1px solid ${theme.colors.border}`,
+                background: theme.colors.background,
                 color: theme.colors.text,
                 fontFamily: theme.fonts.monospace,
                 fontSize: theme.fontSizes[0],

@@ -172,10 +172,10 @@ export function nodeTechnology(node: C4Element): string | undefined {
 }
 
 export function nodeStyle(node: C4Element, theme: Theme, selected = false): NodeStyle {
-  const muted = theme.colors.border ?? '#555';
+  const muted = theme.colors.border;
   const techColor = technologyBrand(nodeTechnology(node))?.color;
   if (selected) return {
-    color: theme.colors.accent ?? theme.colors.primary ?? theme.colors.text ?? '#5aa',
+    color: theme.colors.accent,
     dash: node.state === 'proposed' ? 'dashed' : node.state === 'rejected' ? 'dotted' : 'solid',
     width: 3,
   };
@@ -184,7 +184,7 @@ export function nodeStyle(node: C4Element, theme: Theme, selected = false): Node
   // in grayscale or for a reader who cannot separate the hues.
   const weight = node.kind === 'component' ? 1 : 2;
   // Components use primary for contrast; containers retain their technology hue.
-  const color = node.kind === 'component' ? (theme.colors.primary ?? muted) : (techColor ?? muted);
+  const color = node.kind === 'component' ? theme.colors.primary : (techColor ?? muted);
 
   switch (node.state) {
     case 'accepted':
@@ -401,7 +401,7 @@ export function deploymentSummary(view: C4DeploymentView): string {
 
 export function C4NodeCard({ node, selected = false, handles, onClick, componentCount = 0, onExpand, width, height, showDescription = true, children, transitionDelayMs = 0, sizeTransitionMs = 420, deploymentView, onOpenDeployment }: C4NodeCardProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   // A proposed element observed running is no longer a hypothesis, so it draws
   // with the solid border of something confirmed. Derived, never stored: the
   // dash comes back by itself if the observation stops saying `deployed`.
@@ -473,7 +473,7 @@ export function C4NodeCard({ node, selected = false, handles, onClick, component
         gap: CARD_GAP,
         padding: pillInset ? '10px 30px' : '10px 12px',
         borderRadius: shape.radius,
-        background: theme.colors.backgroundSecondary ?? theme.colors.background,
+        background: theme.colors.backgroundSecondary,
         border: `${style.width}px ${style.dash} ${accentColor}`,
         boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
         cursor: onClick ? 'pointer' : 'default',
@@ -538,7 +538,7 @@ export function C4NodeCard({ node, selected = false, handles, onClick, component
             padding: 0,
             borderRadius: 4,
             border: `1px solid ${accentColor}`,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
+            background: theme.colors.backgroundSecondary,
             color: accentColor,
             cursor: 'pointer',
             lineHeight: 1,
@@ -551,7 +551,7 @@ export function C4NodeCard({ node, selected = false, handles, onClick, component
         <DeploymentBadge
           view={deploymentView}
           onOpen={onOpenDeployment}
-          surface={theme.colors.backgroundSecondary ?? theme.colors.background}
+          surface={theme.colors.backgroundSecondary}
           muted={muted}
           error={theme.colors.error}
         />
@@ -716,7 +716,7 @@ function DeploymentLinkButton({
         borderLeft: `1px solid color-mix(in srgb, ${frame} 45%, transparent)`,
         outline: 'none',
         background: active ? frame : 'transparent',
-        color: active ? theme.colors.backgroundSecondary ?? theme.colors.background : frame,
+        color: active ? theme.colors.backgroundSecondary : frame,
         cursor: 'pointer',
         lineHeight: 1,
         transition: 'background 120ms ease, color 120ms ease',

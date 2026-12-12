@@ -45,7 +45,7 @@ export function ContainersPanel({
   onCloseAll,
 }: ContainersPanelProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const anyOpen = containers.some((c) => !c.collapsed);
   const anyClosed = containers.some((c) => c.collapsed);
   const bulkStyle = (enabled: boolean): CSSProperties => ({
@@ -128,7 +128,7 @@ function ContainerRow({
   onToggle: () => void;
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const { region, collapsed, depth, color } = item;
   const isPackage = region.kind === 'package' || region.chrome === 'package';
   const containerKind = region.containerKind ?? 'application';

@@ -835,7 +835,7 @@ const FileDrawerContent = memo(function FileDrawerContent({
 
 function FileOverlayCloseButton({ onClose }: { onClose: () => void }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const [hover, setHover] = useState(false);
   return (
     <button
@@ -3949,7 +3949,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
             whiteSpace: 'nowrap',
             fontFamily: theme.fonts.monospace,
             fontSize: theme.fontSizes[0],
-            color: theme.colors.textMuted ?? theme.colors.textSecondary,
+            color: theme.colors.textMuted,
           }}
         >
           {fileOverlay.file}
@@ -4093,7 +4093,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
                     borderRadius: 4,
                     border: `0.5px solid ${color}`,
                     background:
-                      theme.colors.backgroundSecondary ?? theme.colors.background,
+                      theme.colors.backgroundSecondary,
                     pointerEvents: 'none',
                   }}
                 />
@@ -4112,7 +4112,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
                 >
                   <path
                     d={EDGE_LABEL_CLOUD_PATH}
-                    fill={theme.colors.backgroundSecondary ?? theme.colors.background}
+                    fill={theme.colors.backgroundSecondary}
                     stroke={hexWithAlpha(color, 0.75)}
                     strokeWidth={1.2}
                     strokeLinejoin="round"
@@ -4140,9 +4140,9 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
                 const StepIssueIcon = ISSUE_KIND_ICON[lbl.stepIssue.kind];
                 // Match IssueList: error severity = red, info severity = amber
                 const issueColor = lbl.stepIssue.severity === 'error'
-                  ? (theme.colors.error ?? '#e5534b')
-                  : (theme.colors.warning ?? '#d4a017');
-                const badgeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+                  ? theme.colors.error
+                  : theme.colors.warning;
+                const badgeBg = theme.colors.backgroundSecondary;
                 return (
                   <span
                     aria-hidden
@@ -4259,7 +4259,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
             padding: '4px 9px',
             border: `1px solid ${theme.colors.border}`,
             borderRadius: 6,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
+            background: theme.colors.backgroundSecondary,
             color: theme.colors.textSecondary,
             fontFamily: theme.fonts.monospace,
             fontSize: theme.fontSizes[0],
@@ -4291,13 +4291,13 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
             fontSize: theme.fontSizes[0],
             fontFamily: theme.fonts.body,
             color: theme.colors.text,
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
-            border: `1px solid ${theme.colors.warning ?? '#d4a017'}`,
+            background: theme.colors.backgroundSecondary,
+            border: `1px solid ${theme.colors.warning}`,
             borderRadius: 6,
             boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
           }}
         >
-          <Unlink size={13} color={theme.colors.warning ?? '#d4a017'} aria-hidden />
+          <Unlink size={13} color={theme.colors.warning} aria-hidden />
           {unroutedIds.length} {unroutedIds.length === 1 ? 'edge' : 'edges'} not drawn
         </div>
       )}
@@ -4331,7 +4331,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
                 fontWeight: 600,
                 fontFamily: theme.fonts.monospace,
                 color: theme.colors.text,
-                background: theme.colors.backgroundSecondary ?? theme.colors.background,
+                background: theme.colors.backgroundSecondary,
                 border: `1px solid ${theme.colors.border}`,
                 borderRadius: 6,
                 boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
@@ -4347,7 +4347,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
                 minWidth: overlayTrailStep ? 160 : undefined,
                 display: 'flex',
                 flexDirection: 'column',
-                background: theme.colors.backgroundSecondary ?? theme.colors.background,
+                background: theme.colors.backgroundSecondary,
                 border: `1px solid ${theme.colors.border}`,
                 borderRadius: 6,
                 boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
@@ -4396,10 +4396,10 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
                           height: 2,
                           borderRadius: 1,
                           background: active
-                            ? (theme.colors.accent ?? theme.colors.primary ?? theme.colors.text)
+                            ? theme.colors.accent
                             : done
-                              ? (theme.colors.textSecondary ?? theme.colors.text)
-                              : (theme.colors.border ?? 'rgba(127,127,127,0.45)'),
+                              ? theme.colors.textSecondary
+                              : theme.colors.border,
                           opacity: active ? 1 : done ? 0.75 : 0.4,
                           transition: 'opacity 120ms ease, background 120ms ease',
                         }}
@@ -4415,14 +4415,14 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
               style={{
                 maxWidth: '100%',
                 padding: '6px 14px',
-                background: theme.colors.backgroundSecondary ?? theme.colors.background,
+                background: theme.colors.backgroundSecondary,
                 border: `1px solid ${theme.colors.border}`,
                 borderRadius: 6,
                 boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
                 textAlign: 'center',
                 fontSize: theme.fontSizes[0],
                 fontFamily: theme.fonts.body,
-                color: theme.colors.textMuted ?? theme.colors.textSecondary,
+                color: theme.colors.textMuted,
                 lineHeight: 1.35,
               }}
             >
@@ -4568,7 +4568,7 @@ function SidebarViewOption({
         border: 'none',
         borderRadius: 4,
         background: active || hover ? theme.colors.border : 'transparent',
-        color: active ? theme.colors.text : (theme.colors.textMuted ?? theme.colors.textSecondary),
+        color: active ? theme.colors.text : theme.colors.textMuted,
         cursor: 'pointer',
         transition: 'background 120ms ease',
       }}

@@ -135,7 +135,7 @@ export function C4ContainersPanel({
   providers,
 }: C4ContainersPanelProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const anyOpen = containers.some((c) => c.open);
   const anyClosed = containers.some((c) => !c.open);
   const bulkStyle = (enabled: boolean): CSSProperties => ({
@@ -262,7 +262,7 @@ function ProviderStrip({
 }) {
   const { theme } = useTheme();
   const [hover, setHover] = useState(false);
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const brand = providerBrand(provider);
   const name = brand?.name ?? provider;
   const ago = formatCheckedAgo(status.checkedAt);
@@ -312,7 +312,7 @@ function ProviderStrip({
         <span
           title={detail}
           style={{
-            color: status.error ? theme.colors.error : muted,
+            color: status.error ? theme.colors.errorText : muted,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -339,9 +339,9 @@ function ProviderStrip({
             gap: 4,
             padding: armed ? '3px 8px' : 3,
             borderRadius: 4,
-            border: `1px solid ${armed ? theme.colors.error : 'transparent'}`,
+            border: `1px solid ${armed ? theme.colors.errorBorder : 'transparent'}`,
             background: 'transparent',
-            color: armed ? theme.colors.error : muted,
+            color: armed ? theme.colors.errorText : muted,
             fontFamily: theme.fonts.monospace,
             fontSize: theme.fontSizes[0],
             cursor: 'pointer',
@@ -370,7 +370,7 @@ function ProviderStrip({
               hover && !status.checking
                 ? `color-mix(in srgb, ${status.connected ? 'currentColor' : theme.colors.primary} 14%, transparent)`
                 : 'transparent',
-            color: status.connected ? theme.colors.textSecondary : theme.colors.primary,
+            color: status.connected ? theme.colors.textSecondary : theme.colors.primaryText,
             fontFamily: theme.fonts.monospace,
             fontSize: theme.fontSizes[0],
             cursor: status.checking ? 'default' : 'pointer',
@@ -387,7 +387,7 @@ function ProviderStrip({
 
 function GroupHeading({ group }: { group: C4ContainerGroup }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   if (group.kind === 'settled') return null;
   const brand = group.kind === 'provider' ? providerBrand(group.provider) : undefined;
   const label = group.kind === 'provider' ? brand?.name ?? group.provider! : 'Proposed';
@@ -403,7 +403,7 @@ function GroupHeading({ group }: { group: C4ContainerGroup }) {
         fontSize: theme.fontSizes[0],
         letterSpacing: 0.5,
         textTransform: 'uppercase',
-        color: group.kind === 'proposed' ? '#e3b341' : theme.colors.textSecondary,
+        color: group.kind === 'proposed' ? theme.colors.warningText : theme.colors.textSecondary,
       }}
     >
       {brand && <TechMark brand={brand} size={16} showTitle={false} />}
@@ -425,7 +425,7 @@ function ContainerRow({
   onActivate: () => void;
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const { container, open } = item;
   const Icon = nodeKindIcon(container) ?? (container.containerKind === 'data-store' ? Database : AppWindow);
   const brand = technologyBrand(nodeTechnology(container) ?? container.containerKind);

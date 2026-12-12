@@ -32,7 +32,7 @@ export interface SubsystemFileTreeProps {
 /** Fills its parent height by design — pin it with a sized flex container. */
 export function SubsystemFileTree({ files, selectedFile, hoveredFile, hoveredFolder, onSelectFile, headerless }: SubsystemFileTreeProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const paths = useMemo(() => Array.from(new Set(files)).sort(), [files]);
 
   // Latest-value refs so the stable `onSelectionChange` closure never goes

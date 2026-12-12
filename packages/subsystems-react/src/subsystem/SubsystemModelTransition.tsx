@@ -110,7 +110,7 @@ function TransitionEdge(props: EdgeProps) {
   const verifiable =
     data?.provenance === 'graphify' ||
     MECHANISM_DESCRIPTIONS.find(([m]) => m === mechanism)?.[2] !== false;
-  const labelBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const labelBg = theme.colors.backgroundSecondary;
   const showLabel = data?.labelX != null && data?.labelY != null;
   return (
     <>
@@ -558,7 +558,7 @@ function TransitionInner({
             maxWidth: '60%',
             display: 'flex',
             flexDirection: 'column',
-            background: theme.colors.backgroundSecondary ?? theme.colors.background,
+            background: theme.colors.backgroundSecondary,
             border: `1px solid ${theme.colors.border}`,
             borderRadius: 6,
             boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
@@ -597,10 +597,10 @@ function TransitionInner({
                       height: 2,
                       borderRadius: 1,
                       background: active
-                        ? (theme.colors.accent ?? theme.colors.primary ?? theme.colors.text)
+                        ? theme.colors.accent
                         : done
-                          ? (theme.colors.textSecondary ?? theme.colors.text)
-                          : (theme.colors.border ?? 'rgba(127,127,127,0.45)'),
+                          ? theme.colors.textSecondary
+                          : theme.colors.border,
                       opacity: active ? 1 : done ? 0.75 : 0.4,
                     }}
                   />

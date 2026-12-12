@@ -330,7 +330,7 @@ const nodeSpotlights: Array<{ label: string; component: SubsystemComponent; note
 ];
 
 function NodeSpotlightsDemo() {
-  const { mode } = useTheme();
+  const mode = useTheme().theme.appearance;
   const constructColors = constructColorsFromPierreTheme(resolvePierreSyntaxThemeName(mode));
   const [activeIds, setActiveIds] = useState<Set<string>>(
     () => new Set(nodeSpotlights.map((n) => n.component.alias)),

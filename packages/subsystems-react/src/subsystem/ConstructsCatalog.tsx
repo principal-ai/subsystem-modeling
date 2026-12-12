@@ -216,10 +216,11 @@ export function ConstructsCatalog({
   componentVerification,
   onInspectSymbol,
 }: ConstructsCatalogProps) {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const pierreTheme = resolvePierreSyntaxThemeName(mode);
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const accentColor = theme.colors.accent ?? theme.colors.info;
+  const muted = theme.colors.textMuted;
+  const accentColor = theme.colors.accent;
 
   // Sort by process (client before server, etc.), constructs with no process
   // last; stable within a group by the model's authored order.
@@ -432,7 +433,7 @@ export function ConstructsCatalog({
                   color:
                     hovered
                       ? theme.colors.text
-                      : theme.colors.textSecondary ?? muted,
+                      : theme.colors.textSecondary,
                   fontFamily: theme.fonts.monospace,
                   fontSize: theme.fontSizes[0],
                   textAlign: 'left',
@@ -491,7 +492,7 @@ export function ConstructsCatalog({
                     ? color
                     : hovered
                       ? theme.colors.text
-                      : theme.colors.textSecondary ?? muted,
+                      : theme.colors.textSecondary,
                 fontFamily: theme.fonts.monospace,
                 fontSize: theme.fontSizes[0],
                 textAlign: 'left',
@@ -616,7 +617,7 @@ export function ConstructsCatalog({
           maxWidth: 360,
           flexShrink: 0,
           borderRight: `1px solid ${theme.colors.border}`,
-          background: theme.colors.backgroundSecondary ?? theme.colors.background,
+          background: theme.colors.backgroundSecondary,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -747,7 +748,7 @@ export function ConstructsCatalog({
                   fontFamily: theme.fonts.monospace,
                   letterSpacing: 0.4,
                   textTransform: 'uppercase',
-                  color: theme.colors.textSecondary ?? muted,
+                  color: theme.colors.textSecondary,
                 }}
               >
                 Overview
@@ -872,7 +873,7 @@ export function ConstructsCatalog({
                   )}
                   <span
                     style={{
-                      color: theme.colors.textSecondary ?? muted,
+                      color: theme.colors.textSecondary,
                       fontFamily: theme.fonts.body,
                       fontSize: theme.fontSizes[1],
                     }}
@@ -918,12 +919,11 @@ export function ConstructsCatalog({
                               runFileOpen ? accentColor : theme.colors.border
                             }`,
                             background: runFileOpen
-                              ? `${accentColor}14`
-                              : theme.colors.backgroundSecondary ??
-                                theme.colors.background,
+                              ? `color-mix(in srgb, ${accentColor} 8%, transparent)`
+                              : theme.colors.backgroundSecondary,
                             color: runFileOpen
                               ? accentColor
-                              : theme.colors.textSecondary ?? muted,
+                              : theme.colors.textSecondary,
                             fontFamily: theme.fonts.monospace,
                             fontSize: theme.fontSizes[0],
                           }}
@@ -1010,7 +1010,7 @@ export function ConstructsCatalog({
                                 background: 'transparent',
                                 color: purposeOpen
                                   ? accentColor
-                                  : theme.colors.textSecondary ?? muted,
+                                  : theme.colors.textSecondary,
                                 cursor: 'pointer',
                               }}
                             >

@@ -209,7 +209,7 @@ const CHANNELS: Channel[] = [
 
 function ChannelCell({ channel }: { channel: Channel }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 280 }}>
       <div style={{ fontFamily: MONO, fontSize: 11, color: muted, minHeight: 28 }}>
@@ -264,7 +264,7 @@ export const Channels: Story = {
 
 function Legend() {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <div style={{ maxWidth: 720 }}>
       <div
@@ -341,7 +341,7 @@ function IssueCell({
   clean?: boolean;
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 280 }}>
       <div style={{ fontFamily: MONO, fontSize: 11, color: muted, minHeight: 28 }}>{caption}</div>
@@ -487,11 +487,11 @@ const RUNG_STATUS_LABEL: Record<RungStatus, string> = {
 
 function VerificationSquares({ statuses }: { statuses: RungStatus[] }) {
   const { theme } = useTheme();
-  const success = theme.colors.success ?? '#2da44e';
-  const error = theme.colors.error ?? '#e5534b';
-  const warning = theme.colors.warning ?? '#d4a017';
-  const dim = theme.colors.border ?? '#444';
-  const nodeBg = theme.colors.backgroundSecondary ?? theme.colors.background;
+  const success = theme.colors.success;
+  const error = theme.colors.error;
+  const warning = theme.colors.warning;
+  const dim = theme.colors.border;
+  const nodeBg = theme.colors.backgroundSecondary;
   return (
     // One connected track: hairline node-colored dividers between cells and
     // shared rounded ends, so an all-green row reads as a single filled bar
@@ -580,7 +580,7 @@ function VerificationCell({
   statuses: RungStatus[];
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 280 }}>
       <div style={{ fontFamily: MONO, fontSize: 11, color: muted, minHeight: 28 }}>{caption}</div>
@@ -656,8 +656,8 @@ function IssueHoverBadge({ severity, label }: { severity: Severity; label: strin
   const { theme } = useTheme();
   const color =
     severity === 'error'
-      ? (theme.colors.error ?? '#e5534b')
-      : (theme.colors.warning ?? '#d4a017');
+      ? theme.colors.error
+      : theme.colors.warning;
   return (
     <div
       style={{
@@ -672,7 +672,7 @@ function IssueHoverBadge({ severity, label }: { severity: Severity; label: strin
         lineHeight: '17px',
         whiteSpace: 'nowrap',
         color,
-        background: theme.colors.backgroundSecondary ?? theme.colors.background,
+        background: theme.colors.backgroundSecondary,
         border: `2px solid ${color}`,
         borderRadius: 4,
         padding: '2px 8px',
@@ -773,7 +773,7 @@ export const DiagnosticHover: Story = {
 
 function DiagnosticHoverGrid() {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <div
       style={{

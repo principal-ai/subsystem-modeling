@@ -78,8 +78,8 @@ export function DecorationHeader({
   actions,
 }: DecorationHeaderProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const accent = theme.colors.accent ?? theme.colors.primary ?? theme.colors.text;
+  const muted = theme.colors.textMuted;
+  const accent = theme.colors.accent;
   return (
     <header
       style={{
@@ -122,7 +122,7 @@ export function DecorationHeader({
           padding: '3px 8px',
           borderRadius: 4,
           border: `1px solid ${active ? accent : theme.colors.border}`,
-          background: active ? `${accent}18` : 'transparent',
+          background: active ? `color-mix(in srgb, ${accent} 9%, transparent)` : 'transparent',
           color: active ? accent : muted,
           fontFamily: theme.fonts.monospace,
           fontSize: theme.fontSizes[0],
@@ -151,10 +151,10 @@ export function DecorationPanel({
   c4ElementLabels,
 }: DecorationPanelProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const secondary = theme.colors.textSecondary ?? muted;
-  const warning = theme.colors.warning ?? secondary;
-  const accent = theme.colors.accent ?? theme.colors.primary ?? theme.colors.text;
+  const muted = theme.colors.textMuted;
+  const secondary = theme.colors.textSecondary;
+  const warning = theme.colors.warning;
+  const accent = theme.colors.accent;
   const proposedTrails = decoration.trails.filter((ref) => ref.kind === 'draft');
   const contextTrails = decoration.trails.filter((ref) => ref.kind === 'base');
   const draftComponents = decoration.draft?.components ?? [];
@@ -271,8 +271,8 @@ export function DecorationPanel({
                           flexShrink: 0,
                           padding: '1px 5px',
                           borderRadius: 3,
-                          border: `1px solid ${warning}`,
-                          color: warning,
+                          border: `1px solid ${theme.colors.warningBorder}`,
+                          color: theme.colors.warningText,
                           fontFamily: theme.fonts.monospace,
                           fontSize: theme.fontSizes[0],
                         }}

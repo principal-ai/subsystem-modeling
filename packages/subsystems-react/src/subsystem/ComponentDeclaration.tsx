@@ -201,12 +201,13 @@ function verificationSummary(
   muted: string,
   ok: string,
   warn: string,
+  err: string,
 ): { text: string; color: string } {
   if (v.phase === 'checking') {
     return { text: v.message ?? 'Verifying…', color: muted };
   }
   if (v.phase === 'error') {
-    return { text: v.message ?? 'Verification failed', color: '#e5534b' };
+    return { text: v.message ?? 'Verification failed', color: err };
   }
   if (v.phase !== 'done') {
     return { text: '', color: muted };
@@ -246,7 +247,7 @@ function verificationSummary(
         : `construct mismatch: claimed ${v.construct.claimed}, inferred ${v.construct.inferred}`;
       return {
         text: [...bits, anchorBit, why].join(' · '),
-        color: unconfirmed ? warn : '#e5534b',
+        color: unconfirmed ? warn : err,
       };
     }
     if (v.signature && !v.signature.skipped && !v.signature.match) {
@@ -263,7 +264,7 @@ function verificationSummary(
         ]
           .filter(Boolean)
           .join(' · '),
-        color: '#e5534b',
+        color: err,
       };
     }
     const constructBit =
@@ -318,7 +319,7 @@ function verificationSummary(
   if (res === 'missing') {
     return {
       text: [...bits, 'no matching graphify node'].join(' · '),
-      color: '#e5534b',
+      color: err,
     };
   }
   return { text: bits.join(' · ') || 'done', color: muted };
@@ -343,7 +344,8 @@ export function ComponentDeclaration({
   showPurpose: showPurposeProp,
   lineNumbers = false,
 }: ComponentDeclarationProps) {
-  const { theme, mode } = useTheme();
+  const { theme } = useTheme();
+  const mode = theme.appearance;
   const pierreSyntaxTheme = resolvePierreSyntaxThemeName(mode);
   const [hoverSeg, setHoverSeg] = useState<
     'path' | 'line' | 'desc' | 'action' | null
@@ -351,19 +353,19 @@ export function ComponentDeclaration({
   const [showFile, setShowFile] = useState(defaultShowFile);
   const [showPurposeState, setShowPurposeState] = useState(false);
   const showPurpose = showPurposeProp ?? showPurposeState;
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const color = componentColor(component, pierreSyntaxTheme);
   const inlineChrome = fileBadgeChrome && showFile && !!component.file;
-  const okColor = '#3d9a5f';
+  const okColor = theme.colors.successText;
   const warnColor = theme.colors.textSecondary;
 
   const tokenColor: Record<SubsystemDeclTokenKind, string> = {
     keyword: theme.colors.secondary,
     name: color,
-    member: theme.colors.info,
+    member: theme.colors.infoText,
     type: theme.colors.accent,
     punctuation: muted,
-    string: theme.colors.success,
+    string: theme.colors.successText,
     newline: '',
   };
   /** Fallback when wire tokens omit Shiki colors. */
@@ -453,7 +455,7 @@ export function ComponentDeclaration({
       <DetailLink onClick={onOpenFile ? openDeclarationFile : undefined}>
         <span
           style={{
-            color: theme.colors.accent ?? color,
+            color: theme.colors.accent,
             fontFamily: theme.fonts.monospace,
             fontSize: theme.fontSizes[0],
             ...(onOpenFile ? clickableStyle : undefined),
@@ -559,7 +561,7 @@ export function ComponentDeclaration({
           />
           <span
             style={{
-              color: theme.colors.textSecondary ?? muted,
+              color: theme.colors.textSecondary,
               fontFamily: theme.fonts.body,
               fontSize: theme.fontSizes[1],
             }}
@@ -606,7 +608,7 @@ export function ComponentDeclaration({
   }
 
   if (verification && verification.phase !== 'idle') {
-    const summary = verificationSummary(verification, muted, okColor, warnColor);
+    const summary = verificationSummary(verification, muted, okColor, warnColor, theme.colors.errorText);
     if (summary.text) {
       lines.push(
         line(
@@ -654,7 +656,7 @@ export function ComponentDeclaration({
       hoverSeg === 'path' || hoverSeg === 'line' || hoverSeg === 'action';
     const segBorder =
       fileOpen || (fileInteractive && fileSegHovered)
-        ? theme.colors.accent ?? color
+        ? theme.colors.accent
         : theme.colors.border;
     const segBg = (seg: 'path' | 'line' | 'desc' | 'action') =>
       hoverSeg === seg ? theme.colors.border : 'transparent';
@@ -683,7 +685,7 @@ export function ComponentDeclaration({
               borderRadius: 6,
               overflow: 'hidden',
               border: `1px solid ${segBorder}`,
-              background: theme.colors.backgroundSecondary ?? 'transparent',
+              background: theme.colors.backgroundSecondary,
               whiteSpace: 'nowrap',
             }}
           >
@@ -700,7 +702,7 @@ export function ComponentDeclaration({
                 color:
                   hoverSeg === 'path' && fileInteractive
                     ? theme.colors.text
-                    : theme.colors.textSecondary ?? muted,
+                    : theme.colors.textSecondary,
                 fontFamily: theme.fonts.monospace,
                 fontSize: theme.fontSizes[0],
                 cursor: fileInteractive ? 'pointer' : 'default',
@@ -720,7 +722,7 @@ export function ComponentDeclaration({
                   padding: '1px 6px',
                   borderLeft: `1px solid ${segBorder}`,
                   background: segBg('line'),
-                  color: theme.colors.accent ?? color,
+                  color: theme.colors.accent,
                   fontFamily: theme.fonts.monospace,
                   fontSize: theme.fontSizes[0],
                   cursor: fileInteractive ? 'pointer' : 'default',
@@ -747,8 +749,8 @@ export function ComponentDeclaration({
                   borderLeft: `1px solid ${segBorder}`,
                   background: segBg('desc'),
                   color: showPurpose
-                    ? theme.colors.accent ?? color
-                    : theme.colors.textSecondary ?? muted,
+                    ? theme.colors.accent
+                    : theme.colors.textSecondary,
                   cursor: 'pointer',
                 }}
               >
@@ -768,7 +770,7 @@ export function ComponentDeclaration({
                     padding: '1px 6px',
                     borderLeft: `1px solid ${segBorder}`,
                     background: segBg('action'),
-                    color: theme.colors.accent ?? color,
+                    color: theme.colors.accent,
                     fontFamily: theme.fonts.monospace,
                     fontSize: theme.fontSizes[0] * 0.85,
                     letterSpacing: 0.4,
@@ -790,7 +792,7 @@ export function ComponentDeclaration({
                     padding: '1px 6px',
                     borderLeft: `1px solid ${segBorder}`,
                     background: segBg('action'),
-                    color: theme.colors.accent ?? color,
+                    color: theme.colors.accent,
                     fontFamily: theme.fonts.monospace,
                     fontSize: theme.fontSizes[0] * 0.85,
                     letterSpacing: 0.4,
@@ -979,7 +981,7 @@ export function ComponentDeclaration({
             onClick={(e) => handleInspect(ref, e.currentTarget)}
             style={{
               // Lit occurrences shift to the accent color (no background fill).
-              color: lit ? theme.colors.accent ?? theme.colors.secondary : color,
+              color: lit ? theme.colors.accent : color,
               cursor: 'pointer',
               textDecorationLine: 'underline',
               textDecorationStyle: active ? 'solid' : 'dotted',

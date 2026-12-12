@@ -43,7 +43,7 @@ export function TrailStackBreadcrumb({
   onFocusStep,
 }: TrailStackBreadcrumbProps) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const stack = buildTrailStack(trail, stepIndex, componentByAlias);
   if (stack.frames.length === 0) return null;
 
@@ -62,7 +62,7 @@ export function TrailStackBreadcrumb({
         overflowX: 'auto',
         borderBottom: `1px solid ${theme.colors.border}`,
         background:
-          theme.colors.backgroundSecondary ?? theme.colors.background,
+          theme.colors.backgroundSecondary,
       }}
     >
       <span

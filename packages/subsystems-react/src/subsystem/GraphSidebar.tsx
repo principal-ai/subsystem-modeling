@@ -198,7 +198,7 @@ export function GraphSidebar({
           width: clampedWidth,
           minWidth: clampedWidth,
           borderRight: `1px solid ${theme.colors.border}`,
-          background: theme.colors.backgroundSecondary ?? theme.colors.background,
+          background: theme.colors.backgroundSecondary,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -243,7 +243,7 @@ export function GraphSidebar({
                   width: '100%',
                   flexShrink: 0,
                   borderBottom: `1px solid ${theme.colors.border}`,
-                  background: theme.colors.backgroundSecondary ?? theme.colors.background,
+                  background: theme.colors.backgroundSecondary,
                 }}
               >
                 {tabs!.map((tab) => (

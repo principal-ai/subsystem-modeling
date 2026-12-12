@@ -141,7 +141,7 @@ function PackageMark({ pkg, size }: { pkg: PackageGraphPackage; size: number }) 
     );
   }
   const Icon = pkg.root ? Boxes : pkg.external ? PackageOpen : Package;
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   return (
     <Icon
       size={Math.round(size * 0.85)}
@@ -154,15 +154,15 @@ function PackageMark({ pkg, size }: { pkg: PackageGraphPackage; size: number }) 
 function PackageNodeView({ data }: NodeProps<Node<PackageNodeData>>) {
   const { theme } = useTheme();
   const { pkg, role, drifted, vertical } = data;
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const warning = theme.colors.warning ?? theme.colors.accent ?? theme.colors.primary;
+  const muted = theme.colors.textMuted;
+  const warning = theme.colors.warning;
   const { scope, name } = splitPackageName(pkg.name);
   const borderColor =
     role === 'selected'
       ? theme.colors.primary
       : drifted
         ? warning
-        : (theme.colors.border ?? '#333');
+        : theme.colors.border;
   return (
     <div
       title={[pkg.name, pkg.path, pkg.description].filter(Boolean).join('\n')}
@@ -178,7 +178,7 @@ function PackageNodeView({ data }: NodeProps<Node<PackageNodeData>>) {
         border: `${role === 'selected' ? 2 : 1}px ${pkg.external ? 'dashed' : 'solid'} ${borderColor}`,
         background: pkg.external
           ? theme.colors.background
-          : (theme.colors.backgroundSecondary ?? theme.colors.background),
+          : theme.colors.backgroundSecondary,
         opacity: role === 'unrelated' ? DIM : 1,
         transition: 'opacity 200ms ease, border-color 200ms ease',
         cursor: 'pointer',
@@ -257,7 +257,7 @@ function PackageEdgeView({ data, markerEnd }: EdgeProps<Edge<PackageEdgeData>>) 
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: LABEL_H / 2,
-              border: `1px solid ${data.drift ? data.color : (theme.colors.border ?? '#333')}`,
+              border: `1px solid ${data.drift ? data.color : theme.colors.border}`,
               background: theme.colors.background,
               color: data.drift ? data.color : theme.colors.textSecondary,
               fontFamily: theme.fonts.monospace,
@@ -295,8 +295,8 @@ function PackageGraphInner({
 }: PackageGraphProps) {
   const { theme } = useTheme();
   const { fitView } = useReactFlow();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const warning = theme.colors.warning ?? theme.colors.accent ?? theme.colors.primary;
+  const muted = theme.colors.textMuted;
+  const warning = theme.colors.warning;
 
   const [kinds, setKinds] = useState<ReadonlySet<PackageDependencyKind>>(() => new Set(defaultKinds));
   const [showExternal, setShowExternal] = useState(defaultShowExternal);
@@ -422,7 +422,7 @@ function PackageGraphInner({
     kind === 'production'
       ? theme.colors.primary
       : kind === 'peer'
-        ? (theme.colors.info ?? theme.colors.accent ?? theme.colors.primary)
+        ? theme.colors.info
         : muted;
 
   const nodes = useMemo<Node<PackageNodeData>[]>(() => {
@@ -502,8 +502,8 @@ function PackageGraphInner({
     gap: 6,
     padding: '3px 9px',
     borderRadius: 999,
-    border: `1px solid ${theme.colors.border ?? '#333'}`,
-    background: active ? (theme.colors.backgroundSecondary ?? theme.colors.background) : 'transparent',
+    border: `1px solid ${theme.colors.border}`,
+    background: active ? theme.colors.backgroundSecondary : 'transparent',
     color: active ? theme.colors.text : muted,
     opacity: active ? 1 : 0.6,
     fontFamily: theme.fonts.body,
@@ -563,7 +563,7 @@ function PackageGraphInner({
               gap: 8,
               padding: '6px 10px',
               borderRadius: 10,
-              border: `1px solid ${theme.colors.border ?? '#333'}`,
+              border: `1px solid ${theme.colors.border}`,
               background: theme.colors.background,
               pointerEvents: 'auto',
             }}
@@ -626,7 +626,7 @@ function PackageGraphInner({
             {driftCount > 0 && (
               <span
                 title="Declared range does not accept the version on disk"
-                style={{ fontFamily: theme.fonts.monospace, fontSize: theme.fontSizes[0], color: warning }}
+                style={{ fontFamily: theme.fonts.monospace, fontSize: theme.fontSizes[0], color: theme.colors.warningText }}
               >
                 {driftCount} drifted
               </span>
@@ -661,7 +661,7 @@ function PackageGraphInner({
           byId={byId}
           reach={packageReach(visible.edges, selected.id)}
           kindColor={kindColor}
-          warning={warning}
+          warning={theme.colors.warningText}
           onSelect={select}
         />
       )}
@@ -690,7 +690,7 @@ function DependencyRow({
 }) {
   const { theme } = useTheme();
   const [hovered, setHovered] = useState(false);
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
+  const muted = theme.colors.textMuted;
   const { scope, name } = splitPackageName(other?.name ?? fallbackName);
   return (
     <button
@@ -705,7 +705,7 @@ function DependencyRow({
         width: '100%',
         padding: '8px 16px',
         border: 'none',
-        background: hovered ? (theme.colors.backgroundSecondary ?? 'transparent') : 'transparent',
+        background: hovered ? theme.colors.backgroundSecondary : 'transparent',
         textAlign: 'left',
         cursor: 'pointer',
         fontFamily: theme.fonts.body,
@@ -764,8 +764,8 @@ function PackageDetail({
   onSelect: (id: string | null) => void;
 }) {
   const { theme } = useTheme();
-  const muted = theme.colors.textMuted ?? theme.colors.textSecondary;
-  const border = theme.colors.border ?? '#333';
+  const muted = theme.colors.textMuted;
+  const border = theme.colors.border;
   const out = edges.filter((e) => e.from === pkg.id);
   const into = edges.filter((e) => e.to === pkg.id);
 
@@ -854,7 +854,7 @@ function PackageDetail({
           </p>
         )}
         {drifted.length > 0 && (
-          <p style={{ margin: '10px 0 0', fontSize: theme.fontSizes[0], color: warning }}>
+          <p style={{ margin: '10px 0 0', fontSize: theme.fontSizes[0], color: theme.colors.warningText }}>
             {drifted.length === 1 ? '1 declared range does' : `${drifted.length} declared ranges do`} not accept
             the version on disk.
           </p>
