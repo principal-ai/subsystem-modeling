@@ -101,6 +101,55 @@ describe("studio-mcp apps", () => {
     }
   });
 
+  test("the agent's container command reaches a view that was already open", async () => {
+    const { client, close } = await connect();
+    try {
+      const { tools } = await client.listTools();
+      const poll = tools.find((candidate) => candidate.name === "poll_c4_sketch_view");
+      expect((poll?._meta as { ui?: { visibility?: string[] } }).ui?.visibility).toEqual(["app"]);
+
+      const call = (name: string, args: Record<string, unknown>) =>
+        client.callTool({ name, arguments: args });
+      // A view opens: it learns where the queue stands and replays nothing.
+      const opened = await call("poll_c4_sketch_view", { sketchId: "c4s-test" });
+      const { latest } = opened.structuredContent as { latest: number };
+      expect(opened.structuredContent).toEqual({ latest, commands: [] });
+
+      const asked = await call("open_c4_sketch_containers", {
+        sketchId: "c4s-test",
+        containerIds: ["container:api"],
+      });
+      expect(asked.isError).not.toBe(true);
+
+      const next = await call("poll_c4_sketch_view", { sketchId: "c4s-test", after: latest });
+      expect(next.structuredContent).toEqual({
+        latest: latest + 1,
+        commands: [{ seq: latest + 1, type: "open-containers", containerIds: ["container:api"] }],
+      });
+      const idle = await call("poll_c4_sketch_view", { sketchId: "c4s-test", after: latest + 1 });
+      expect((idle.structuredContent as { commands: unknown[] }).commands).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  test("an unknown container is refused and queues nothing", async () => {
+    const { client, close } = await connect();
+    try {
+      const before = await client.callTool({ name: "poll_c4_sketch_view", arguments: { sketchId: "c4s-test" } });
+      const refused = await client.callTool({
+        name: "open_c4_sketch_containers",
+        arguments: { sketchId: "c4s-test", containerIds: ["container:nope"] },
+      });
+      expect(refused.isError).toBe(true);
+      expect((refused.content[0] as { text: string }).text).toContain("container:api");
+      const after = await client.callTool({ name: "poll_c4_sketch_view", arguments: { sketchId: "c4s-test" } });
+      expect(after.structuredContent).toEqual(before.structuredContent);
+    } finally {
+      await close();
+    }
+  });
+
   test("list_c4_sketches filters by repo and title", async () => {
     const { client, close } = await connect();
     try {

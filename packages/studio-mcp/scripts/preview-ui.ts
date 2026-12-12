@@ -37,12 +37,15 @@ const page = `<!doctype html>
 <title>studio-mcp view preview</title>
 <style>
   body { margin: 0; padding: 16px; font: 13px system-ui, sans-serif; background: #8884; }
-  #status { margin-bottom: 8px; font-family: ui-monospace, monospace; }
+  #status, #tool-output { margin-bottom: 8px; font-family: ui-monospace, monospace; }
+  #tools { display: flex; gap: 8px; margin-bottom: 8px; }
   iframe { display: block; width: 100%; height: 640px; border: 1px solid #8888; border-radius: 8px; }
 </style>
 </head>
 <body>
 <div id="status">connecting…</div>
+<div id="tools"></div>
+<div id="tool-output"></div>
 <iframe sandbox="allow-scripts"></iframe>
 <script type="module" src="/host.js"></script>
 </body>
@@ -74,6 +77,13 @@ Bun.serve({
         if (!sketchId) return Response.json({ error: "Studio has no C4 sketches." }, { status: 404 });
         const result = await client.callTool({ name: "get_c4_sketch", arguments: { sketchId } });
         return Response.json({ sketchId, result });
+      }
+      if (url.pathname === "/call" && request.method === "POST") {
+        const { name, arguments: args } = (await request.json()) as {
+          name: string;
+          arguments?: Record<string, unknown>;
+        };
+        return Response.json(await client.callTool({ name, arguments: args }));
       }
       return new Response("not found", { status: 404 });
     } catch (error) {

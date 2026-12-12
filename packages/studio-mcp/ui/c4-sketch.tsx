@@ -8,7 +8,7 @@
 // Imported as text and injected below so the bundle stays a single script.
 import xyflowStyles from "@xyflow/react/dist/style.css" with { type: "text" };
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
@@ -19,11 +19,15 @@ import {
 } from "@principal-ade/industry-theme";
 // Deep imports: the package barrel also pulls in the code viewer, Prettier and
 // Shiki, which this view never renders and which quadruple the bundle.
-import { C4SketchView } from "@principal-ai/subsystems-react/dist/subsystem/C4SketchView";
-import type { C4Sketch } from "@principal-ai/subsystems-react/dist/subsystem/c4Sketch";
+import { C4SketchView } from "@principal-ai/subsystems-react/dist/subsystem/C4SketchView.js";
+import type { C4Sketch } from "@principal-ai/subsystems-react/dist/subsystem/c4Sketch.js";
+import type { ViewCommand } from "../src/apps";
 
 /** Inline height; fullscreen fills the viewport instead. */
 const INLINE_HEIGHT = 640;
+
+/** How often an open view asks the server for agent commands. */
+const POLL_MS = 1000;
 
 type ViewState =
   | { kind: "waiting" }
@@ -41,6 +45,8 @@ function SketchApp() {
     () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true,
   );
   const [fullscreen, setFullscreen] = useState(false);
+  // Undefined until the agent sets them: the view owns its open containers.
+  const [openContainerIds, setOpenContainerIds] = useState<string[] | undefined>(undefined);
 
   const { app, error } = useApp({
     appInfo: { name: "studio-c4-sketch", version: "0.1.0" },
@@ -57,6 +63,7 @@ function SketchApp() {
           });
           return;
         }
+        setOpenContainerIds(undefined);
         setState({ kind: "sketch", sketch });
       });
       created.addEventListener("toolcancelled", () => {
@@ -75,6 +82,42 @@ function SketchApp() {
     if (context?.theme) setDark(context.theme === "dark");
     if (context?.displayMode) setFullscreen(context.displayMode === "fullscreen");
   }, [app]);
+
+  // The agent cannot call into a view the host has already drawn, so the view
+  // asks the server what the agent has queued for this sketch since it opened.
+  const sketchId = state.kind === "sketch" ? state.sketch.id : null;
+  const polling = useRef(false);
+  useEffect(() => {
+    if (!app || !sketchId || !app.getHostCapabilities()?.serverTools) return;
+    let cursor: number | undefined;
+    let stopped = false;
+    const poll = async () => {
+      if (polling.current) return;
+      polling.current = true;
+      try {
+        const result = await app.callServerTool({
+          name: "poll_c4_sketch_view",
+          arguments: cursor === undefined ? { sketchId } : { sketchId, after: cursor },
+        });
+        const polled = result.structuredContent as { latest?: number; commands?: ViewCommand[] } | undefined;
+        if (stopped || result.isError || typeof polled?.latest !== "number") return;
+        cursor = polled.latest;
+        for (const command of polled.commands ?? []) {
+          if (command.type === "open-containers") setOpenContainerIds(command.containerIds);
+        }
+      } catch {
+        // The host refused or the server is away; the next tick tries again.
+      } finally {
+        polling.current = false;
+      }
+    };
+    void poll();
+    const timer = setInterval(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [app, sketchId]);
 
   const theme = dark ? slateNeonTheme : iceTangerineTheme;
 
@@ -99,7 +142,13 @@ function SketchApp() {
         }}
       >
         {state.kind === "sketch" && !error ? (
-          <C4SketchView key={state.sketch.id} sketch={state.sketch} style={{ flex: 1, minHeight: 0 }} />
+          <C4SketchView
+            key={state.sketch.id}
+            sketch={state.sketch}
+            openContainerIds={openContainerIds}
+            onOpenContainerIdsChange={setOpenContainerIds}
+            style={{ flex: 1, minHeight: 0 }}
+          />
         ) : (
           <div style={{ margin: "auto", padding: 24, opacity: 0.75, fontSize: 14 }}>{message}</div>
         )}

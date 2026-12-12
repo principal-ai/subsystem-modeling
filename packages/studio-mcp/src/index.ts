@@ -18,13 +18,16 @@ import { createStudioClient, type StudioClient } from "./studio";
 import { registerApps, type ViewLoader } from "./apps";
 import { registerTools } from "./tools";
 
+/** One server with every tool and view; shared by the HTTP and stdio entry points. */
+export function createServer(studio: StudioClient, loadView?: ViewLoader): McpServer {
+  const server = new McpServer({ name: "studio-mcp", version: "0.1.0" });
+  registerTools(server, studio);
+  registerApps(server, studio, loadView);
+  return server;
+}
+
 export function createFetch(studio: StudioClient, loadView?: ViewLoader) {
-  const handler = createMcpHandler(() => {
-    const server = new McpServer({ name: "studio-mcp", version: "0.1.0" });
-    registerTools(server, studio);
-    registerApps(server, studio, loadView);
-    return server;
-  });
+  const handler = createMcpHandler(() => createServer(studio, loadView));
   const hosts = localhostAllowedHostnames();
   const origins = localhostAllowedOrigins();
 
