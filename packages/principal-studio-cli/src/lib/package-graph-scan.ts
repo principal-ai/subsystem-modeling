@@ -43,6 +43,8 @@ export interface ScanPackageGraphOptions {
 export interface ScannedPackageGraph extends PackageGraphScan {
   /** Absolute path that was scanned. */
   repoDir: string;
+  /** `pkg:github/owner/name` from the git remote, when there is one. */
+  repoKey?: string;
   /** How many manifests were read. */
   manifestCount: number;
 }
@@ -150,12 +152,14 @@ export function scanPackageGraph(
     ...(options.internalOnly ? { internalOnly: true } : {}),
   };
 
+  const found = { repoDir, ...(repository ? { repoKey: repository } : {}) };
+
   // First pass names the externals and who depends on them; the second pass
   // carries what their installed copies say.
   const first = packageGraphFromNpmManifests(manifests, base);
   const externalNames = first.model.packages.filter((p) => p.external);
   if (externalNames.length === 0) {
-    return { ...first, repoDir, manifestCount: manifests.length };
+    return { ...first, ...found, manifestCount: manifests.length };
   }
 
   const pathById = new Map(first.model.packages.map((p) => [p.id, p.path ?? '.']));
@@ -171,5 +175,5 @@ export function scanPackageGraph(
     }
   }
   const second = packageGraphFromNpmManifests(manifests, { ...base, externals });
-  return { ...second, repoDir, manifestCount: manifests.length };
+  return { ...second, ...found, manifestCount: manifests.length };
 }
