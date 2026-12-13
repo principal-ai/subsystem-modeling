@@ -34,9 +34,13 @@ export function MaintainerTrail() {
           for this flow. <em>calls</em> means the <em>from</em> component houses
           that site; when the evidence lives in a helper or child component, the
           honest mechanism is <em>uses</em> (a logical dependency) and the site
-          symbol reads as <em>via</em>, not as the caller. A <em>calls</em> step
-          must carry a resolved <em>site</em> construct (the enclosing caller
-          declaration) with its full span — the schema enforces this. A step may
+          symbol reads as <em>via</em>, not as the caller. A built <em>calls</em>{' '}
+          step must carry a resolved <em>site</em> construct (the enclosing
+          caller declaration) with its full span — cross-field validation
+          enforces this at create/update. A step that is proposed for addition
+          (its <em>status</em> is <em>proposed-add</em>, or either end is a{' '}
+          <em>proposed-add</em> component) has no caller frame yet, so it is
+          exempt and the audit skips it. A step may
           also carry a <em>target</em> construct (the callee), with its own
           span; those are the verifiable frames the code view expands to. The
           code drawer shows the call stack at the selected step — <em>calls</em>

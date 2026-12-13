@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
-import { useTheme } from '@principal-ade/industry-theme';
+import { useTheme, type Theme } from '@principal-ade/industry-theme';
 import { SubsystemComponentGraph } from '@principal-ai/subsystems-react/dist/subsystem/SubsystemComponentGraph.js';
 import type {
   SubsystemComponent,
@@ -83,13 +83,13 @@ export function SubsystemCarousel({
 
   if (!items.length || !selected) {
     return (
-      <div style={{ padding: 24, color: theme.colors.textMuted ?? theme.colors.textSecondary }}>
+      <div style={{ padding: 24, color: theme.colors.textMuted }}>
         No subsystem examples.
       </div>
     );
   }
 
-  const border = theme.colors.border ?? 'rgba(127,127,127,0.3)';
+  const border = theme.colors.border;
 
   return (
     <div
@@ -166,9 +166,7 @@ export function SubsystemCarousel({
   );
 }
 
-function navBtnStyle(theme: {
-  colors: Record<string, string | undefined>;
-}): CSSProperties {
+function navBtnStyle(theme: Theme): CSSProperties {
   return {
     display: 'inline-flex',
     alignItems: 'center',
@@ -176,8 +174,8 @@ function navBtnStyle(theme: {
     width: 36,
     height: 36,
     borderRadius: 8,
-    border: `1px solid ${theme.colors.border ?? 'rgba(127,127,127,0.3)'}`,
-    background: theme.colors.surface ?? 'transparent',
+    border: `1px solid ${theme.colors.border}`,
+    background: theme.colors.surface,
     color: theme.colors.text,
     cursor: 'pointer',
   };

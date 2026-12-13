@@ -91,6 +91,13 @@ export const SOURCE_CASES: AuditCase[] = [
     outcome: 'neutral',
     remediation: 'none',
   },
+  {
+    example: 'proposed — not built yet',
+    meaning:
+      'The component’s status is proposed-add: planned work with no source yet. file and symbol say where it is meant to live (either may be empty), so an absent file is expected. The audit skips every construct check for it and counts it in proposedSkipped; it becomes checkable when the status is dropped. proposed-change and proposed-remove mark built components and stay fully verified.',
+    outcome: 'neutral',
+    remediation: 'none',
+  },
 ]
 
 export const GRAPHIFY_CASES: AuditCase[] = [
@@ -801,7 +808,7 @@ export const TRAIL_STEP_CASES: AuditCase[] = [
   {
     example: 'site construct not captured',
     meaning:
-      'A calls step has no site construct (step_site_unconfirmed). The portable schema requires one because calls claims the seam is housed by the caller. It is an error, so it counts toward Verification failed. Run `subsystem-model backfill-sites <id> --apply` (or `--all`) with Studio running to pin every derivable site; steps without a seam span need the span captured first.',
+      'A built calls step has no site construct (step_site_unconfirmed). Cross-field validation requires one because calls claims the seam is housed by the caller; only a step proposed for addition is exempt. It is an error, so it counts toward Verification failed. Run `subsystem-model backfill-sites <id> --apply` (or `--all`) with Studio running to pin every derivable site; steps without a seam span need the span captured first.',
     outcome: 'issue',
     remediation: 'trail-verifier',
   },
@@ -825,6 +832,13 @@ export const TRAIL_STEP_CASES: AuditCase[] = [
       'The resolved target construct does not resolve to the claimed declaration or its content changed (step_target_mismatch / step_target_stale). Re-read the target file and re-propose the call site; accept re-pins the target span.',
     outcome: 'gap',
     remediation: 'trail-verifier',
+  },
+  {
+    example: 'proposed step',
+    meaning:
+      'The step is planned, not built: its own status is proposed-add, or either end is a proposed-add component. There is no seam in the code to resolve, so the audit skips it and counts it in stepsProposed, and a calls step need not carry a site. A proposed-remove step, or one touching a proposed-remove component, is still in the code and stays verified.',
+    outcome: 'neutral',
+    remediation: 'none',
   },
   {
     example: 'calls site outside source',

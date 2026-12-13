@@ -21,7 +21,11 @@ export function MaintainerReference() {
             <span>
               A model claims constructs (nodes), static topology (package /{' '}
               <em>module</em> containment), dynamic topology (<em>process</em>),
-              and trails (ordered steps with file:line sites).
+              and trails (ordered steps with file:line sites). A component or
+              step may carry a <em>status</em>: absent means built;{' '}
+              <em>proposed-add</em> is planned work the audit skips until it
+              lands, while <em>proposed-change</em> and{' '}
+              <em>proposed-remove</em> mark built claims that stay verified.
             </span>
           </li>
           <li>
