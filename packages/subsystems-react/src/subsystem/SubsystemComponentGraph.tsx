@@ -729,6 +729,15 @@ export interface SubsystemComponentGraphProps {
    */
   hideDrawer?: boolean;
   /**
+   * Whether choosing a trail step (a click in the Trails panel, or stepping
+   * with the keys) opens its code in the drawer. Pass `false` when the host
+   * shows a step's code itself, on request: the step is then only focused on
+   * the canvas, and the drawer is left for files opened from the Files list or
+   * a declaration. A host `focusedTrailStep` with `showFile` still opens it.
+   * Defaults to true.
+   */
+  stepOpensDrawer?: boolean;
+  /**
    * Called when a source file is opened (repo-root-relative path).
    */
   onFileSelect?: (file: string) => void;
@@ -903,7 +912,7 @@ interface InnerProps extends SubsystemComponentGraphProps {
   onSidebarTrailChange: (trailId: string | null) => void;
 }
 
-function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, trailChanges, stepChanges, componentChanges, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onOpenExternal, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, persistKey, liveEvents, agentsPanel }: InnerProps) {
+function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, trailChanges, stepChanges, componentChanges, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onOpenExternal, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, stepOpensDrawer = true, persistKey, liveEvents, agentsPanel }: InnerProps) {
   const { theme } = useTheme();
   const { fitView, fitBounds, setViewport } = useReactFlow();
   const flowWidth = useStore((state) => state.width);
@@ -3168,10 +3177,11 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       tl: SubsystemTrail,
       stepIndex: number,
       showFile = true,
-      options?: { allowToggle?: boolean },
+      options?: { allowToggle?: boolean; /** The host asked for the file by name, so `stepOpensDrawer` does not apply. */ fileAsked?: boolean },
     ) => {
       const step = tl.steps[stepIndex];
       if (!step) return;
+      const openFile = showFile && (stepOpensDrawer || options?.fileAsked === true);
       setSelected(null);
       setSelectedEdgeId(null);
       if (trailStepMode === 'dim') {
@@ -3201,6 +3211,9 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         setDrawerTarget((prev) =>
           !showFile ? null : prev?.kind === 'trail' ? null : prev,
         );
+        // The step is let go but its trail stays focused: say so, or a host
+        // that mirrors the selection keeps showing the step.
+        onTrailSelect?.({ trailId: tl.id });
         if (pendingFocusFitRef.current != null) {
           window.clearTimeout(pendingFocusFitRef.current);
           pendingFocusFitRef.current = null;
@@ -3221,7 +3234,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       // The drawer changes the usable canvas height, so wait for its height
       // transition whenever we open or close it — not just when opening.
       const drawerWasOpen = drawerOpenRef.current;
-      if (!showFile) {
+      if (!openFile) {
         setDrawerTarget(null);
       } else if (renderTrailViewer) {
         setDrawerTarget({
@@ -3246,7 +3259,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         window.clearTimeout(pendingFocusFitRef.current);
         pendingFocusFitRef.current = null;
       }
-      if (drawerWasOpen === showFile) {
+      if (drawerWasOpen === openFile) {
         fitFocusBounds(edgeIds);
       } else {
         pendingFocusFitRef.current = window.setTimeout(() => {
@@ -3260,6 +3273,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       focusedStepIndex,
       focusedTrailId,
       renderTrailViewer,
+      stepOpensDrawer,
       trailStepMode,
       onTrailSelect,
       onSidebarTrailChange,
@@ -3308,7 +3322,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     if (stepIndex == null) {
       focusTrailEdges(tl, !showFile);
     } else {
-      focusTrailStep(tl, stepIndex, showFile, { allowToggle: false });
+      focusTrailStep(tl, stepIndex, showFile, { allowToggle: false, fileAsked: true });
     }
   }, [
     focusedTrailStep,
