@@ -261,6 +261,15 @@ function regionTouchesTrailAliases(
   return false;
 }
 
+/** What `renderCanvasOverlay` is told. */
+export interface CanvasOverlayContext {
+  /** The trail step in focus, or `null` when none is. */
+  focusedStep: { trailId: string; stepIndex: number } | null;
+  /** True while the drawer shows a step's code or a file. */
+  drawerOpen: boolean;
+  /** Open the focused step's code in the drawer. Does nothing with no step in focus. */
+  openStepCode: () => void;
+}
 /** Screen-space rectangle of a component node, relative to the graph canvas box. */
 export interface SubsystemNodeRect {
   alias: string;
@@ -738,6 +747,19 @@ export interface SubsystemComponentGraphProps {
    */
   stepOpensDrawer?: boolean;
   /**
+   * Where the file/trail drawer docks. `auto` (default) follows the layout:
+   * left of the canvas for a vertical layout, below it for a horizontal one.
+   * `bottom` brings it up from under the canvas whatever the layout — for a
+   * host too narrow for three columns — and `left` keeps it beside.
+   */
+  drawerPlacement?: 'auto' | 'left' | 'bottom';
+  /**
+   * Like `canvasOverlay`, but told what is in focus and handed the way to open
+   * the focused step's code — for a host that sets `stepOpensDrawer={false}`
+   * and offers the code from a control of its own. Drawn after `canvasOverlay`.
+   */
+  renderCanvasOverlay?: (ctx: CanvasOverlayContext) => ReactNode;
+  /**
    * Called when a source file is opened (repo-root-relative path).
    */
   onFileSelect?: (file: string) => void;
@@ -912,7 +934,7 @@ interface InnerProps extends SubsystemComponentGraphProps {
   onSidebarTrailChange: (trailId: string | null) => void;
 }
 
-function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, trailChanges, stepChanges, componentChanges, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onOpenExternal, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, stepOpensDrawer = true, persistKey, liveEvents, agentsPanel }: InnerProps) {
+function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, trailChanges, stepChanges, componentChanges, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onOpenExternal, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, stepOpensDrawer = true, drawerPlacement = 'auto', renderCanvasOverlay, persistKey, liveEvents, agentsPanel }: InnerProps) {
   const { theme } = useTheme();
   const { fitView, fitBounds, setViewport } = useReactFlow();
   const flowWidth = useStore((state) => state.width);
@@ -2836,11 +2858,17 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     setDrawerTarget(null);
   }, []);
 
+  const drawerSide: 'left' | 'bottom' =
+    drawerPlacement === 'auto'
+      ? committedDirection === 'vertical'
+        ? 'left'
+        : 'bottom'
+      : drawerPlacement;
   const drawerFillHeight =
     drawerTarget?.kind === 'file' && drawerTarget.startLine == null;
   const fileOverlayOpen = fileOverlay != null;
   const collapseCanvas =
-    drawerFillHeight || (fileOverlayOpen && committedDirection !== 'vertical');
+    drawerFillHeight || (fileOverlayOpen && drawerSide !== 'left');
 
   // Drop the full-file overlay when the underlying trail drawer changes
   // or closes — open-file keeps the same drawerTarget so the snippets stay mounted.
@@ -3181,7 +3209,10 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     ) => {
       const step = tl.steps[stepIndex];
       if (!step) return;
-      const openFile = showFile && (stepOpensDrawer || options?.fileAsked === true);
+      // Code that was asked for stays with the selection: once the drawer shows
+      // a step, the next step chosen takes its place there.
+      const following = drawerTarget?.kind === 'trail';
+      const openFile = showFile && (stepOpensDrawer || options?.fileAsked === true || following);
       setSelected(null);
       setSelectedEdgeId(null);
       if (trailStepMode === 'dim') {
@@ -3274,6 +3305,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       focusedTrailId,
       renderTrailViewer,
       stepOpensDrawer,
+      drawerTarget,
       trailStepMode,
       onTrailSelect,
       onSidebarTrailChange,
@@ -3281,6 +3313,13 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       variationEdgeIdsByTrail,
     ],
   );
+
+  // The focused step's code, asked for by the host's own control.
+  const openStepCode = useCallback(() => {
+    if (focusedTrailId == null || focusedStepIndex == null) return;
+    const tl = layoutTrails.find((t) => t.id === focusedTrailId);
+    if (tl) focusTrailStep(tl, focusedStepIndex, true, { allowToggle: false, fileAsked: true });
+  }, [focusedTrailId, focusedStepIndex, layoutTrails, focusTrailStep]);
 
   // Host-controlled trail focus for agent-driven walkthroughs. Unlike
   // `initialTrailId`, this is repeatable. A `stepIndex` focuses one step;
@@ -4007,7 +4046,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
         />
       )}
       {/* Graph area */}
-      <div style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: committedDirection === 'vertical' ? 'row' : 'column', minHeight: 0, minWidth: 0 }}>
+      <div style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: drawerSide === 'left' ? 'row' : 'column', minHeight: 0, minWidth: 0 }}>
         {/* Canvas box — the edge-label overlay and legend anchor here, so
             overlays shift with the canvas, not the labels. Collapses when the
             file drawer fills the column (whole-file reading). */}
@@ -4495,12 +4534,12 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           </div>
         )}
         {/* Vertical full-file reading replaces only the graph, not either left column. */}
-        {committedDirection === 'vertical' && fileOverlayView}
+        {drawerSide === 'left' && fileOverlayView}
         </div>
       <FileDrawer
         title={drawerTitle}
         onClose={closeDrawer}
-        placement={committedDirection === 'vertical' ? 'left' : 'bottom'}
+        placement={drawerSide}
         onResizeEnd={() => requestAnimationFrame(() => fitView())}
         fillHeight={drawerFillHeight}
         suppressEscape={fileOverlayOpen}
@@ -4528,12 +4567,20 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
           />
         ) : null}
       </FileDrawer>
-      {committedDirection !== 'vertical' && fileOverlayView}
+      {drawerSide !== 'left' && fileOverlayView}
       {/* Startup cover — hides measurement, layout swap, and camera settle.
           Kept away during a direction flip: the flip is meant to be watched,
           and the cover would swallow the node slide. */}
       {!transparentCanvas && <GraphLayoutCover revealed={layoutReady || layoutFlipping} />}
       {canvasOverlay}
+      {renderCanvasOverlay?.({
+        focusedStep:
+          focusedTrailId != null && focusedStepIndex != null
+            ? { trailId: focusedTrailId, stepIndex: focusedStepIndex }
+            : null,
+        drawerOpen: drawerTarget != null,
+        openStepCode,
+      })}
       {liveEvents ? <MaintainLivePanel {...liveEvents} /> : null}
       </div>
     </GraphWithSidebar>
