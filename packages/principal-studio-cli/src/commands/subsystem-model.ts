@@ -401,7 +401,7 @@ async function auditAction(id: string | undefined): Promise<void> {
     process.exit(2);
   }
   // Runs the shared core audit engine against the local stores directly —
-  // no Studio HTTP bridge required. Missing checkouts / Graphify caches are
+  // no Studio HTTP bridge required. Missing checkouts are
   // reported inside the report rather than aborting the command.
   const result = await runCliSubsystemModelAudit(id);
   if (result.ok) {
@@ -854,7 +854,7 @@ export function createSubsystemModelCommand(): Command {
   cmd
     .command('audit')
     .description(
-      'Run the deterministic dry-run audit locally against your checkout and Graphify cache (Studio not required)',
+      'Run the deterministic dry-run audit locally against your checkout (Studio not required)',
     )
     .argument('<id>', 'Model id (sg-…)')
     .action(auditAction);

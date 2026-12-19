@@ -3,7 +3,7 @@
  *
  * Runs the shared core audit engine directly against the local stores, so
  * `principal-ai subsystem-model audit <id>` works with Subsystems Studio
- * closed. Only transport adapters live here (model store, Graphify cache,
+ * closed. Only transport adapters live here (model store, checkouts,
  * augmentations, C4 elements, persistence, provenance); the audit policy is
  * owned by `@principal-ai/subsystems-core/audit`, which Studio also calls.
  */
@@ -11,7 +11,7 @@
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import {
-  createLocalGraphifyAuditProvider,
+  createLocalAuditCheckoutProvider,
   declarationForSymbol,
   disposeSpanTreeCache,
   enclosingDeclaration,
@@ -51,7 +51,7 @@ export type CliAuditResult = AuditEngineResult;
 export async function runCliSubsystemModelAudit(
   graphId: string,
 ): Promise<CliAuditResult> {
-  const localGraphify = createLocalGraphifyAuditProvider({
+  const checkouts = createLocalAuditCheckoutProvider({
     // The port receives raw purls (trail step purls include a #file fragment);
     // normalize to the repo key before consulting the Alexandria registry.
     resolveRepoRoot: (purl) =>
@@ -73,7 +73,7 @@ export async function runCliSubsystemModelAudit(
   };
 
   const deps: AuditEngineDeps = {
-    graphifyProvider: localGraphify,
+    checkouts,
     loadModel: async (id) => {
       const graph = await getSubsystemModel(id);
       if (!graph) return null;
@@ -92,7 +92,7 @@ export async function runCliSubsystemModelAudit(
         componentAlias,
         {
           dryRun: true,
-          graphifyProvider: options.graphifyProvider,
+          checkouts: options.checkouts,
           treeCache: options.treeCache as SpanTreeCache,
         },
         verifyDeps,
@@ -106,8 +106,8 @@ export async function runCliSubsystemModelAudit(
     readFile: (repoRoot, file) => fs.readFile(join(repoRoot, file), 'utf8'),
     enclosingDeclaration,
     declarationForSymbol,
-    resolveGraphifySlot: (purl, options) =>
-      localGraphify.resolveGraphifySlot(purl, options),
+    resolveCheckoutSlot: (purl, options) =>
+      checkouts.resolveCheckoutSlot(purl, options),
     persistReport: (id, report, fingerprint) =>
       persistAuditReport(id, report, fingerprint),
     referencedFilesClean: (components, trails) =>
