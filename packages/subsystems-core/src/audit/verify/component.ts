@@ -1,9 +1,11 @@
 /**
  * Deterministic per-component verification shared by every audit host.
  *
- * Filesystem and tree-sitter access are local; the model store, Graphify
- * transport, accepted augmentations, and span promotion are injected by the
- * host. Studio and the CLI therefore run the same verification policy.
+ * A component is verified from the checkout: its file is parsed with
+ * tree-sitter and the claim is compared with the declaration found there. A
+ * Graphify graph is read only for a file no grammar can parse, and only when
+ * one is already there. The model store, accepted augmentations, and span
+ * promotion are injected by the host, so Studio and the CLI run one policy.
  */
 
 import { existsSync, promises as fs } from 'node:fs'
@@ -342,7 +344,7 @@ function claimedSignature(
 }
 
 /**
- * Verify a component with no Graphify graph, from a parse of its claimed file.
+ * Verify a component from the checkout: a parse of its claimed file.
  *
  * Checks that the symbol is declared in its file, what kind of declaration it
  * is, whether its span is still fresh, and whether its signature is the one
@@ -551,6 +553,20 @@ export async function verifySubsystemComponent(
     }
   }
 
+  // The source answers first. A graph is consulted only for what a parse of
+  // the checkout cannot reach: a file with no grammar.
+  const sourced = await verifyFromSource(
+    graphId,
+    graph.components,
+    component,
+    purlKey,
+    fileContent,
+    { ok: true, componentAlias, file: { ...fileResult } },
+    opts,
+    deps,
+  )
+  if (sourced.anchor) return sourced
+
   const readiness = await graphifyProvider.readiness({
     components: [{ purl: purlKey }],
   })
@@ -569,37 +585,19 @@ export async function verifySubsystemComponent(
   }
 
   if (cacheStatus !== 'ready') {
-    return verifyFromSource(
-      graphId,
-      graph.components,
-      component,
-      purlKey,
-      fileContent,
-      { ok: true, componentAlias, file: fileResult, cache },
-      opts,
-      deps,
-    )
+    return { ok: true, componentAlias, file: fileResult, cache }
   }
 
   const bundle = await graphifyProvider.loadGraph(purlKey, {
     repoRoot: cache.repoRoot,
   })
   if (!bundle) {
-    return verifyFromSource(
-      graphId,
-      graph.components,
-      component,
-      purlKey,
-      fileContent,
-      {
-        ok: true,
-        componentAlias,
-        file: fileResult,
-        cache: { ...cache, status: 'missing' },
-      },
-      opts,
-      deps,
-    )
+    return {
+      ok: true,
+      componentAlias,
+      file: fileResult,
+      cache: { ...cache, status: 'missing' },
+    }
   }
 
   const nodes = bundle.nodes as GraphifyNode[]

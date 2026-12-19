@@ -229,21 +229,9 @@ export async function runSubsystemModelAudit(
     if (!model) return { ok: false, error: `unknown graph: ${graphId}` }
     const graphifyProvider = deps.graphifyProvider
 
-    // Audit must use the current HEAD(+dirty) graphify slot, not a stale fallback.
-    let graphifyEnsure
-    try {
-      graphifyEnsure = await graphifyProvider.ensureCurrent(model)
-      if (graphifyEnsure.failed.length > 0) {
-        warn(
-          `[audit] graphify ensure incomplete for ${graphId}: ${graphifyEnsure.failed
-            .map((f) => `${f.purl} (${f.error})`)
-            .join('; ')}`,
-        )
-      }
-    } catch (err) {
-      warn(`[audit] graphify ensure failed for ${graphId}:`, err)
-      graphifyEnsure = { ensured: [], failed: [] }
-    }
+    // No graph is built for an audit: components are verified from the
+    // checkout, and a graph is read only where one already exists and the
+    // source could not be parsed.
 
     const files = await deps.verifyModelFiles(model)
     // A proposed component's file is where the code is meant to live, so its
@@ -687,13 +675,12 @@ export async function runSubsystemModelAudit(
                 : 'graphify anchor skipped - source file missing'
         } else if (resolution === 'exact') {
           anchorsExact++
-          // `graphify` reports Graphify's own confirmation, so it stays
-          // unavailable when the anchor came from source.
-          check.graphify = fromSource ? 'unavailable' : 'confirmed'
+          // `graphify` reports Graphify's own confirmation: it was not asked
+          // when the anchor came from source.
+          check.graphify = fromSource ? 'skipped' : 'confirmed'
           if (!fromSource) graphifyConfirmed++
-          if (fromSource) check.note = 'anchored from source — no Graphify graph'
         } else {
-          check.graphify = fromSource ? 'unavailable' : 'weak'
+          check.graphify = fromSource ? 'skipped' : 'weak'
           const base = { componentAlias: c.alias, componentName: c.name }
           if (resolution === 'ambiguous') {
             issue = true

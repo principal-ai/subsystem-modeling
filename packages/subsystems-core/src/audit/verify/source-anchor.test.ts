@@ -123,7 +123,9 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 /** A provider that knows the checkout and has no graph for it. */
 const noGraph = (): GraphifyAuditProvider => ({
-  ensureCurrent: async () => ({ ensured: [], failed: [] }),
+  ensureCurrent: async () => {
+    throw new Error('no graph is built for an audit')
+  },
   readiness: async () => ({
     status: 'not_ready',
     purls: [{ purl: PURL, status: 'missing', repoRoot: root }],
@@ -163,7 +165,8 @@ describe('verifySubsystemComponent with no graph', () => {
   test('a true claim is anchored, classified and offered a span', async () => {
     const r = await verify(component({ symbol: 'load', construct: 'function' }))
     expect(r.ok).toBe(true)
-    expect(r.cache?.status).toBe('missing')
+    // The source answered, so the graph cache was never asked about.
+    expect(r.cache).toBeUndefined()
     expect(r.anchor).toMatchObject({ resolution: 'exact', source: 'source' })
     expect(r.file?.symbolDeclared).toBe(true)
     expect(r.construct).toMatchObject({ inferred: 'function', match: true })
@@ -268,5 +271,44 @@ describe('a type and a function of one name', () => {
   test('with no claim, or one that fits neither, it stays ambiguous', async () => {
     expect((await at())?.resolution).toBe('ambiguous')
     expect((await at('class'))?.resolution).toBe('ambiguous')
+  })
+})
+
+describe('a graph that is ready is not what answers', () => {
+  test('the source is asked first, and the graph is never loaded', async () => {
+    const c = component({ symbol: 'Feed', construct: 'class' })
+    let asked = 0
+    const ready: GraphifyAuditProvider = {
+      ...noGraph(),
+      readiness: async () => {
+        asked++
+        return { status: 'possible', purls: [{ purl: PURL, status: 'ready', repoRoot: root }] }
+      },
+      loadGraph: async () => {
+        asked++
+        return { nodes: [], edges: [] }
+      },
+    }
+    const r = await verifySubsystemComponent(
+      'm',
+      c.alias,
+      { dryRun: true, graphifyProvider: ready },
+      {
+        loadModel: async () => ({ id: 'm', components: [c] }),
+        findAcceptedSpanAugmentation: async () => null,
+        findAcceptedConstructAugmentation: async () => null,
+        findAcceptedSignatureAugmentation: async () => null,
+      },
+    )
+    expect(r.anchor).toMatchObject({ resolution: 'exact', source: 'source' })
+    expect(asked).toBe(0)
+  })
+
+  test('a file with no grammar still falls back to the graph', async () => {
+    writeFileSync(join(root, 'src/feed.zig'), 'pub fn load() void {}\n')
+    const c = component({ symbol: 'load', file: 'src/feed.zig' })
+    const r = await verify(c)
+    expect(r.anchor).toBeUndefined()
+    expect(r.cache?.status).toBe('missing')
   })
 })
