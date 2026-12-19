@@ -325,24 +325,15 @@ export type { AnchorChanges } from "../../shared/contract";
  *
  * - boundary fields (`auditBoundaryFields`, `boundary-audit.ts:85`) are pure
  *   comparisons of the model's own `module` / `file` / `process`, no reads.
- * - the symbol anchor, declaration and signature resolve by the component's own
- *   `file` + `symbol` (`resolveComponentAnchor`), so identical content means an
- *   identical anchor.
- * - construct inference (`inferConstructFromGraphify`, `construct.ts:49`) reads
- *   the node's method edges, which are intra-class and therefore determined by
- *   that same file.
- *
- * The one edge that leaves the file is `implements` (`construct.ts:83`) — a
- * `class Bar implements Foo` in some other file. If that changed, Foo's
- * *inferred* construct would shift while its own declaration did not. That is
- * graphify re-inference instability rather than real staleness, so it
- * deliberately does not gate the re-pin.
+ * - the symbol anchor, construct, declaration and signature all come from a
+ *   parse of the component's own `file` (`resolveSourceAnchor`), so identical
+ *   content means an identical result. No check reads another file.
  *
  * `blockedBy` therefore holds only the two conditions that verification does
  * *not* already imply. The trust-shaped ones are covered by the pin itself:
  *
  * - A component with a stale `file` cannot reach `fully_verified` at all —
- *   `resolveComponentAnchor` would not return `exact`, so `symbolDeclared`
+ *   the anchor would not resolve `exact`, so `symbolDeclared`
  *   is false. A `verifiedAtCommits` entry already certifies every grounded
  *   component's file.
  * - A component with no `file` is `external`
