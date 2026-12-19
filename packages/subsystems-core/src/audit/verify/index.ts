@@ -21,6 +21,12 @@ export {
   type ResolvedConstructDeclaration,
 } from './declarations'
 export {
+  SOURCE_NODE_PREFIX,
+  constructOfDeclaration,
+  resolveSourceAnchor,
+  type SourceAnchor,
+} from './source-anchor'
+export {
   GATE_LABELS,
   deriveSpan,
   disposeSpanTreeCache,

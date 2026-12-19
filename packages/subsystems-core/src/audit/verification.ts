@@ -31,6 +31,12 @@ export interface AuditAnchorCandidate {
 
 export interface AuditAnchorCheck {
   resolution: 'exact' | 'file-only' | 'ambiguous' | 'missing'
+  /**
+   * What resolved the anchor. `source` is a tree-sitter parse of the claimed
+   * file, used when no Graphify graph is ready for the repository. Absent
+   * means Graphify.
+   */
+  source?: 'graphify' | 'source'
   nodeId?: string
   label?: string
   source_file?: string

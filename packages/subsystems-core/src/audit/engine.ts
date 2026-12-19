@@ -435,6 +435,11 @@ export async function runSubsystemModelAudit(
         continue
       }
       let issue = seenComponentIssue.has(c.alias)
+      // With no Graphify graph the verifier anchors from a parse of the file.
+      const fromSource = r.anchor?.source === 'source'
+      const anchored =
+        !!r.anchor?.resolution && (r.cache?.status === 'ready' || fromSource)
+      const anchoredBy = fromSource ? 'source' : 'Graphify'
 
       if (!r.file?.repoRoot) {
         const purl = (c.purl || '').trim()
@@ -482,9 +487,9 @@ export async function runSubsystemModelAudit(
       }
 
       if (typeof c.symbol === 'string' && c.symbol.trim()) {
-        // Graphify exact anchor ⇒ symbol present. No cache ⇒ leave null.
-        if (r.cache?.status === 'ready' && r.anchor?.resolution) {
-          check.symbolDeclared = r.anchor.resolution === 'exact'
+        // An exact anchor ⇒ symbol present. Nothing to anchor with ⇒ leave null.
+        if (anchored) {
+          check.symbolDeclared = r.anchor?.resolution === 'exact'
           if (check.symbolDeclared) symbolsVerified++
           else missingSymbols++
         } else {
@@ -543,7 +548,7 @@ export async function runSubsystemModelAudit(
             componentAlias: c.alias,
             componentName: c.name,
             message: fix
-              ? `Declaration moved — Graphify pins L${fix.declarationSpan.startLine}${
+              ? `Declaration moved — ${anchoredBy} pins L${fix.declarationSpan.startLine}${
                   stored ? ` (model had L${stored.startLine})` : ''
                 }`
               : `Declaration span no longer matches source — the content changed (stored L${stored?.startLine ?? '?'}).`,
@@ -661,8 +666,23 @@ export async function runSubsystemModelAudit(
       const hasClaimedSymbol =
         typeof c.symbol === 'string' && c.symbol.trim().length > 0
       const resolution = r.anchor?.resolution
-      if (r.cache?.status === 'ready' && resolution) {
+      if (anchored && resolution) {
         check.anchor = resolution
+        if (fromSource && r.cache) {
+          // Anchored without a graph: say so once per repository, and say what
+          // a parse of one file leaves unchecked.
+          const purl = r.cache.purl
+          if (purl && !cacheUnavailablePurls.has(purl)) {
+            cacheUnavailablePurls.add(purl)
+            findings.push({
+              kind: 'graphify_unavailable',
+              severity: 'info',
+              purl,
+              message: `Graphify cache ${r.cache.status} for ${purl} — symbols, constructs and spans were checked from source; signatures were not, and a missing file was not looked for elsewhere`,
+            })
+            unresolved++
+          }
+        }
         if (!hasClaimedSymbol) {
           check.graphify = 'skipped'
           check.note = 'graphify anchor skipped - no symbol claimed'
@@ -675,9 +695,12 @@ export async function runSubsystemModelAudit(
               : 'graphify anchor skipped - source file missing'
         } else if (resolution === 'exact') {
           anchorsExact++
-          check.graphify = 'confirmed'
+          // `graphify` reports Graphify's own confirmation, so it stays
+          // unavailable when the anchor came from source.
+          check.graphify = fromSource ? 'unavailable' : 'confirmed'
+          if (fromSource) check.note = 'anchored from source — no Graphify graph'
         } else {
-          check.graphify = 'weak'
+          check.graphify = fromSource ? 'unavailable' : 'weak'
           const base = { componentAlias: c.alias, componentName: c.name }
           if (resolution === 'ambiguous') {
             issue = true
@@ -685,7 +708,9 @@ export async function runSubsystemModelAudit(
               ...base,
               kind: 'symbol_ambiguous',
               severity: 'error',
-              message: `Multiple Graphify nodes match ${c.symbol} (${r.anchor?.candidates?.length ?? 0} candidates)`,
+              message: fromSource
+                ? `${c.file} declares ${c.symbol} more than once (${r.anchor?.candidates?.length ?? 0} declarations)`
+                : `Multiple Graphify nodes match ${c.symbol} (${r.anchor?.candidates?.length ?? 0} candidates)`,
             })
             seenComponentIssue.add(c.alias)
           } else {
@@ -695,7 +720,9 @@ export async function runSubsystemModelAudit(
               ...base,
               kind: 'symbol_unmatched',
               severity: 'error',
-              message: `No Graphify node matches symbol ${c.symbol} in ${c.file}`,
+              message: fromSource
+                ? `${c.file} does not declare ${c.symbol}`
+                : `No Graphify node matches symbol ${c.symbol} in ${c.file}`,
             })
             seenComponentIssue.add(c.alias)
           }

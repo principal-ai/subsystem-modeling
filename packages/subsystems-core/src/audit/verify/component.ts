@@ -33,6 +33,7 @@ import {
 } from '../hash'
 import { purlRepoKey } from '../paths'
 import type { AuditComponentVerification } from '../verification'
+import { constructOfDeclaration, resolveSourceAnchor } from './source-anchor'
 import { deriveSpan, type SpanTreeCache } from './span'
 
 export interface VerifyComponentSpanClaim {
@@ -316,6 +317,107 @@ async function finalizeResult(
   return declaration ? { ...result, declaration } : result
 }
 
+/**
+ * Verify a component with no Graphify graph, from a parse of its claimed file.
+ *
+ * Checks what one file can answer: that the symbol is declared there, what kind
+ * of declaration it is, and whether its span is still fresh. A signature is not
+ * checked, and a missing file is not looked for elsewhere: both need a graph.
+ * `unverified` is returned as it is when the file cannot be read or parsed.
+ */
+async function verifyFromSource(
+  graphId: string,
+  components: SubsystemComponent[],
+  component: SubsystemComponent,
+  purlKey: string,
+  fileContent: string | null,
+  unverified: AuditComponentVerification,
+  opts: VerifyComponentOptions,
+  deps: VerifyComponentDeps,
+): Promise<AuditComponentVerification> {
+  const symbol = typeof component.symbol === 'string' ? component.symbol.trim() : ''
+  if (!fileContent || !component.file || !symbol) return unverified
+
+  const sourced = await resolveSourceAnchor({
+    file: component.file,
+    content: fileContent,
+    symbol,
+    construct: component.construct,
+    storedSpan: component.declarationSpan,
+  })
+  if (!sourced) return unverified
+  const { anchor, declaration } = sourced
+
+  const base: AuditComponentVerification = {
+    ...unverified,
+    file: unverified.file
+      ? { ...unverified.file, symbolDeclared: anchor.resolution === 'exact' }
+      : unverified.file,
+    anchor: { ...mapAnchor(anchor), source: 'source' },
+  }
+  const finalize = (result: AuditComponentVerification) =>
+    finalizeResult(
+      graphId,
+      components,
+      component,
+      anchor,
+      fileContent,
+      result,
+      opts,
+      deps,
+    )
+
+  if (!declaration || component.construct === 'external') return finalize(base)
+
+  const inferred = constructOfDeclaration(declaration)
+  const claimed = String(component.construct ?? '')
+  const aug = claimed
+    ? await deps.findAcceptedConstructAugmentation({
+        purl: purlKey,
+        file: component.file,
+        symbol,
+      })
+    : null
+  const outcome = resolveConstructMatch(
+    claimed,
+    inferred,
+    aug?.claims.construct?.trim(),
+  )
+  const construct: NonNullable<AuditComponentVerification['construct']> = {
+    claimed,
+    inferred,
+    match: outcome.match,
+    evidence: [
+      `source declaration ${declaration.nodeType} L${declaration.startLine}–${declaration.endLine}`,
+      ...(outcome.augmentedBy
+        ? [
+            `augmented construct ${outcome.augmentedBy} (agent-confirmed, source parsed as ${inferred})`,
+            ...(aug?.evidence ?? []),
+          ]
+        : []),
+    ],
+    ...(outcome.augmentedBy ? { augmented: outcome.augmentedBy } : {}),
+  }
+
+  if (outcome.match === null) {
+    return finalize({ ...base, code: 'construct_unconfirmed', construct })
+  }
+  if (outcome.match === false) {
+    return finalize({
+      ...base,
+      ok: false,
+      code: 'construct_mismatch',
+      error: `construct mismatch: claimed ${claimed}, source declares ${inferred}`,
+      construct,
+    })
+  }
+  return finalize({
+    ...base,
+    construct,
+    ...(storeTypeUndeclared(component) ? { storeTypeUndeclared: true } : {}),
+  })
+}
+
 export async function verifySubsystemComponent(
   graphId: string,
   componentAlias: string,
@@ -380,19 +482,37 @@ export async function verifySubsystemComponent(
   }
 
   if (cacheStatus !== 'ready') {
-    return { ok: true, componentAlias, file: fileResult, cache }
+    return verifyFromSource(
+      graphId,
+      graph.components,
+      component,
+      purlKey,
+      fileContent,
+      { ok: true, componentAlias, file: fileResult, cache },
+      opts,
+      deps,
+    )
   }
 
   const bundle = await graphifyProvider.loadGraph(purlKey, {
     repoRoot: cache.repoRoot,
   })
   if (!bundle) {
-    return {
-      ok: true,
-      componentAlias,
-      file: fileResult,
-      cache: { ...cache, status: 'missing' },
-    }
+    return verifyFromSource(
+      graphId,
+      graph.components,
+      component,
+      purlKey,
+      fileContent,
+      {
+        ok: true,
+        componentAlias,
+        file: fileResult,
+        cache: { ...cache, status: 'missing' },
+      },
+      opts,
+      deps,
+    )
   }
 
   const nodes = bundle.nodes as GraphifyNode[]
@@ -688,7 +808,7 @@ export function verifyVerdict(r: AuditComponentVerification): {
   detail?: string
 } {
   if (!r.ok) {
-    if (r.cache && r.cache.status !== 'ready') {
+    if (r.cache && r.cache.status !== 'ready' && r.anchor?.source !== 'source') {
       return { category: `cache_${r.cache.status}`, detail: r.cache.purl }
     }
     switch (r.code) {
@@ -721,7 +841,7 @@ export function verifyVerdict(r: AuditComponentVerification): {
   if (r.storeTypeUndeclared) {
     return { category: 'store_type_undeclared' }
   }
-  if (r.cache && r.cache.status !== 'ready') {
+  if (r.cache && r.cache.status !== 'ready' && r.anchor?.source !== 'source') {
     return { category: `cache_${r.cache.status}`, detail: r.cache.purl }
   }
   if (!r.anchor || r.anchor.resolution !== 'exact') {

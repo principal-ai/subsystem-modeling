@@ -17,6 +17,8 @@ export interface ParsedDeclaration {
   name: string
   symbol: string
   construct: string
+  /** The tree-sitter node type the declaration was read from. */
+  nodeType: string
   startLine: number
   endLine: number
   /** Graphify may point at the declaration after an export/decorator wrapper. */
@@ -167,6 +169,7 @@ export async function parseDeclarations(
           name,
           symbol,
           construct,
+          nodeType: node.type,
           startLine,
           endLine,
           anchorEnd: node.startPosition.row + 1,
