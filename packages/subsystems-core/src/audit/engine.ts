@@ -279,6 +279,8 @@ export async function runSubsystemModelAudit(
     let constructsMatched = 0
     let signaturesMatched = 0
     let anchorsExact = 0
+    // Exact anchors Graphify itself resolved; a source anchor is not one.
+    let graphifyConfirmed = 0
     let externalsSkipped = 0
     let proposedSkipped = 0
     let missingSymbols = 0
@@ -698,6 +700,7 @@ export async function runSubsystemModelAudit(
           // `graphify` reports Graphify's own confirmation, so it stays
           // unavailable when the anchor came from source.
           check.graphify = fromSource ? 'unavailable' : 'confirmed'
+          if (!fromSource) graphifyConfirmed++
           if (fromSource) check.note = 'anchored from source — no Graphify graph'
         } else {
           check.graphify = fromSource ? 'unavailable' : 'weak'
@@ -1046,7 +1049,7 @@ export async function runSubsystemModelAudit(
       constructsMatched,
       signaturesMatched,
       anchorsExact,
-      graphifyConfirmed: anchorsExact,
+      graphifyConfirmed,
       externalsSkipped,
       proposedSkipped,
       stepsProposed,
