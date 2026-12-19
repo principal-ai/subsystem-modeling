@@ -19,7 +19,7 @@ import {
 	disposeSpanTreeCache,
 	type SpanTreeCache,
 } from "../../../subsystems-core/src/audit/verify/span";
-import type { GraphifyAuditProvider } from "../../../subsystems-core/src/audit/graphify-provider";
+import type { AuditCheckoutProvider } from "../../../subsystems-core/src/audit/checkout-provider";
 import {
 	runSubsystemModelAudit,
 	type AuditEngineDeps,
@@ -136,7 +136,7 @@ export async function verifySubsystemComponent(
 	componentAlias: string,
 	opts?: {
 		dryRun?: boolean;
-		graphifyProvider?: GraphifyAuditProvider;
+		checkouts?: AuditCheckoutProvider;
 		treeCache?: SpanTreeCache;
 	},
 ): Promise<SubsystemComponentVerificationResult> {
@@ -145,8 +145,8 @@ export async function verifySubsystemComponent(
 		componentAlias,
 		{
 			dryRun: opts?.dryRun,
-			graphifyProvider:
-				opts?.graphifyProvider ?? createStudioAuditProvider(),
+			checkouts:
+				opts?.checkouts ?? createStudioAuditProvider(),
 			treeCache: opts?.treeCache,
 		},
 		studioVerifyDeps,
@@ -177,7 +177,7 @@ export interface SubsystemModelVerificationSummary {
 /** Verify every component of a subsystem graph (host-side verify machinery). */
 export async function verifySubsystemModel(
 	graphId: string,
-	opts?: { dryRun?: boolean; graphifyProvider?: GraphifyAuditProvider },
+	opts?: { dryRun?: boolean; checkouts?: AuditCheckoutProvider },
 ): Promise<
 	| { ok: true; data: SubsystemModelVerificationSummary }
 	| { ok: false; error: string }
@@ -187,12 +187,12 @@ export async function verifySubsystemModel(
 
 	const results: SubsystemModelVerificationSummary["results"] = [];
 	const tally: Record<string, number> = {};
-	const graphifyProvider = opts?.graphifyProvider ?? createStudioAuditProvider();
+	const checkouts = opts?.checkouts ?? createStudioAuditProvider();
 	const treeCache: SpanTreeCache = new Map();
 	for (const c of graph.components) {
 		const r = await verifySubsystemComponent(graphId, c.alias, {
 			...opts,
-			graphifyProvider,
+			checkouts,
 			treeCache,
 		});
 		const { category, detail } = verifyVerdict(r);
@@ -392,28 +392,28 @@ function serializeAudit<T>(run: () => Promise<T>): Promise<T> {
 
 export async function auditSubsystemModel(
 	graphId: string,
-	opts?: { graphifyProvider?: GraphifyAuditProvider },
+	opts?: { checkouts?: AuditCheckoutProvider },
 ): Promise<
 	| { ok: true; report: SubsystemModelAuditReport; fingerprint: string }
 	| { ok: false; error: string }
 > {
-	return serializeAudit(() => runAuditSubsystemModel(graphId, opts?.graphifyProvider));
+	return serializeAudit(() => runAuditSubsystemModel(graphId, opts?.checkouts));
 }
 
 async function runAuditSubsystemModel(
 	graphId: string,
-	graphifyProviderOverride?: GraphifyAuditProvider,
+	checkoutsOverride?: AuditCheckoutProvider,
 ): Promise<
 	| { ok: true; report: SubsystemModelAuditReport; fingerprint: string }
 	| { ok: false; error: string }
 > {
-	const graphifyProvider =
-		graphifyProviderOverride ?? createStudioAuditProvider();
+	const checkouts =
+		checkoutsOverride ?? createStudioAuditProvider();
 
 	// The audit policy lives in the shared core engine; this host supplies the
 	// concrete adapters (model store, filesystem, Graphify, C4 store, provenance).
 	const deps: AuditEngineDeps = {
-		graphifyProvider,
+		checkouts,
 		loadModel: async (id) => {
 			const graph = await getSubsystemModel(id);
 			if (!graph) return null;
@@ -429,7 +429,7 @@ async function runAuditSubsystemModel(
 		verifyComponent: (id, componentAlias, opts) =>
 			verifySubsystemComponent(id, componentAlias, {
 				dryRun: true,
-				graphifyProvider: opts.graphifyProvider,
+				checkouts: opts.checkouts,
 				treeCache: opts.treeCache as SpanTreeCache,
 			}),
 		createSpanTreeCache: () => new Map() as SpanTreeCache,
@@ -442,7 +442,7 @@ async function runAuditSubsystemModel(
 			fs.readFile(join(repoRoot, file), "utf8"),
 		enclosingDeclaration,
 		declarationForSymbol,
-		resolveGraphifySlot: async (purl, options) => {
+		resolveCheckoutSlot: async (purl, options) => {
 			const slot = await resolveCurrentCheckout(purl, {
 				repoRoot: options.repoRoot,
 			});
