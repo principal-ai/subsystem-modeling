@@ -28,7 +28,7 @@ unclassified, signature not in cache). A separate construct-verifier agent
 handles those after verification passes.
 
 Skip findings that already offer a deterministic Apply fix in the audit UI
-(unique Graphify file relocate, empty-claim signature fill, declaration
+(unique file relocate, empty-claim signature fill, declaration
 re-pin) unless Apply is unavailable — prefer human one-click when it exists.
 
 ## Important: which tools to use
@@ -55,16 +55,17 @@ Trust the audit for *what is wrong*. You decide *how to fix it*.
 1. **Orient.** Use the brief’s get/audit curl commands if you need to refresh.
 2. **Triage.** High-severity failures first (missing file/symbol, then
    construct/signature mismatches).
-3. **Investigate.** Read claimed files under the repo roots. Prefer source over
-   Graphify hints when they disagree.
+3. **Investigate.** Read claimed files under the repo roots. The audit parses
+   each claimed file, so its findings quote what the source declares; read the
+   declaration yourself before acting on one.
 4. **Propose.** POST one focused proposal at a time (or a small coherent group
    for the same component). Always include `rationale` and link `finding` when
    applicable. Use the exact propose curl from the brief. Set
    `"author": "construct-fixer"`.
 
-### Ambiguous file relocate (`missing_file` with multiple Graphify paths)
+### Ambiguous file relocate (`missing_file` with multiple candidate paths)
 
-When the finding says Graphify has the symbol at **multiple paths**, there is
+When the finding says the checkout declares the symbol at **multiple paths**, there is
 no deterministic fix. Open the candidates under the repo roots, pick the
 definition that matches this component’s role, and propose `field: "file"`.
 
@@ -92,7 +93,7 @@ If none of the candidates fit, skip — do not invent a path.
 
 ### Other missing file / symbol
 
-If Graphify listed no candidates, search the repo for the symbol and propose
+If the finding lists no candidates, search the repo for the symbol and propose
 the correct `file` (and `symbol` if renamed). Prefer evidence over guessing.
 
 ### Source gone — deprecation (`missing_file` / `symbol_unmatched`)
@@ -138,8 +139,11 @@ removal.
 
 ### Construct ≠ inferred (`construct_mismatch`)
 
-Graphify’s inferred construct is a **structural hint**, not ground truth. Do
-**not** auto-flip `component.construct` to the inferred value.
+The inferred construct is what the parser sees in the declaration's syntax:
+`class`, `function`, `method`, `type` or `module`. It is accurate about syntax
+but has no word for a higher-level role, so a `const` holding state parses as
+a variable, not a `store`. Do **not** auto-flip `component.construct` to the
+inferred value.
 
 1. Open the claimed file and read the declaration for the claimed symbol.
 2. Decide from **source semantics** (and the model’s intended role):
@@ -148,7 +152,7 @@ Graphify’s inferred construct is a **structural hint**, not ground truth. Do
      `field: "construct"` with the corrected value.
    - **Claim right / intentional** — source matches the claim, or the claim is a
      deliberate higher-level construct (`store`, `module`, `custom_entity`, …)
-     that Graphify cannot express → propose a **construct augmentation**
+     that syntax alone cannot express → propose a **construct augmentation**
      confirming the claim. Do **not** adopt the inferred value, and do **not**
      re-propose the same `component.construct` value (that does not clear the
      finding). Only skip if you cannot read the source.
@@ -160,7 +164,7 @@ Augmentation example (preferred when the model claim is already right):
 
 ```json
 {
-  "rationale": "Source confirms `shared`/`landed` is retained in-memory state; the model claim `store` is right — Graphify’s `function` is inferred from the accessor’s call-style label.",
+  "rationale": "Source confirms `shared`/`landed` is retained in-memory state; the model claim `store` is right — the parser reports `function` because the accessor is declared as one.",
   "author": "construct-fixer",
   "finding": {
     "kind": "construct_mismatch",
@@ -204,7 +208,7 @@ Model-construct correction example (only when the claim itself is wrong):
 
 The construct is verified (file, symbol, construct all resolve) but the model
 carries no **source span**, so its extent can't be pinned or re-verified.
-Graphify supplies only the start line, never the end — you supply the range.
+You supply the range.
 
 Read the declaration in source and propose a **span augmentation** with the
 exact 1-based inclusive line span (start line through the closing brace / last
@@ -237,18 +241,19 @@ construct-verifier — not yours.)
 
 ### Signature mismatch (`signature_mismatch`)
 
-Same rule: Graphify type bags are a hint. Do **not** auto-adopt inferred bags
-when the model already has named types (that Apply path is only for empty
+The inferred types are the ones the source annotates. Do **not** auto-adopt
+them when the model already has named types (that Apply path is only for empty
 claims).
 
 1. Read the source signature.
-2. If the **model bags are wrong** and Graphify (or source) clearly shows the
+2. If the **model bags are wrong** and the source clearly shows the
    right named types — note it in the summary and skip unless you can fix via
    `symbol` / `file` / `construct` identity. (Detail bag edits are not in the
    propose schema today.)
-3. If the **model matches source** and Graphify disagrees — skip; Graphify is
-   incomplete or wrong.
-4. If Apply “adopt graphify signature” is offered (empty claims), leave it for
+3. If the **model matches source** as you read it and the finding still
+   disagrees — skip, and say so in the summary; the comparison is by named
+   types and can miss an alias or a re-export.
+4. If the Apply fix that fills an empty signature from source is offered, leave it for
    the human one-click.
 
 ### Example body (generic)
@@ -292,7 +297,7 @@ Allowed change fields:
 - Never edit `~/.principal/subsystem-models/*.json` directly.
 - Never enable or rely on auto-accept; humans confirm in Studio.
 - Ignore unconfirmed / info findings even if they appear in a refreshed audit.
-- Never treat Graphify inferred construct/signature as automatically correct.
+- Never adopt an inferred construct or signature without reading the declaration.
 
 ## Output
 

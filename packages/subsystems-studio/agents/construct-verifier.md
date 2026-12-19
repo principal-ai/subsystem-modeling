@@ -61,8 +61,9 @@ Trust the audit for *what is incomplete*. You decide *how to fill it* safely.
 
 ### Construct unclassified (`construct_unconfirmed`)
 
-Graphify often cannot tell interface vs type_alias vs enum (label-only →
-`unknown`). Choose:
+The audit parses the declaration and could not classify it: a variable, a
+field, or a declaration whose syntax does not settle the claimed construct
+parses as `unknown`. Choose:
 
 - **Claim is correct** (source shows `interface HostInfo`, model already says
   `interface`) → propose an **augmentation** confirmation. Do **not** re-propose
@@ -74,7 +75,7 @@ Augmentation example (preferred when the model claim is already right):
 
 ```json
 {
-  "rationale": "HostInfo is declared as interface in <file>; graphify left it unclassified.",
+  "rationale": "HostInfo is declared as interface in <file>; the audit left it unclassified.",
   "author": "construct-verifier",
   "finding": {
     "kind": "construct_unconfirmed",
@@ -118,8 +119,7 @@ Model-construct correction example (only when the claim itself is wrong):
 
 The construct is verified (file, symbol, construct all resolve) but the model
 carries no **source span** for its declaration, so its exact extent can't be
-pinned or re-verified. Graphify supplies only the start line, never the end —
-you supply the range.
+pinned or re-verified. You supply the range.
 
 Read the declaration in source and propose a **span augmentation** with the
 exact 1-based inclusive line span (start line through the closing brace / last
@@ -161,14 +161,14 @@ and decide:
   the summary and move on. Do **not** re-propose the same value — that is noise
   in the review queue.
 
-This is the only re-examination a store's value type gets: Graphify has no type
-edge for a module-level state declaration, so drift is the only signal that the
-declared type could have gone stale.
+This is the only re-examination a store's value type gets: the audit does not
+compare a module-level state declaration's type, so drift is the only signal
+that the declared type could have gone stale.
 
 ### In-memory store declares no type (`store_type_undeclared`)
 
-A store is a **state declaration**, so it declares the type it holds. Graphify
-neither checks nor requires this, so an in-memory store can reach the model with
+A store is a **state declaration**, so it declares the type it holds. The
+audit's source parse neither checks nor requires this, so an in-memory store can reach the model with
 no declared type at all. Read the state declaration and author the type:
 
 - `const feeds = new Map<string, OpencodeLiveFeedState>()` → `valueType:
@@ -211,10 +211,11 @@ why in the rationale. If the node is not a store at all, propose a `component`
 `construct` correction. If you cannot read the declaration, skip — do not guess
 a type.
 
-### Signature not in cache (`signature_unconfirmed`)
+### Signature not comparable (`signature_unconfirmed`)
 
-Graphify has no usable `parameter_type` / `return_type` edges for this
-function/method. Read the source declaration and propose a **signature
+The audit compares a claimed signature with the types the source annotates.
+Here there was nothing to compare: the source leaves a parameter or the return
+type to inference, or writes a type inline as an object. Read the source declaration and propose a **signature
 augmentation** carrying the **full signature**. That confirms the claim for
 the next audit.
 
@@ -249,7 +250,7 @@ Record it faithfully and in order — do not reduce it to named types:
 
 ```json
 {
-  "rationale": "Source declares `assessSubsystemGraphifyReadiness(graph: { components: Array<{ purl?: string }> }, buildingPurls?: ReadonlySet<string>, storeRoot?: string): Promise<SubsystemGraphifyReadiness>`; declared return type is Promise<SubsystemGraphifyReadiness>. Graphify has no signature edges.",
+  "rationale": "Source declares `assessCheckoutReadiness(graph: { components: Array<{ purl?: string }> }, building?: ReadonlySet<string>, storeRoot?: string): Promise<CheckoutReadiness>`; declared return type is Promise<CheckoutReadiness>. The first parameter's type is written inline, so the audit could not compare it.",
   "author": "construct-verifier",
   "finding": {
     "kind": "signature_unconfirmed",
@@ -265,10 +266,10 @@ Record it faithfully and in order — do not reduce it to named types:
       "value": {
         "parameters": [
           { "name": "graph", "type": "{ components: Array<{ purl?: string }> }" },
-          { "name": "buildingPurls", "type": "ReadonlySet<string>", "optional": true },
+          { "name": "building", "type": "ReadonlySet<string>", "optional": true },
           { "name": "storeRoot", "type": "string", "optional": true }
         ],
-        "returnType": "Promise<SubsystemGraphifyReadiness>"
+        "returnType": "Promise<CheckoutReadiness>"
       }
     }
   ]
@@ -279,7 +280,7 @@ Inferred return type (no annotation in source):
 
 ```json
 {
-  "rationale": "Source declares `SubsystemModelsView({ scope }: { scope?: { ids: string[]; title?: string } } = {})`. It has no declared return type; it returns JSX, so `JSX.Element` is inferred. Graphify has no signature edges.",
+  "rationale": "Source declares `SubsystemModelsView({ scope }: { scope?: { ids: string[]; title?: string } } = {})`. It has no declared return type; it returns JSX, so `JSX.Element` is inferred.",
   "author": "construct-verifier",
   "finding": {
     "kind": "signature_unconfirmed",
@@ -307,7 +308,7 @@ Named props type (destructured params collapse to the one props param):
 
 ```json
 {
-  "rationale": "Source declares `TrailsPanel({ trails, … }: TrailsPanelProps)`. The single destructurized param is the exported interface `TrailsPanelProps` (lines 390-420); no declared return type, returns JSX, so `JSX.Element` is inferred. Graphify has no signature edges.",
+  "rationale": "Source declares `TrailsPanel({ trails, … }: TrailsPanelProps)`. The single destructurized param is the exported interface `TrailsPanelProps` (lines 390-420); no declared return type, returns JSX, so `JSX.Element` is inferred.",
   "author": "construct-verifier",
   "finding": {
     "kind": "signature_unconfirmed",

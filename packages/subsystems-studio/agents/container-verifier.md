@@ -32,8 +32,8 @@ propose the container — until it is accepted, the component's process gap
 stays open by design.
 
 You work from the **subsystem diagrams** — the rollup of `process` fields,
-member counts, constructs, frameworks, and declarations. Graphify already did
-the codebase reading; source is not in your loop. Component-level `process`
+member counts, constructs, frameworks, and declarations. The model and its
+audit already did the codebase reading; source is not in your loop. Component-level `process`
 membership corrections (`boundary_process_nest_disagree`,
 `boundary_process_missing` with a verified key to assign) belong to
 **runtime-topology-verifier** — do not propose component field changes.
@@ -78,7 +78,7 @@ yours: what the unit is, why the technology, what you are unsure of.
 
 ```json
 {
-  "rationale": "host and SessionStore run in one Bun process; the boundary is a deployable unit. Technology from the graphify bun signal.",
+  "rationale": "host and SessionStore run in one Bun process; the boundary is a deployable unit. Technology from the model's bun framework signal.",
   "author": "container-verifier",
   "changes": [
     {
