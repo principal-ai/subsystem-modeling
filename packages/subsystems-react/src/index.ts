@@ -55,17 +55,10 @@ export type {
   GraphifyEdgeRef,
 } from './graphify';
 export type {
-  GraphifyTypeRefStatus,
-  GraphifyTypeRefResolution,
-} from './graphify';
-export type {
   ComponentAnchorInput,
   ComponentAnchorResult,
   InferredGraphifyConstruct,
-  InferConstructFromGraphifyResult,
-  GraphifyInferredSignature,
   ClaimedSignature,
-  SignatureCompareResult,
 } from './graphify';
 
 // ELK layout utilities

@@ -8,7 +8,8 @@ import type { SubsystemComponent, SubsystemComponentEdge } from '../../../subsys
 import type { SubsystemOpenFileOptions } from '../../../subsystem/sourceSpan';
 import type { GraphifyComponentDetail } from '../../../graphify';
 import componentDeclarationSource from '../../../subsystem/ComponentDeclaration.tsx?raw';
-import resolveSource from '../../../graphify/resolve.ts?raw';
+// A sample source file to render; it is not part of the package.
+import resolveSource from '../../fixtures/resolve.sample.txt?raw';
 import { readerDetail } from './fixtures';
 
 const meta = {

@@ -16,7 +16,8 @@ import { sliceSnippetWindow } from '../../pierre/sliceSnippet';
 import { PIERRE_PREFERRED_HIGHLIGHTER } from '../../pierre/pierreBackground';
 import { resolvePierreSyntaxThemeName } from '../../pierre/pierreSyntaxTheme';
 import componentDeclarationSource from '../../subsystem/ComponentDeclaration.tsx?raw';
-import resolveSource from '../../graphify/resolve.ts?raw';
+// A sample source file to render; it is not part of the package.
+import resolveSource from '../fixtures/resolve.sample.txt?raw';
 import modelSource from '../../subsystem/model.ts?raw';
 
 type SnippetSpec = {

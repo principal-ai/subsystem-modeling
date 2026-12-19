@@ -38,20 +38,13 @@ export type {
   GraphifyEdgeRef,
 } from './consolidated';
 export type {
-  GraphifyTypeRefStatus,
-  GraphifyTypeRefResolution,
-} from './resolve';
-export type {
   ComponentAnchorInput,
   ComponentAnchorResult,
 } from './anchor';
 export type {
 	InferredGraphifyConstruct,
-	InferConstructFromGraphifyResult,
 	ConstructCheckOutcome,
 } from './construct';
 export type {
-  GraphifyInferredSignature,
   ClaimedSignature,
-  SignatureCompareResult,
 } from './signature';
