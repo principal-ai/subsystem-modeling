@@ -22,13 +22,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PackagesSliceData } from "@principal-ai/codebase-composition";
 import { loadAlexandriaRepos } from "./alexandria";
-import {
-	cacheSlotKey,
-	dirtyFingerprint,
-	gitHeadSha,
-	resolveRepoRootForPurl,
-	sanitizePurlDirName,
-} from "./graphify-store";
+import { cacheSlotKey, dirtyFingerprint, gitHeadSha, resolveRepoRootForPurl, sanitizePurlDirName } from "./repo-checkout";
 import {
 	loadPackagesSlice,
 	runPackageLayerDiscover,

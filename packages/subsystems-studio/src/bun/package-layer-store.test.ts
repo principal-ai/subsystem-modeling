@@ -10,7 +10,7 @@ import {
 	getCachedPackageLayers,
 	packageLayerCacheSlotDir,
 } from "./package-layer-store";
-import { cacheSlotKey } from "./graphify-store";
+import { cacheSlotKey } from "./repo-checkout";
 import { runPackageLayerDiscover } from "./package-layer-runner";
 import { registerProjectInAlexandria } from "./alexandria";
 

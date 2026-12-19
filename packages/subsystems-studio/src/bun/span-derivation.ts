@@ -17,11 +17,8 @@ import {
 	type SpanDerivation,
 	type SpanTreeCache,
 } from "../../../subsystems-core/src/audit/verify/span";
-import {
-	ensureCurrentGraphifyCachesForModel,
-	getCachedGraphifyGraph,
-	resolveRepoRootForPurl,
-} from "./graphify-store";
+import { ensureCurrentGraphifyCachesForModel, getCachedGraphifyGraph } from "./graphify-store";
+import { resolveRepoRootForPurl } from "./repo-checkout";
 import { loadGraphifyGraph } from "./graphify-runner";
 import { resolveSandboxed } from "./sandboxed-path";
 import {

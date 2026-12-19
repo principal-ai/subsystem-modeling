@@ -18,7 +18,7 @@ import type {
 	SymbolInspection,
 	SymbolInspectionSource,
 } from "@principal-ai/subsystems-react";
-import { resolveRepoRootForPurl } from "./graphify-store";
+import { resolveRepoRootForPurl } from "./repo-checkout";
 import { purlRepoKey } from "./subsystem-model-store";
 
 /** Lines of one declaration shown in the card. A longer one is cut here. */

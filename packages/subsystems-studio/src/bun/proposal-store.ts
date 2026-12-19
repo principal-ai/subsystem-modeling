@@ -29,7 +29,7 @@ import {
 } from "./augmentation-store";
 import { hashContentRange } from "./declaration-ref";
 import { upsertAcceptedC4Elements, readC4ElementSet } from "./c4-element-store";
-import { resolveRepoRootForPurl } from "./graphify-store";
+import { resolveRepoRootForPurl } from "./repo-checkout";
 import {
 	declarationForSymbol,
 	enclosingDeclaration,

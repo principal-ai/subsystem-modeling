@@ -191,7 +191,8 @@ import {
 	getOpencodeLiveFeedByGraphId,
 	subscribeOpencodeLiveFeeds,
 } from "./opencode-v2-live";
-import { ensureGraphifyGraph, listGraphifyGraphs, listGraphifyRepos, assessSubsystemGraphifyReadiness, resolveRepoRootForPurl } from "./graphify-store";
+import { ensureGraphifyGraph, listGraphifyGraphs, listGraphifyRepos, assessSubsystemGraphifyReadiness } from "./graphify-store";
+import { resolveRepoRootForPurl } from "./repo-checkout";
 import { repoHistoryBounds } from "./git-repo";
 import { buildMaintenanceOverview } from "./maintenance-overview";
 import { ensurePackageLayers, listPackageLayers, listPackageLayerRepos } from "./package-layer-store";

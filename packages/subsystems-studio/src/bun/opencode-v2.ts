@@ -12,7 +12,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpencodeV2Status } from "../shared/contract";
-import { compareSemver } from "./graphify-runner";
+import { compareSemver } from "./semver";
 import { probeOpencodeServer, resolveOpencodeConnection } from "./server-sessions";
 
 export const OPENCODE_V2_BIN_NAME = "opencode2";

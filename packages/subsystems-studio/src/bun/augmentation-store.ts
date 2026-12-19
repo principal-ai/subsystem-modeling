@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { sanitizePurlDirName } from "./graphify-store";
+import { sanitizePurlDirName } from "./repo-checkout";
 import { purlRepoKey } from "./subsystem-model-store";
 import type {
 	SubsystemSignatureClaim,

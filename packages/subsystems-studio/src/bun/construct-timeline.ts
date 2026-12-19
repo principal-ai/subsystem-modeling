@@ -23,7 +23,7 @@ import {
 	type ConstructTimelineFileSnapshot, type ConstructTimelineCommit, timelineFileCoverage, timelineFileStatus,
 } from "../shared/construct-timeline";
 import { listSourceConstructs, type SourceConstructCache, type SourceConstructInventory } from "./source-constructs";
-import { resolveRepoRootForPurl } from "./graphify-store";
+import { resolveRepoRootForPurl } from "./repo-checkout";
 import { isRepoPurl, purlRepoKey } from "./subsystem-model-store";
 
 const ROOT = join(homedir(), ".principal", "construct-timeline");

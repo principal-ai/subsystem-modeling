@@ -4,12 +4,8 @@ import type {
 } from "../../../subsystems-core/src/audit/graphify-provider";
 import { cacheGraphifyAuditProvider } from "../../../subsystems-core/src/audit/graphify-provider";
 import { loadGraphifyGraph } from "./graphify-runner";
-import {
-	assessSubsystemGraphifyReadiness,
-	ensureCurrentGraphifyCachesForModel,
-	getCachedGraphifyGraph,
-	resolveRepoRootForPurl,
-} from "./graphify-store";
+import { assessSubsystemGraphifyReadiness, ensureCurrentGraphifyCachesForModel, getCachedGraphifyGraph } from "./graphify-store";
+import { resolveRepoRootForPurl } from "./repo-checkout";
 import type { GraphifyEdge, GraphifyNode } from "../../../subsystems-core/src/graphify/types";
 
 function edgesOf(graph: { links?: unknown[]; edges?: unknown[] }): unknown[] {

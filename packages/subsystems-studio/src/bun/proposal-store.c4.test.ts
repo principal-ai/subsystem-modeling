@@ -507,7 +507,7 @@ describe("container-first: component process claims need a verified key", () => 
 		// has no remove API, so simulate by removing the file's elements).
 		const { promises: fs } = await import("node:fs");
 		const { join } = await import("node:path");
-		const { sanitizePurlDirName } = await import("./graphify-store");
+		const { sanitizePurlDirName } = await import("./repo-checkout");
 		const file = join(
 			process.env["PRINCIPAL_C4_ELEMENTS_HOME"]!,
 			`${sanitizePurlDirName(KEY)}.json`,

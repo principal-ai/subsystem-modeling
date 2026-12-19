@@ -14,7 +14,8 @@ import {
 	summarizeLanes,
 	summarizeVerification,
 } from "./audit-report-store";
-import { cacheSlotDir, clearGitProbeCache } from "./graphify-store";
+import { cacheSlotDir } from "./graphify-store";
+import { clearGitProbeCache } from "./repo-checkout";
 
 function initRepo(): { repo: string; head: string } {
 	const repo = mkdtempSync(join(tmpdir(), "audit-fp-repo-"));

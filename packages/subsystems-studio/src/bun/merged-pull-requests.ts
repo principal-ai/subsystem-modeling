@@ -7,7 +7,7 @@ import type {
 } from "../shared/contract";
 import { loadAlexandriaRepos } from "./alexandria";
 import { resolveGithubToken } from "./gist-publish";
-import { gitHeadSha } from "./graphify-store";
+import { gitHeadSha } from "./repo-checkout";
 
 const SEARCH_PAGE_SIZE = 100;
 const SEARCH_PAGE_LIMIT = 10;

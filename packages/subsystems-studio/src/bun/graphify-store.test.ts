@@ -3,18 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import {
-	cacheSlotDir,
-	cacheSlotKey,
-	cachedGraphJsonPath,
-	clearGitProbeCache,
-	dirtyFingerprint,
-	ensureCurrentGraphifyCachesForModel,
-	getCachedGraphifyGraph,
-	gitHeadSha,
-	sanitizePurlDirName,
-	assessSubsystemGraphifyReadiness,
-} from "./graphify-store";
+import { cacheSlotDir, cachedGraphJsonPath, ensureCurrentGraphifyCachesForModel, getCachedGraphifyGraph, assessSubsystemGraphifyReadiness } from "./graphify-store";
+import { cacheSlotKey, clearGitProbeCache, dirtyFingerprint, gitHeadSha, sanitizePurlDirName } from "./repo-checkout";
 import { registerProjectInAlexandria } from "./alexandria";
 
 // Repo → checkout resolution is Alexandria-backed; keep the registry in a temp

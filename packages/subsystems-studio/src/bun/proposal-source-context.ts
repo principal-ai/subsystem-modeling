@@ -15,7 +15,7 @@ import type {
 	SubsystemModelProposal,
 	SubsystemModelProposalChange,
 } from "../shared/contract";
-import { resolveRepoRootForPurl } from "./graphify-store";
+import { resolveRepoRootForPurl } from "./repo-checkout";
 import { purlRepoKey } from "./subsystem-model-store";
 
 /**

@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { StudioVersionStatus } from "../shared/contract";
-import { compareSemver } from "./graphify-runner";
+import { compareSemver } from "./semver";
 import { releaseIpcForRelaunch } from "./ipc";
 
 export const STUDIO_NPM_PACKAGE = "@principal-ai/subsystems-studio";

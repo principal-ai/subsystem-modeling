@@ -16,7 +16,7 @@ import type {
 	SubsystemTrailStep,
 } from "../shared/contract";
 import { enclosingDeclaration } from "./graph-constructs";
-import { resolveRepoRootForPurl } from "./graphify-store";
+import { resolveRepoRootForPurl } from "./repo-checkout";
 import {
 	getSubsystemModel,
 	listSubsystemModels,
