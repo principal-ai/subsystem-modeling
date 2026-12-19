@@ -587,7 +587,7 @@ function SubsystemEdgeLabels({ edges }: { edges: Edge[] }) {
           d.provenance === 'graphify'
             ? 'Derived from graphify (static symbol graph)'
             : MECHANISM_DESCRIPTIONS.find(([m]) => m === mechanism)?.[2] === false
-              ? 'Not directly verifiable with graphify'
+              ? 'Not directly verifiable from source'
               : undefined;
         return (
           <div

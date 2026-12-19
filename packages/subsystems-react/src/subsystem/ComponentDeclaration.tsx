@@ -215,19 +215,24 @@ function verificationSummary(
   const bits: string[] = [];
   if (v.file) {
     if (!v.file.exists) bits.push('file missing');
-    else if (v.file.symbolDeclared === false) bits.push('symbol not in graphify');
+    else if (v.file.symbolDeclared === false) bits.push('symbol not declared in file');
     else if (v.file.symbolDeclared === true) bits.push('file+symbol ok');
     else bits.push('file exists');
   }
   if (v.cache?.status === 'missing') {
     return {
-      text: [...bits, 'graphify cache not ready — run graphify from Subsystems list'].join(' · '),
+      text: [...bits, 'not verified from source yet'].join(' · '),
       color: warn,
     };
   }
   if (v.cache?.status === 'unavailable') {
     return {
-      text: [...bits, 'no local checkout for this purl'].join(' · '),
+      text: [
+        ...bits,
+        v.file?.exists
+          ? 'no bundled parser for this file type'
+          : 'no local checkout for this purl',
+      ].join(' · '),
       color: muted,
     };
   }
@@ -281,7 +286,7 @@ function verificationSummary(
         partially_generic_arg:
           'claimed types resolve only via generic_arg; rest unresolved',
         unresolved_claimed_types:
-          'claimed return type has no graphify edge (npm/global/DOM type)',
+          'claimed return type is not declared in this repository (npm/global/DOM type)',
       };
       return {
         text: [
@@ -318,7 +323,7 @@ function verificationSummary(
   }
   if (res === 'missing') {
     return {
-      text: [...bits, 'no matching graphify node'].join(' · '),
+      text: [...bits, 'no matching declaration in the file'].join(' · '),
       color: err,
     };
   }

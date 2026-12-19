@@ -4160,7 +4160,7 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
             const labelTitle = isGraphify
               ? 'Derived from graphify (static symbol graph)'
               : MECHANISM_DESCRIPTIONS.find(([m]) => m === mechanism)?.[2] === false
-                ? 'Not directly verifiable with graphify'
+                ? 'Not directly verifiable from source'
                 : undefined;
             const screenX = lbl.midX * viewport.zoom + viewport.x;
             const screenY = lbl.midY * viewport.zoom + viewport.y;
