@@ -3,7 +3,7 @@
  *
  * One behavior, shared by every dialog surface: the `Modal` shell uses it
  * directly, and the hand-rolled overlays (settings, identity, integration,
- * graphify) use it so Escape matches their backdrop click. Pass `undefined`
+ * integrations) use it so Escape matches their backdrop click. Pass `undefined`
  * (or `enabled: false`) when the dialog isn't dismissable right now.
  */
 

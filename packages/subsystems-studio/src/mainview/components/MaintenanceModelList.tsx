@@ -904,7 +904,7 @@ export function MaintenanceModelCard({
 						}}
 						title={
 							blocked
-								? "Some claims can't be verified until the repo is available locally / its graphify cache is built."
+								? "Some claims can't be verified until the repo is available locally."
 								: "Run a background maintenance pass: audits this model and drafts a proposal for the first fixable finding (does not auto-accept)."
 						}
 						style={{
@@ -955,7 +955,7 @@ export function MaintenanceModelCard({
 					<Ban size={12} aria-hidden="true" />
 					<span>
 						{model.blocked} claim{model.blocked === 1 ? "" : "s"} blocked —
-						needs the repo cloned locally or its graphify cache built
+						needs the repo cloned locally
 						before a maintenance run can check it.
 					</span>
 				</div>

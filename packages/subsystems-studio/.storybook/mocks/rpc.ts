@@ -28,7 +28,7 @@ import type { AgentWalkthroughEvent } from "../../src/shared/agentWalkthroughEve
 import type { ConstructTimelineMeta, ConstructTimelineSummary, ConstructTimelineFileSnapshot, ConstructTimelineCommit } from "../../src/shared/construct-timeline";
 
 type RpcRequest = Record<string, (params?: unknown) => Promise<unknown>>;
-export const constructLoadCalls = { graphInventory: 0, graphify: 0, packages: 0, timelineExtensions: 0 };
+export const constructLoadCalls = { graphInventory: 0, packages: 0, timelineExtensions: 0 };
 
 /** Minimal model components so a construct proposal can render its node. */
 const MODEL_COMPONENTS: SubsystemComponent[] = [
@@ -63,7 +63,6 @@ export const reloadSubscribers = new Set<(focusTabId?: string) => void>();
 export const sessionRefreshers = new Set<(sessionIds: string[]) => void>();
 export const libraryRefreshers = new Set<() => void>();
 export const serverEventSubscribers = new Set<unknown>();
-export const graphifyChangeSubscribers = new Set<unknown>();
 export const packageLayersChangeSubscribers = new Set<unknown>();
 export const studioVersionChangeSubscribers = new Set<unknown>();
 export const opencodeV2ChangeSubscribers = new Set<unknown>();
@@ -106,7 +105,6 @@ let viewerSettings: ViewerSettings = {
     sessions: true,
     maintenanceSessions: true,
     tours: true,
-    graphify: false,
     packageLayers: false,
     subsystems: true,
     sharedSubsystems: true,
@@ -217,7 +215,6 @@ const request: RpcRequest = {
   getConstructInventory: async () => (constructLoadCalls.graphInventory++, inventoryLoadingResponses-- > 0
     ? { ok: true, loading: true }
     : { ok: true, loading: false, repo: inventoryRepo }),
-  ensureGraphifyGraph: async () => (constructLoadCalls.graphify++, { ok: false, error: "Graphify extraction is not run by this Storybook fixture." }),
   ensurePackageLayers: async () => (constructLoadCalls.packages++, { ok: true }),
   readSubsystemSpan: async () => ({ ok: true, text: "export function calculate() {\n  return 2;\n}", verified: true }),
   getConstructRepositoryInfo: async () => ({ ok: true, commits: 128, firstCommitAt: "2026-02-01T00:00:00Z", ageDays: 258 }),
@@ -406,7 +403,6 @@ const request: RpcRequest = {
       risk: "Safe",
     };
   },  // Integration / CLI status pills.
-  getGraphifyStatus: async () => ({ installed: true, serving: true }),
   getOpencodeV2Status: async () => ({
     installed: true,
     bin: "/Users/me/.opencode/bin/opencode2",
@@ -422,19 +418,6 @@ const request: RpcRequest = {
     url: "http://127.0.0.1:4096",
     version: "0.6.0",
   }),
-  getGraphifyCli: async () => ({
-    installed: true,
-    bin: "/usr/local/bin/graphify",
-    conventionalBin: "/usr/local/bin/graphify",
-    installCommand: "npm i -g graphify",
-    installedVersion: "0.5.0",
-    latestVersion: "0.5.0",
-    updateAvailable: false,
-    cliBusy: null,
-  }),
-  installGraphify: async () => ({ ok: true }),
-  updateGraphify: async () => ({ ok: true }),
-  uninstallGraphify: async () => ({ ok: true }),
   installOpencodeV2: async () => ({ ok: true, status: await request["getOpencodeV2Status"]!() }),
   updateOpencodeV2: async () => ({ ok: true }),
   openExternal: async () => ({ ok: true }),

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -14,7 +14,6 @@ import {
 	summarizeLanes,
 	summarizeVerification,
 } from "./audit-report-store";
-import { cacheSlotDir } from "./graphify-store";
 import { clearGitProbeCache } from "./repo-checkout";
 
 function initRepo(): { repo: string; head: string } {
@@ -39,134 +38,41 @@ function initRepo(): { repo: string; head: string } {
 }
 
 describe("buildAuditFingerprint", () => {
-	test("includes current checkout slotKey, not an older slot", async () => {
-		const storeRoot = mkdtempSync(join(tmpdir(), "audit-fp-store-"));
+	test("carries the checkout's current commit", async () => {
 		const { repo, head } = initRepo();
 		const purl = "pkg:github/acme/fp";
-
-		const oldSlot = cacheSlotDir(purl, "oldhead", null, storeRoot);
-		mkdirSync(oldSlot, { recursive: true });
-		writeFileSync(
-			join(oldSlot, "graph.json"),
-			JSON.stringify({ nodes: [], links: [] }),
-		);
-		writeFileSync(
-			join(oldSlot, "meta.json"),
-			JSON.stringify({
-				purl,
-				purlKey: purl,
-				headSha: "oldhead",
-				dirtyHash: null,
-				slotKey: "oldhead",
-				repoRoot: repo,
-				builtAt: "2020-01-01T00:00:00.000Z",
-				nodeCount: 0,
-				edgeCount: 0,
-			}),
-		);
-
-		const currentSlot = cacheSlotDir(purl, head, null, storeRoot);
-		mkdirSync(currentSlot, { recursive: true });
-		writeFileSync(
-			join(currentSlot, "graph.json"),
-			JSON.stringify({ nodes: [{ id: "1" }], links: [] }),
-		);
-		writeFileSync(
-			join(currentSlot, "meta.json"),
-			JSON.stringify({
-				purl,
-				purlKey: purl,
-				headSha: head,
-				dirtyHash: null,
-				slotKey: head,
-				repoRoot: repo,
-				builtAt: "2026-06-01T00:00:00.000Z",
-				nodeCount: 1,
-				edgeCount: 0,
-			}),
-		);
-
 		const fp = await buildAuditFingerprint({
 			updatedAt: "2026-01-01T00:00:00.000Z",
-			components: [
-				{
-					alias: "c1",
-					file: "a.ts",
-					symbol: "foo",
-					construct: "function",
-					purl,
-				},
-			],
-			graphify: {
-				status: "possible",
-				purls: [{ purl, status: "ready", repoRoot: repo }],
-			},
-			storeRoot,
+			components: [{ alias: "c1", file: "a.ts", symbol: "foo", construct: "function", purl }],
+			graphify: { status: "possible", purls: [{ purl, status: "ready", repoRoot: repo }] },
 		});
-
 		expect(fp).toContain(`:${head}:`);
-		expect(fp).toContain("2026-06-01T00:00:00.000Z");
-		expect(fp).not.toContain("oldhead");
-		expect(fp).not.toContain("2020-01-01");
 	});
 
-	test("changes when HEAD moves even if only an old slot exists", async () => {
-		const storeRoot = mkdtempSync(join(tmpdir(), "audit-fp-store-"));
+	test("changes when HEAD moves and when the tree gets local changes", async () => {
 		const { repo, head } = initRepo();
 		const purl = "pkg:github/acme/fp-move";
-
-		const oldSlot = cacheSlotDir(purl, "oldhead", null, storeRoot);
-		mkdirSync(oldSlot, { recursive: true });
-		writeFileSync(
-			join(oldSlot, "graph.json"),
-			JSON.stringify({ nodes: [], links: [] }),
-		);
-		writeFileSync(
-			join(oldSlot, "meta.json"),
-			JSON.stringify({
-				purl,
-				purlKey: purl,
-				headSha: "oldhead",
-				dirtyHash: null,
-				slotKey: "oldhead",
-				repoRoot: repo,
-				builtAt: "2020-01-01T00:00:00.000Z",
-				nodeCount: 0,
-				edgeCount: 0,
-			}),
-		);
-
-		const before = await buildAuditFingerprint({
+		const source = {
 			updatedAt: "2026-01-01T00:00:00.000Z",
 			components: [{ alias: "c1", purl }],
-			graphify: {
-				status: "not_ready",
-				purls: [{ purl, status: "missing", repoRoot: repo }],
-			},
-			storeRoot,
-		});
+			graphify: { status: "possible" as const, purls: [{ purl, status: "ready" as const, repoRoot: repo }] },
+		};
+		const before = await buildAuditFingerprint(source);
 		expect(before).toContain(head);
 
 		writeFileSync(join(repo, "b.txt"), "y\n");
+		clearGitProbeCache();
+		const dirty = await buildAuditFingerprint(source);
+		expect(dirty).not.toBe(before);
+
 		spawnSync("git", ["add", "."], { cwd: repo, stdio: "ignore" });
 		spawnSync("git", ["commit", "-m", "two"], { cwd: repo, stdio: "ignore" });
 		clearGitProbeCache();
-		const head2 = spawnSync("git", ["rev-parse", "HEAD"], {
-			cwd: repo,
-			encoding: "utf8",
-		}).stdout.trim();
-
-		const after = await buildAuditFingerprint({
-			updatedAt: "2026-01-01T00:00:00.000Z",
-			components: [{ alias: "c1", purl }],
-			graphify: {
-				status: "not_ready",
-				purls: [{ purl, status: "missing", repoRoot: repo }],
-			},
-			storeRoot,
-		});
+		const head2 = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+		const after = await buildAuditFingerprint(source);
 		expect(after).toContain(head2);
 		expect(after).not.toBe(before);
+		expect(after).not.toBe(dirty);
 	});
 });
 

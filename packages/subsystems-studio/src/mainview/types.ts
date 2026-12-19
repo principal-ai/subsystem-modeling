@@ -19,7 +19,6 @@ export type TabState =
 	| { kind: "remote-subsystem-model"; id: string; sourceId: string; modelKey: string }
 	| { kind: "constructs" }
 	| { kind: "maintenance" }
-	| { kind: "graphify" }
 	| { kind: "package-layers" }
 	| { kind: "opencode-v2" }
 	| { kind: "merged-pull-requests" }

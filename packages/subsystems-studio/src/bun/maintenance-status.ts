@@ -4,7 +4,7 @@ import {
 	loadSubsystemModelAudit,
 	summarizeLanes,
 } from "./audit-report-store";
-import { assessSubsystemGraphifyReadiness } from "./graphify-store";
+import { assessSubsystemCheckoutReadiness } from "./audit-source-provider";
 import { proposalCountsForRuns } from "./proposal-store";
 import type { StoredSubsystemModel } from "./subsystem-model-store";
 import { maintenanceRuns, type MaintenanceRunStore } from "./subsystem-maintenance-runs";
@@ -16,7 +16,7 @@ async function savedVerification(
 		const saved = await loadSubsystemModelAudit(graph.id);
 		if (!saved || saved.graphId !== graph.id || saved.report.graphId !== graph.id) return null;
 		if (!Number.isFinite(Date.parse(saved.report.checkedAt))) return null;
-		const graphify = await assessSubsystemGraphifyReadiness(graph);
+		const graphify = await assessSubsystemCheckoutReadiness(graph);
 		const fingerprint = await buildAuditFingerprint({
 			updatedAt: graph.updatedAt,
 			components: graph.components,

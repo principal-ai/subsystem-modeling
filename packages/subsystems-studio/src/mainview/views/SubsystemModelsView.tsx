@@ -23,7 +23,6 @@ import {
 	showFailedRepoCityCardsSubscribers,
 	c4SketchChangeSubscribers,
 	packageGraphChangeSubscribers,
-	graphifyChangeSubscribers,
 	subsystemModelChangeSubscribers,
 	subsystemModelProposalsChangeSubscribers,
 } from "../rpc";
@@ -564,9 +563,6 @@ export function SubsystemModelsView({
 	}, []);
 
 	useEffect(() => {
-		const onGraphify = (_payload: StudioMessages["graphifyChanged"]) => {
-			void refresh();
-		};
 		const onSubsystem = (_payload: StudioMessages["subsystemModelChanged"]) => {
 			void refresh();
 		};
@@ -578,7 +574,6 @@ export function SubsystemModelsView({
 		const onC4Sketch = (_payload: StudioMessages["c4SketchChanged"]) => {
 			void refresh();
 		};
-		graphifyChangeSubscribers.add(onGraphify);
 		subsystemModelChangeSubscribers.add(onSubsystem);
 		subsystemModelProposalsChangeSubscribers.add(onProposals);
 		const onPackageGraph = (_payload: StudioMessages["packageGraphChanged"]) => {
@@ -588,7 +583,6 @@ export function SubsystemModelsView({
 		packageGraphChangeSubscribers.add(onPackageGraph);
 		void refresh();
 		return () => {
-			graphifyChangeSubscribers.delete(onGraphify);
 			subsystemModelChangeSubscribers.delete(onSubsystem);
 			subsystemModelProposalsChangeSubscribers.delete(onProposals);
 			c4SketchChangeSubscribers.delete(onC4Sketch);

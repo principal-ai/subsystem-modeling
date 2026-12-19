@@ -428,7 +428,7 @@ export function SubsystemModelView({
 	);
 
 	// Referenced-symbol click in the declaration panel → resolve it against the
-	// host's graphify cache for the component's repo (display-only).
+	// host's checkout of the component's repo (display-only).
 	const onInspectSymbol = useCallback(
 		(req: {
 			purl: string;

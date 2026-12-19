@@ -138,7 +138,6 @@ function normalize(raw: unknown): ViewerSettings {
 				defaults.defaultTabs.maintenanceSessions,
 			),
 			tours: coerceBool(tabs["tours"], defaults.defaultTabs.tours),
-			graphify: coerceBool(tabs["graphify"], defaults.defaultTabs.graphify),
 			packageLayers: coerceBool(
 				tabs["packageLayers"],
 				defaults.defaultTabs.packageLayers,

@@ -21,7 +21,7 @@ import type {
 	SubsystemVerificationLane,
 	VerificationLaneStatus,
 } from "../shared/contract";
-import { resolveCurrentGraphifySlot } from "./graphify-store";
+import { resolveCurrentCheckout } from "./repo-checkout";
 import {
 	auditFixGroups,
 	auditIssueCount,
@@ -72,8 +72,6 @@ export interface AuditFingerprintSource {
 		purl?: string;
 	}>;
 	graphify?: SubsystemGraphifyReadiness;
-	/** Override graphify store root (tests). */
-	storeRoot?: string;
 }
 
 /** Slim row for Subsystems list badges. */
@@ -106,8 +104,8 @@ async function ensureDir(): Promise<void> {
 }
 
 /**
- * Stable fingerprint of model claims + current checkout graphify slot.
- * Changes when the model is edited, HEAD/dirty moves, or the exact slot rebuilds.
+ * Stable fingerprint of model claims + each checkout's commit and local changes.
+ * Changes when the model is edited or HEAD/dirty moves.
  */
 export async function buildAuditFingerprint(
 	source: AuditFingerprintSource,
@@ -128,15 +126,11 @@ export async function buildAuditFingerprint(
 	const graphifyParts = (
 		await Promise.all(
 			(source.graphify?.purls ?? []).map(async (p) => {
-				const current = await resolveCurrentGraphifySlot(p.purl, {
-					repoRoot: p.repoRoot,
-					storeRoot: source.storeRoot,
-				});
+				const current = await resolveCurrentCheckout(p.purl, { repoRoot: p.repoRoot });
 				if (!current) {
 					return `${p.purl}:${p.status}:`;
 				}
-				const builtAt = current.cached?.meta.builtAt ?? "";
-				return `${p.purl}:${p.status}:${current.slotKey}:${builtAt}`;
+				return `${p.purl}:${p.status}:${current.slotKey}:`;
 			}),
 		)
 	)

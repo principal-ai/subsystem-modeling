@@ -62,11 +62,6 @@ export function refreshLibrary(): void {
 // `serverEventsChanged`; subscribers merge the rows into its list snapshot.
 export const serverEventSubscribers = new Set<(sessions: ServerSessionRow[]) => void>();
 
-/** Graphify background jobs (ensure / CLI install) push `graphifyChanged`. */
-export const graphifyChangeSubscribers = new Set<
-	(payload: StudioMessages["graphifyChanged"]) => void
->();
-
 /** Package-layer ensure jobs push `packageLayersChanged`. */
 export const packageLayersChangeSubscribers = new Set<
 	(payload: StudioMessages["packageLayersChanged"]) => void
@@ -166,9 +161,6 @@ const rpc = Electroview.defineRPC<StudioRPC>({
 				const sessions = payload?.sessions ?? [];
 				if (sessions.length === 0) return;
 				for (const fn of serverEventSubscribers) fn(sessions);
-			},
-			graphifyChanged: (payload) => {
-				for (const fn of graphifyChangeSubscribers) fn(payload);
 			},
 			packageLayersChanged: (payload) => {
 				for (const fn of packageLayersChangeSubscribers) fn(payload);

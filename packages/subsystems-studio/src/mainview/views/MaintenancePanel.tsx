@@ -100,7 +100,7 @@ const STATUS_LEGEND: Array<{
 	{
 		status: "blocked",
 		label: "Blocked",
-		desc: "Cannot check yet (repo / graphify cache unavailable).",
+		desc: "Cannot check yet (no local checkout of the repo).",
 	},
 ];
 

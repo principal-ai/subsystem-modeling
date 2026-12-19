@@ -51,7 +51,6 @@ const KIND_ICONS: Partial<Record<TabSummary["kind"], LucideIcon>> = {
 	"remote-subsystem-model": LayoutDashboard,
 	constructs: Braces,
 	maintenance: Gauge,
-	graphify: Share2,
 	"package-layers": Container,
 	"opencode-v2": Terminal,
 	"merged-pull-requests": GitPullRequest,
@@ -175,7 +174,6 @@ export function TabStrip({
 					tab.kind === "shared-subsystems" ||
 					tab.kind === "constructs" ||
 					tab.kind === "maintenance" ||
-					tab.kind === "graphify" ||
 					tab.kind === "package-layers" ||
 					tab.kind === "opencode-v2" ||
 					tab.kind === "merged-pull-requests" ||

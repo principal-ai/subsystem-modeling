@@ -332,7 +332,7 @@ export function AppHeader({ libraryActive }: { libraryActive: boolean }) {
 					</span>
 				</button>
 			)}
-			{/* Graphify + OpenCode logo buttons — install status, updates, usage. */}
+			{/* OpenCode logo button — install status, updates, usage. */}
 			<IntegrationLogos />
 			<button
 				type="button"

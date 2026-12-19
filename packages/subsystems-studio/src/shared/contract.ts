@@ -85,8 +85,6 @@ export interface DefaultTabFlags {
 	maintenanceSessions: boolean;
 	/** Tours library tab. */
 	tours: boolean;
-	/** Graphify repos tab. */
-	graphify: boolean;
 	/** Package layers (codebase-composition) repos tab. */
 	packageLayers: boolean;
 	/** Subsystems list tab. */
@@ -110,7 +108,6 @@ export const DEFAULT_TAB_FLAGS: DefaultTabFlags = {
 	sessions: false,
 	maintenanceSessions: false,
 	tours: false,
-	graphify: false,
 	packageLayers: false,
 	subsystems: true,
 	sharedSubsystems: true,
@@ -545,8 +542,10 @@ export interface StoredSubsystemModel {
 }
 
 /**
- * Whether a subsystem's component purls have a graphify graph for the
- * **current** HEAD(+dirty) checkout — same bar as Alexandria "Up to date".
+ * Whether the repositories a subsystem names can be read here: `ready` is a
+ * local checkout, `unavailable` is none. The other values are no longer
+ * produced; they date from when a Graphify graph had to be built first, as
+ * do the type names.
  */
 export type SubsystemGraphifyAggregateStatus =
 	| "possible"
@@ -646,7 +645,7 @@ export interface SubsystemModelSummary {
 	gist?: { id: string; fileName?: string };
 	/** Pull requests this model was authored for (merge-tab badges + grouping). */
 	pullRequests?: SubsystemModelPullRequestRef[];
-	/** Graphify cache readiness for this graph's component purls. */
+	/** Whether this graph's repositories are checked out locally. */
 	graphify?: SubsystemGraphifyReadiness;
 	/**
 	 * Last persisted dry-run audit for this model (host-only).
@@ -1433,20 +1432,6 @@ export interface SubsystemModelProposal {
 	secondOpinion?: SubsystemModelSecondOpinion;
 }
 
-/** Cached graphify knowledge-graph slot under ~/.principal/graphify-graphs. */
-export interface GraphifyGraphSummary {
-	purl: string;
-	purlKey: string;
-	headSha: string;
-	dirtyHash: string | null;
-	slotKey: string;
-	repoRoot: string;
-	builtAt: string;
-	nodeCount: number;
-	edgeCount: number;
-	graphJsonPath: string;
-}
-
 /** Cached package-layer slot under ~/.principal/package-layers. */
 export interface PackageLayerSummary {
 	purl: string;
@@ -1460,18 +1445,6 @@ export interface PackageLayerSummary {
 	isMonorepo: boolean;
 	rootPackageName?: string;
 	packagesJsonPath: string;
-}
-
-export interface GraphifyCliStatus {
-	installed: boolean;
-	bin: string | null;
-	conventionalBin: string;
-	installCommand: string;
-	installedVersion: string | null;
-	latestVersion: string | null;
-	updateAvailable: boolean | null;
-	/** Host is running install/update/uninstall in the background. */
-	cliBusy?: "install" | "update" | "uninstall" | null;
 }
 
 /** OpenCode V2 (`opencode2`) CLI status for the debug / Maintain runtime tab. */
@@ -1511,27 +1484,6 @@ export interface StudioVersionStatus {
 	/** `npm` = published install; `source` = repo checkout (in-app update disabled). */
 	channel: "npm" | "source" | "unknown";
 	busy?: boolean;
-}
-
-/** Alexandria repo crossed with graphify cache status for the Graphify tab. */
-export interface GraphifyRepoEntry {
-	path: string;
-	owner: string;
-	name: string;
-	purl: string;
-	headSha: string;
-	dirtyHash: string | null;
-	slotKey: string;
-	/** ready = cache matches HEAD(+dirty); building = ensure in flight; missing = needs a run. */
-	status: "ready" | "missing" | "building";
-	cached: {
-		slotKey: string;
-		nodeCount: number;
-		edgeCount: number;
-		builtAt: string;
-		graphJsonPath: string;
-		matchesCurrent: boolean;
-	} | null;
 }
 
 /** Alexandria repo crossed with package-layer cache status for the Package Layers tab. */
@@ -2189,10 +2141,6 @@ export type StudioRequests = {
 		params: Record<string, never>;
 		response: { ok: boolean; error?: string; repos: ConstructInventoryRepo[] };
 	};
-	getConstructInventory: {
-		params: { purl: string };
-		response: { ok: boolean; loading: boolean; error?: string; repo?: ConstructInventoryRepo };
-	};
 	/**
 	 * Whole-repo history bounds for a registered checkout: total commits and the
 	 * root commit's age. Read-only; never starts an analysis. Backs the
@@ -2745,10 +2693,6 @@ export type StudioRequests = {
 		params: Record<string, never>;
 		response: JudgeProbeResult;
 	};
-	getGraphifyStatus: {
-		params: { detailed?: boolean };
-		response: GraphifyCliStatus;
-	};
 	getOpencodeV2Status: {
 		params: { detailed?: boolean };
 		response: OpencodeV2Status;
@@ -2858,14 +2802,6 @@ export type StudioRequests = {
 			status?: StudioVersionStatus;
 		};
 	};
-	listGraphifyGraphs: {
-		params: Record<string, never>;
-		response: { graphs: GraphifyGraphSummary[] };
-	};
-	listGraphifyRepos: {
-		params: Record<string, never>;
-		response: { repos: GraphifyRepoEntry[]; graphify: GraphifyCliStatus };
-	};
 	listMergedPullRequestRepos: {
 		params: Record<string, never>;
 		response: { repos: MergedPullRequestRepo[] };
@@ -2947,34 +2883,6 @@ export type StudioRequests = {
 			truncatedRepos?: string[];
 		};
 	};
-	/**
-	 * Ensure a graphify graph for a repo. Cache hits may return immediately;
-	 * extracts run in the background and return `status: "building"`. Completion
-	 * is pushed via `graphifyChanged` (host RPC is capped at a few seconds).
-	 */
-	ensureGraphifyGraph: {
-		params: {
-			purl: string;
-			repoRoot?: string;
-			force?: boolean;
-		};
-		response: {
-			ok: boolean;
-			error?: string;
-			code?: string;
-			installCommand?: string;
-			status?: "hit" | "built" | "building";
-			purl?: string;
-			headSha?: string;
-			dirtyHash?: string | null;
-			slotKey?: string;
-			repoRoot?: string;
-			graphJsonPath?: string;
-			nodeCount?: number;
-			edgeCount?: number;
-			durationMs?: number;
-		};
-	};
 	listPackageLayers: {
 		params: Record<string, never>;
 		response: { layers: PackageLayerSummary[] };
@@ -3007,40 +2915,6 @@ export type StudioRequests = {
 			packageCount?: number;
 			isMonorepo?: boolean;
 			durationMs?: number;
-		};
-	};
-	/**
-	 * Install / update / uninstall start in the background when they would
-	 * exceed the RPC window. `started: true` means listen for `graphifyChanged`.
-	 */
-	installGraphify: {
-		params: Record<string, never>;
-		response: {
-			ok: boolean;
-			error?: string;
-			bin?: string;
-			started?: boolean;
-			status?: GraphifyCliStatus;
-		};
-	};
-	updateGraphify: {
-		params: Record<string, never>;
-		response: {
-			ok: boolean;
-			error?: string;
-			bin?: string;
-			started?: boolean;
-			status?: GraphifyCliStatus;
-		};
-	};
-	uninstallGraphify: {
-		params: Record<string, never>;
-		response: {
-			ok: boolean;
-			error?: string;
-			bin?: string;
-			started?: boolean;
-			status?: GraphifyCliStatus;
 		};
 	};
 	openTourFromCache: {
@@ -3172,27 +3046,6 @@ export type StudioMessages = {
 	 *  The renderer merges these by `sessionId` into its list snapshot. */
 	serverEventsChanged: {
 		sessions: ServerSessionRow[];
-	};
-	/**
-	 * Graphify background work finished or CLI status refreshed (PyPI check,
-	 * install/update/uninstall, ensure extract). Renderer should refresh the
-	 * Graphify tab / CLI modal from this instead of awaiting long RPCs.
-	 */
-	graphifyChanged: {
-		kind: "cli" | "ensure" | "repos";
-		status?: GraphifyCliStatus;
-		/** Set when a background CLI action or ensure failed. */
-		error?: string;
-		purl?: string;
-		ensure?: {
-			ok: boolean;
-			error?: string;
-			code?: string;
-			status?: "hit" | "built" | "building";
-			nodeCount?: number;
-			edgeCount?: number;
-			durationMs?: number;
-		};
 	};
 	/**
 	 * Package-layer ensure finished. Renderer should refresh the Package Layers

@@ -7,16 +7,16 @@ import { IntegrationModal } from "./IntegrationTools";
  * status block the same without them.
  */
 const spec = {
-  id: "graphify",
-  name: "Graphify",
-  tagline: "Code knowledge graph",
-  usage: "Builds the code graph Studio audits subsystem models against.",
-  homepage: "https://github.com/Graphify-Labs/graphify",
-  homepageLabel: "Graphify-Labs/graphify",
+  id: "opencode",
+  name: "OpenCode",
+  tagline: "Agent runtime",
+  usage: "The agent runtime Studio drives for Maintain runs.",
+  homepage: "https://opencode.ai",
+  homepageLabel: "opencode.ai",
   mark: () => null,
   getStatus: async () => ({
     installed: true,
-    bin: "/usr/local/bin/graphify",
+    bin: "/usr/local/bin/opencode2",
     installedVersion: "0.5.0",
     latestVersion: "0.5.0",
     updateAvailable: false,
@@ -30,7 +30,7 @@ const spec = {
 
 const status = {
   installed: true,
-  bin: "/usr/local/bin/graphify",
+  bin: "/usr/local/bin/opencode2",
   installedVersion: "0.5.0",
   latestVersion: "0.5.0",
   updateAvailable: false,

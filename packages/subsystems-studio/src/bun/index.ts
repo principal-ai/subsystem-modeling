@@ -149,7 +149,7 @@ import {
 import { auditSubsystemModel, applyDeterministicSpanFixes, applySubsystemModelAuditFix, promoteAcceptedDeclarationSpans, verifySubsystemComponent } from "./verify-subsystem-component";
 import { inspectSubsystemSymbol } from "./inspect-symbol";
 import { listVerifiedConstructs, readSubsystemSpan } from "./verified-constructs";
-import { constructInventory, listConstructRepositories } from "./construct-inventory";
+import { listConstructRepositories } from "./construct-inventory";
 import { searchConstructRepositories } from "./construct-repository-search";
 import { constructTimeline } from "./construct-timeline-proxy";
 import { assessConstructComplexity } from "./jev-complexity";
@@ -159,15 +159,6 @@ import {
 	parseConfigureInput,
 	type SettingsHttpHandlers,
 } from "./settings-http";
-import {
-	getGraphifyStatus,
-	getGraphifyStatusDetailed,
-	installGraphify,
-	isGraphifyNotInstalledError,
-	resolveGraphifyBin,
-	uninstallGraphify,
-	updateGraphify,
-} from "./graphify-runner";
 import {
 	getStudioVersionStatus,
 	getStudioVersionStatusDetailed,
@@ -191,8 +182,8 @@ import {
 	getOpencodeLiveFeedByGraphId,
 	subscribeOpencodeLiveFeeds,
 } from "./opencode-v2-live";
-import { ensureGraphifyGraph, listGraphifyGraphs, listGraphifyRepos, assessSubsystemGraphifyReadiness } from "./graphify-store";
 import { resolveRepoRootForPurl } from "./repo-checkout";
+import { assessSubsystemCheckoutReadiness } from "./audit-source-provider";
 import { repoHistoryBounds } from "./git-repo";
 import { buildMaintenanceOverview } from "./maintenance-overview";
 import { ensurePackageLayers, listPackageLayers, listPackageLayerRepos } from "./package-layer-store";
@@ -213,7 +204,6 @@ import {
 } from "./library";
 import type {
 	DefaultTabFlags,
-	GraphifyCliStatus,
 	MaintenanceOverviewModel,
 	MaintenanceOverviewProposal,
 	OpencodeV2Status,
@@ -407,7 +397,6 @@ const SUBSYSTEMS_TAB_ID = "subsystems";
 const SHARED_SUBSYSTEMS_TAB_ID = "shared-subsystems";
 const CONSTRUCTS_TAB_ID = "constructs";
 const MAINTENANCE_TAB_ID = "maintenance";
-const GRAPHIFY_TAB_ID = "graphify";
 const PACKAGE_LAYERS_TAB_ID = "package-layers";
 const OPENCODE_V2_TAB_ID = "opencode-v2";
 const MERGED_PULL_REQUESTS_TAB_ID = "merged-pull-requests";
@@ -424,7 +413,6 @@ const PERMANENT_TAB_DEFS: Array<{
 		| "shared-subsystems"
 		| "constructs"
 		| "maintenance"
-		| "graphify"
 		| "package-layers"
 		| "library"
 		| "opencode-v2"
@@ -468,12 +456,6 @@ const PERMANENT_TAB_DEFS: Array<{
 		kind: "maintenance-sessions",
 		title: "Maintenance Sessions",
 		flag: "maintenanceSessions",
-	},
-	{
-		id: GRAPHIFY_TAB_ID,
-		kind: "graphify",
-		title: "Graphify",
-		flag: "graphify",
 	},
 	{
 		id: PACKAGE_LAYERS_TAB_ID,
@@ -634,12 +616,6 @@ interface MaintenanceTabState {
 	title: "Maintainer";
 }
 
-interface GraphifyTabState {
-	id: typeof GRAPHIFY_TAB_ID;
-	kind: "graphify";
-	title: "Graphify";
-}
-
 interface PackageLayersTabState {
 	id: typeof PACKAGE_LAYERS_TAB_ID;
 	kind: "package-layers";
@@ -764,7 +740,6 @@ type TabState =
 	| RemoteSubsystemModelTabState
 	| ConstructsTabState
 	| MaintenanceTabState
-	| GraphifyTabState
 	| PackageLayersTabState
 	| OpencodeV2TabState
 	| MergedPullRequestsTabState
@@ -789,7 +764,6 @@ function permanentTabState(
 	| SubsystemsTabState
 	| ConstructsTabState
 	| MaintenanceTabState
-	| GraphifyTabState
 	| PackageLayersTabState
 	| OpencodeV2TabState
 	| MergedPullRequestsTabState
@@ -816,9 +790,6 @@ function permanentTabState(
 	}
 	if (def.kind === "maintenance") {
 		return { id: MAINTENANCE_TAB_ID, kind: "maintenance", title: "Maintainer" };
-	}
-	if (def.kind === "graphify") {
-		return { id: GRAPHIFY_TAB_ID, kind: "graphify", title: "Graphify" };
 	}
 	if (def.kind === "package-layers") {
 		return {
@@ -887,7 +858,6 @@ function ensurePermanentTab(id: string): void {
 				id === MAINTENANCE_SESSIONS_TAB_ID ||
 				viewerSettings.defaultTabs.maintenanceSessions,
 			tours: id === LIBRARY_TAB_ID || viewerSettings.defaultTabs.tours,
-			graphify: id === GRAPHIFY_TAB_ID || viewerSettings.defaultTabs.graphify,
 			packageLayers:
 				id === PACKAGE_LAYERS_TAB_ID || viewerSettings.defaultTabs.packageLayers,
 			subsystems:
@@ -1825,7 +1795,6 @@ function isStaticTab(
 	| SharedSubsystemsTabState
 	| ConstructsTabState
 	| MaintenanceTabState
-	| GraphifyTabState
 	| PackageLayersTabState
 	| OpencodeV2TabState
 	| MergedPullRequestsTabState
@@ -1838,7 +1807,6 @@ function isStaticTab(
 		tab.kind === "shared-subsystems" ||
 		tab.kind === "constructs" ||
 		tab.kind === "maintenance" ||
-		tab.kind === "graphify" ||
 		tab.kind === "package-layers" ||
 		tab.kind === "opencode-v2" ||
 		tab.kind === "merged-pull-requests" ||
@@ -2501,7 +2469,7 @@ const requests: RequestHandlers = {
 							entries.map(async (e) => {
 								const full = await getSubsystemModel(e.id);
 								const graphify = full
-									? await assessSubsystemGraphifyReadiness(full, graphifyBuildingPurls)
+									? await assessSubsystemCheckoutReadiness(full)
 									: undefined;
 										let lastAudit:
 									| {
@@ -2607,14 +2575,6 @@ const requests: RequestHandlers = {
 					return { ok: false, error: "Could not load the graph construct inventory.", repos: [] };
 				}
 			},
-			getConstructInventory: async ({ purl }) => {
-				try {
-					const result = constructInventory.peek(purl);
-					return { ...result, ok: !result.error };
-				} catch {
-					return { ok: false, loading: false, error: "Could not load the selected construct inventory." };
-				}
-			},
 			listVerifiedConstructs: async () => {
 				try {
 					const repos = await listVerifiedConstructs();
@@ -2700,10 +2660,7 @@ const requests: RequestHandlers = {
 						let checkedAt: string | undefined;
 						let fixGroups: MaintenanceOverviewModel["fixGroups"];
 						if (full) {
-							const graphify = await assessSubsystemGraphifyReadiness(
-								full,
-								graphifyBuildingPurls,
-							);
+							const graphify = await assessSubsystemCheckoutReadiness(full);
 							const fingerprint = await buildAuditFingerprint({
 								updatedAt: full.updatedAt,
 								components: full.components,
@@ -3026,10 +2983,7 @@ const requests: RequestHandlers = {
 				if (!full) return { ok: false, error: `unknown graph: ${graphId}` };
 				const saved = await loadSubsystemModelAudit(graphId);
 				if (!saved) return { ok: false, error: `no audit saved for ${graphId}` };
-				const graphify = await assessSubsystemGraphifyReadiness(
-					full,
-					graphifyBuildingPurls,
-				);
+				const graphify = await assessSubsystemCheckoutReadiness(full);
 				const live = await buildAuditFingerprint({
 					updatedAt: full.updatedAt,
 					components: full.components,
@@ -3062,10 +3016,7 @@ const requests: RequestHandlers = {
 				const full = await getSubsystemModel(graphId);
 				if (!full) return { ok: false, error: `unknown graph: ${graphId}` };
 				const saved = await loadSubsystemModelAudit(graphId);
-				const graphify = await assessSubsystemGraphifyReadiness(
-					full,
-					graphifyBuildingPurls,
-				);
+				const graphify = await assessSubsystemCheckoutReadiness(full);
 				const live = await buildAuditFingerprint({
 					updatedAt: full.updatedAt,
 					components: full.components,
@@ -3246,15 +3197,6 @@ const requests: RequestHandlers = {
 				}
 			},
 			probeJudge: async () => probeJudge(viewerSettings),
-			getGraphifyStatus: async ({ detailed }) => {
-				const base = withGraphifyCliBusy(
-					cachedDetailedGraphifyStatus ?? getGraphifyStatus(),
-				);
-				if (detailed) {
-					refreshGraphifyStatusDetailed();
-				}
-				return base;
-			},
 			getOpencodeV2Status: async ({ detailed }) => {
 				const base = withOpencodeV2CliBusy(
 					cachedDetailedOpencodeV2Status ?? getOpencodeV2Status(),
@@ -3317,29 +3259,6 @@ const requests: RequestHandlers = {
 				return base;
 			},
 			updateStudio: async () => startStudioUpdate(),
-			listGraphifyGraphs: async () => {
-				const entries = await listGraphifyGraphs();
-				return {
-					graphs: entries.map((e) => ({
-						purl: e.purl,
-						purlKey: e.purlKey,
-						headSha: e.headSha,
-						dirtyHash: e.dirtyHash,
-						slotKey: e.slotKey,
-						repoRoot: e.repoRoot,
-						builtAt: e.builtAt,
-						nodeCount: e.nodeCount,
-						edgeCount: e.edgeCount,
-						graphJsonPath: e.graphJsonPath,
-					})),
-				};
-			},
-			listGraphifyRepos: async () => ({
-				repos: await listGraphifyRepos(undefined, graphifyBuildingPurls),
-				graphify: withGraphifyCliBusy(
-					cachedDetailedGraphifyStatus ?? getGraphifyStatus(),
-				),
-			}),
 			listMergedPullRequestRepos: async () => ({
 				repos: await listMergedPullRequestRepos(),
 			}),
@@ -3351,135 +3270,6 @@ const requests: RequestHandlers = {
 				getMergedPullRequestFiles({ owner, repo, number }),
 			listRepoCommits: async ({ owner, since }) =>
 				listRecentCommits({ owner, since }),
-			ensureGraphifyGraph: async ({ purl, repoRoot, force }) => {
-				if (!resolveGraphifyBin()) {
-					const st = getGraphifyStatus();
-					return {
-						ok: false,
-						error: "graphify CLI not found",
-						code: "graphify_not_installed",
-						installCommand: st.installCommand,
-					};
-				}
-				const key = purl.trim();
-				if (graphifyBuildingPurls.has(key)) {
-					return { ok: true, status: "building", purl: key };
-				}
-
-				graphifyBuildingPurls.add(key);
-				broadcastGraphifyChanged({ kind: "repos" });
-
-				const work = ensureGraphifyGraph({
-					purl: key,
-					repoRoot,
-					force,
-				});
-				const raced = await Promise.race([
-					work.then((r) => ({ done: true as const, r })),
-					sleepMs(250).then(() => ({ done: false as const })),
-				]);
-
-				if (raced.done) {
-					graphifyBuildingPurls.delete(key);
-					const result = raced.r;
-					if (!result.ok) {
-						const notInstalled = isGraphifyNotInstalledError(result.error);
-						broadcastGraphifyChanged({
-							kind: "ensure",
-							purl: key,
-							ensure: {
-								ok: false,
-								error: result.error,
-								code: notInstalled ? "graphify_not_installed" : "ensure_failed",
-								durationMs: result.durationMs,
-							},
-						});
-						return {
-							ok: false,
-							error: result.error,
-							code: notInstalled ? "graphify_not_installed" : "ensure_failed",
-							installCommand: notInstalled
-								? getGraphifyStatus().installCommand
-								: undefined,
-							durationMs: result.durationMs,
-						};
-					}
-					broadcastGraphifyChanged({
-						kind: "ensure",
-						purl: key,
-						ensure: {
-							ok: true,
-							status: result.status,
-							nodeCount: result.nodeCount,
-							edgeCount: result.edgeCount,
-							durationMs: result.durationMs,
-						},
-					});
-					return {
-						ok: true,
-						status: result.status,
-						purl: result.purl,
-						headSha: result.headSha,
-						dirtyHash: result.dirtyHash,
-						slotKey: result.slotKey,
-						repoRoot: result.repoRoot,
-						graphJsonPath: result.graphJsonPath,
-						nodeCount: result.nodeCount,
-						edgeCount: result.edgeCount,
-						durationMs: result.durationMs,
-					};
-				}
-
-				// Extract outlives the RPC window — finish in background.
-				void work
-					.then((result) => {
-						graphifyBuildingPurls.delete(key);
-						if (!result.ok) {
-							const notInstalled = isGraphifyNotInstalledError(result.error);
-							broadcastGraphifyChanged({
-								kind: "ensure",
-								purl: key,
-								ensure: {
-									ok: false,
-									error: result.error,
-									code: notInstalled
-										? "graphify_not_installed"
-										: "ensure_failed",
-									durationMs: result.durationMs,
-								},
-							});
-							return;
-						}
-						broadcastGraphifyChanged({
-							kind: "ensure",
-							purl: key,
-							ensure: {
-								ok: true,
-								status: result.status,
-								nodeCount: result.nodeCount,
-								edgeCount: result.edgeCount,
-								durationMs: result.durationMs,
-							},
-						});
-					})
-					.catch((err) => {
-						graphifyBuildingPurls.delete(key);
-						broadcastGraphifyChanged({
-							kind: "ensure",
-							purl: key,
-							ensure: {
-								ok: false,
-								error: err instanceof Error ? err.message : String(err),
-								code: "ensure_failed",
-							},
-						});
-					});
-
-				return { ok: true, status: "building", purl: key };
-			},
-			installGraphify: async () => startGraphifyCliJob("install"),
-			updateGraphify: async () => startGraphifyCliJob("update"),
-			uninstallGraphify: async () => startGraphifyCliJob("uninstall"),
 			listPackageLayers: async () => {
 				const entries = await listPackageLayers();
 				return {
@@ -3635,15 +3425,11 @@ const requests: RequestHandlers = {
 		};
 
 /**
- * Graphify work (extract / uv install) outlives the Electrobun RPC window
- * (host maxRequestTime is 5s). Return quickly,
- * finish in the background, push `graphifyChanged`.
+ * Long work (package extract, CLI install) outlives the Electrobun RPC window
+ * (host maxRequestTime is 5s). Return quickly, finish in the background, push
+ * a change message.
  */
-const graphifyBuildingPurls = new Set<string>();
 const packageLayersBuildingPurls = new Set<string>();
-let graphifyCliBusy: "install" | "update" | "uninstall" | null = null;
-let cachedDetailedGraphifyStatus: GraphifyCliStatus | null = null;
-let detailedRefreshInflight: Promise<void> | null = null;
 let cachedDetailedStudioVersion: StudioVersionStatus | null = null;
 let studioVersionRefreshInflight: Promise<void> | null = null;
 let opencodeV2CliBusy: "install" | "update" | null = null;
@@ -3654,32 +3440,19 @@ function sleepMs(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function withGraphifyCliBusy(status: GraphifyCliStatus): GraphifyCliStatus {
-	return { ...status, cliBusy: graphifyCliBusy };
-}
-
 function withOpencodeV2CliBusy(status: OpencodeV2Status): OpencodeV2Status {
 	return { ...status, cliBusy: opencodeV2CliBusy };
-}
-
-function broadcastGraphifyChanged(
-	payload: StudioMessages["graphifyChanged"],
-): void {
-	constructInventory.invalidate(payload.purl);
-	sendToAllWindows("graphifyChanged", payload);
 }
 
 function broadcastPackageLayersChanged(
 	payload: StudioMessages["packageLayersChanged"],
 ): void {
-	constructInventory.invalidate(payload.purl);
 	sendToAllWindows("packageLayersChanged", payload);
 }
 
 function broadcastSubsystemModelChanged(
 	payload: StudioMessages["subsystemModelChanged"],
 ): void {
-	constructInventory.invalidate();
 	sendToAllWindows("subsystemModelChanged", payload);
 }
 
@@ -4137,102 +3910,6 @@ function refreshStudioVersionDetailed(): void {
 			studioVersionRefreshInflight = null;
 		}
 	})();
-}
-
-function refreshGraphifyStatusDetailed(): void {
-	if (detailedRefreshInflight) return;
-	detailedRefreshInflight = (async () => {
-		try {
-			const status = withGraphifyCliBusy(await getGraphifyStatusDetailed());
-			cachedDetailedGraphifyStatus = status;
-			broadcastGraphifyChanged({ kind: "cli", status });
-		} catch (err) {
-			console.warn(
-				`[principal-studio] graphify PyPI check failed: ${(err as Error).message}`,
-			);
-			// Still push local status so the modal stops spinning.
-			const status = withGraphifyCliBusy(getGraphifyStatus());
-			broadcastGraphifyChanged({ kind: "cli", status });
-		} finally {
-			detailedRefreshInflight = null;
-		}
-	})();
-}
-
-async function startGraphifyCliJob(
-	action: "install" | "update" | "uninstall",
-): Promise<{
-	ok: boolean;
-	error?: string;
-	bin?: string;
-	started?: boolean;
-	status?: GraphifyCliStatus;
-}> {
-	if (graphifyCliBusy) {
-		return {
-			ok: true,
-			started: true,
-			status: withGraphifyCliBusy(
-				cachedDetailedGraphifyStatus ?? getGraphifyStatus(),
-			),
-		};
-	}
-
-	// Already installed: install is a sync no-op.
-	if (action === "install" && resolveGraphifyBin()) {
-		const status = withGraphifyCliBusy(
-			cachedDetailedGraphifyStatus ?? getGraphifyStatus(),
-		);
-		refreshGraphifyStatusDetailed();
-		return { ok: true, bin: status.bin ?? undefined, status };
-	}
-
-	graphifyCliBusy = action;
-	const busyStatus = withGraphifyCliBusy(getGraphifyStatus());
-	broadcastGraphifyChanged({ kind: "cli", status: busyStatus });
-
-	void (async () => {
-		try {
-			const result =
-				action === "install"
-					? await installGraphify()
-					: action === "update"
-						? await updateGraphify()
-						: await uninstallGraphify();
-			graphifyCliBusy = null;
-			const status = withGraphifyCliBusy(
-				result.status ?? (await getGraphifyStatusDetailed()),
-			);
-			cachedDetailedGraphifyStatus = status;
-			if (!result.ok) {
-				broadcastGraphifyChanged({
-					kind: "cli",
-					status,
-					error: result.error ?? `${action} failed`,
-				});
-				console.error(
-					`[principal-studio] graphify ${action} failed: ${result.error}`,
-				);
-				return;
-			}
-			broadcastGraphifyChanged({ kind: "cli", status });
-			broadcastGraphifyChanged({ kind: "repos" });
-		} catch (err) {
-			graphifyCliBusy = null;
-			const status = withGraphifyCliBusy(getGraphifyStatus());
-			cachedDetailedGraphifyStatus = status;
-			broadcastGraphifyChanged({
-				kind: "cli",
-				status,
-				error: err instanceof Error ? err.message : String(err),
-			});
-			console.error(
-				`[principal-studio] graphify ${action} failed: ${(err as Error).message}`,
-			);
-		}
-	})();
-
-	return { ok: true, started: true, status: busyStatus };
 }
 
 function refreshOpencodeV2StatusDetailed(): void {

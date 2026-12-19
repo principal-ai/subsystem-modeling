@@ -333,23 +333,6 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 			},
 			{
 				method: "GET",
-				path: "/api/subsystem-model/classify-spans",
-				summary:
-					"Dry-run span derivation for every model (read-only classification report).",
-				query: { ensure: '"1" to ensure graphify graphs before classifying.' },
-				response: "{ ok: true, ...span classification report }",
-			},
-			{
-				method: "GET",
-				path: "/api/subsystem-model/:id/classify-spans",
-				summary: "Dry-run span derivation for one model.",
-				parameters: { id: "Stored model id." },
-				query: { ensure: '"1" to ensure graphify graphs before classifying.' },
-				response: "{ ok: true, ...span classification report }",
-				errors: { "404": "Unknown model id." },
-			},
-			{
-				method: "GET",
 				path: "/api/subsystem-model/:id/audit",
 				summary: "Run a fresh dry-run audit and return the report.",
 				parameters: { id: "Stored model id." },
@@ -751,69 +734,6 @@ export const studioRouteCatalog: StudioRouteGroup[] = [
 				parameters: { id: "Package graph id (pkg-…)." },
 				response: "{ ok: true }",
 				errors: { "404": "Unknown package graph id." },
-			},
-		],
-	},
-	{
-		name: "graphify",
-		description:
-			"Inspect, install, and ensure Graphify code graphs used for verification.",
-		routes: [
-			{
-				method: "GET",
-				path: "/api/graphify/status",
-				summary: "Read Graphify CLI status.",
-				query: { detailed: '"1" for the detailed status report.' },
-				response: "{ ok: true, ...status }",
-			},
-			{
-				method: "POST",
-				path: "/api/graphify/install",
-				summary: "Install the Graphify CLI.",
-				response: "{ ok: true, ...status, bin }",
-				errors: { "500": "Install failed." },
-			},
-			{
-				method: "GET",
-				path: "/api/graphify/repos",
-				summary: "List locally registered repos and their graph readiness.",
-				response: "{ ok: true, repos, graphify }",
-			},
-			{
-				method: "GET",
-				path: "/api/graphify-graph",
-				summary: "List cached Graphify graphs.",
-				response: "{ ok: true, graphs }",
-			},
-			{
-				method: "POST",
-				path: "/api/graphify-graph/ensure",
-				summary: "Ensure a fresh graph for a purl, building it when needed.",
-				body: {
-					purl: "string (required).",
-					repoRoot: "string (optional): local checkout.",
-					force: "boolean (optional).",
-					bin: "string (optional): graphify binary override.",
-				},
-				response:
-					"{ ok: true, status, purl, headSha, dirtyHash, slotKey, repoRoot, graphJsonPath, nodeCount, edgeCount, durationMs, meta }",
-				errors: {
-					"400": "Missing purl or ensure failed.",
-					"503": "Graphify is not installed.",
-				},
-			},
-			{
-				method: "GET",
-				path: "/api/graphify-graph/raw",
-				summary: "Ensure (unless cacheOnly) and return a graph.json file.",
-				query: {
-					purl: "string (required).",
-					repoRoot: "string (optional).",
-					cacheOnly: '"1" to read the cached graph only.',
-					force: '"1" to rebuild.',
-				},
-				response: "Raw graph.json (application/json)",
-				errors: { "400": "Missing purl.", "404": "No cached graph." },
 			},
 		],
 	},

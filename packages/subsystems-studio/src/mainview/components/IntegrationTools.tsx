@@ -1,13 +1,13 @@
 /**
- * IntegrationTools — the header's Graphify + OpenCode logo buttons. Clicking a
- * mark opens a modal that says whether the tool is installed, whether a newer
+ * IntegrationTools — the header's OpenCode logo button. Clicking the mark
+ * opens a modal that says whether the tool is installed, whether a newer
  * build is available, and what Studio uses it for. Install/update run on the
  * host beyond the RPC window; the modal listens for the host's status pushes
- * (`graphifyChanged` / `opencodeV2Changed`) instead of awaiting them.
+ * (`opencodeV2Changed`) instead of awaiting them.
  *
- * The two tools are described by {@link INTEGRATION_TOOLS} so the button + modal
- * are shared. Graphify's PyPI check and OpenCode's npm-beta check are the only
- * network calls, and only on open (detailed status).
+ * A tool is described by an entry of {@link INTEGRATION_TOOLS}, so the button
+ * and modal serve any tool added later. OpenCode's npm-beta check is the only
+ * network call, and only on open (detailed status).
  */
 
 import {
@@ -26,12 +26,11 @@ import type {
 } from "../../shared/contract";
 import {
 	electrobun,
-	graphifyChangeSubscribers,
 	opencodeV2ChangeSubscribers,
 } from "../rpc";
 import { useEscapeToClose } from "./useEscapeToClose";
 
-// The shared shape of GraphifyCliStatus and OpencodeV2Status — enough for the
+// The part of a tool's status (today OpencodeV2Status) that is enough for the
 // button's status dot and the modal's version/update rows.
 type IntegrationStatus = {
 	installed: boolean;
@@ -49,7 +48,7 @@ type CliActionResult = {
 	status?: IntegrationStatus;
 };
 
-type IntegrationId = "graphify" | "opencode";
+type IntegrationId = "opencode";
 
 interface IntegrationSpec {
 	id: IntegrationId;
@@ -78,23 +77,6 @@ interface IntegrationSpec {
 // ---------------------------------------------------------------------------
 // Marks — inline so they can follow the theme's text color / sizing.
 // ---------------------------------------------------------------------------
-
-/** Graphify's mark — the `Graphify-Labs` owner avatar (white wireframe "G" on
- *  the brand green), vendored under `agent-logos/` like the other agent marks. */
-function GraphifyMark({ size }: { size: number }) {
-	return (
-		<img
-			src="/agent-logos/graphify.png"
-			alt=""
-			width={size}
-			height={size}
-			style={{ display: "block", objectFit: "cover" }}
-			onError={(e) => {
-				(e.currentTarget as HTMLImageElement).style.visibility = "hidden";
-			}}
-		/>
-	);
-}
 
 /** OpenCode's mark — recreated from `@opencode-ai/ui/logo`'s Mark, using
  *  `currentColor` so it follows the button/modal text color. */
@@ -160,40 +142,6 @@ function OpencodeServerRow() {
 // Tool specs
 // ---------------------------------------------------------------------------
 
-const GRAPHIFY_TOOL: IntegrationSpec = {
-	id: "graphify",
-	name: "Graphify",
-	tagline: "Code knowledge graph",
-	usage: (
-		<>
-			Graphify turns a checkout into a queryable knowledge graph of files,
-			symbols, and their edges. Studio uses it as the ground truth it audits
-			subsystem models against — anchoring each component to a real definition,
-			corroborating construct/signature claims, and drawing its native static
-			edges alongside the model. The Graphify tab builds and caches a graph
-			per repo at its current HEAD.
-		</>
-	),
-	homepage: "https://graphify.com",
-	homepageLabel: "graphify.com",
-	mark: (size) => <GraphifyMark size={size} />,
-	bleed: true,
-	getStatus: (detailed) => electrobun.rpc!.request.getGraphifyStatus({ detailed }),
-	install: () => electrobun.rpc!.request.installGraphify({}),
-	update: () => electrobun.rpc!.request.updateGraphify({}),
-	uninstall: () => electrobun.rpc!.request.uninstallGraphify({}),
-	subscribe: (cb) => {
-		const onPush = (payload: StudioMessages["graphifyChanged"]) => {
-			if (payload.kind !== "cli" || !payload.status) return;
-			cb(payload.status, payload.error);
-		};
-		graphifyChangeSubscribers.add(onPush);
-		return () => {
-			graphifyChangeSubscribers.delete(onPush);
-		};
-	},
-};
-
 const OPENCODE_TOOL: IntegrationSpec = {
 	id: "opencode",
 	name: "OpenCode",
@@ -225,7 +173,7 @@ const OPENCODE_TOOL: IntegrationSpec = {
 	extra: <OpencodeServerRow />,
 };
 
-export const INTEGRATION_TOOLS: IntegrationSpec[] = [GRAPHIFY_TOOL, OPENCODE_TOOL];
+export const INTEGRATION_TOOLS: IntegrationSpec[] = [OPENCODE_TOOL];
 
 // ---------------------------------------------------------------------------
 // Status helpers
@@ -308,7 +256,7 @@ function IntegrationLogoButton({
 }
 
 /**
- * IntegrationLogos — the pair of header logo buttons plus the shared modal.
+ * IntegrationLogos — the header logo buttons plus the shared modal.
  * Keeps its own lightweight (non-detailed) status snapshot so the dots are live
  * without opening anything; the modal does the network version check on open.
  */

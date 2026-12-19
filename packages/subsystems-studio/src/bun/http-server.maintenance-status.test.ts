@@ -15,7 +15,7 @@ import { maintenanceRuns, createMaintenanceRunStore, unreportedProposalCounts } 
 import { noteSubsystemModelRunFinish } from "./subsystem-model-runs";
 import { proposalCountsForRuns } from "./proposal-store";
 import { buildAuditFingerprint, saveSubsystemModelAudit } from "./audit-report-store";
-import { assessSubsystemGraphifyReadiness } from "./graphify-store";
+import { assessSubsystemCheckoutReadiness } from "./audit-source-provider";
 import { createOutcomeDelivery } from "./maintenance-outcome-delivery";
 
 let home: string;
@@ -180,7 +180,7 @@ describe("maintenance status snapshot HTTP contract", () => {
 		await maintenanceRuns.finish(graph.id, run.sequence.id, { outcome: "converged" });
 		const fingerprint = await buildAuditFingerprint({
 			updatedAt: graph.updatedAt, components: graph.components,
-			graphify: await assessSubsystemGraphifyReadiness(graph),
+			graphify: await assessSubsystemCheckoutReadiness(graph),
 		});
 		await saveSubsystemModelAudit(graph.id, audit(), fingerprint);
 		const fresh = await (await status()).json() as StatusBody;

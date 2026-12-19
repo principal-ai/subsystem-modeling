@@ -18,7 +18,6 @@ import { promisify } from "node:util";
 import type { SourceConstruct } from "../shared/contract";
 import { parseDeclarations, safeSource } from "../../../subsystems-core/src/audit/verify/declarations";
 import { grammarFile } from "../../../subsystems-core/src/audit/verify/grammar";
-import type { GraphConstructInventory } from "./graph-constructs";
 
 const run = promisify(execFile);
 const SKIPPED = new Set(["variable", "field", "unknown"]);
@@ -29,7 +28,9 @@ type Row = Omit<SourceConstruct, "purl" | "repoKey" | "verification"> & { status
 /** Rows of one file, kept by blob so an unchanged file is parsed once. */
 export type SourceConstructCache = Map<string, Row[]>;
 
-export interface SourceConstructInventory extends GraphConstructInventory {
+export interface SourceConstructInventory {
+	constructs: SourceConstruct[];
+	coverage: Record<SourceConstruct["verification"]["status"], number>;
 	/** Tracked files with a bundled parser, and tracked files without one. */
 	files: { parsed: number; other: number };
 }

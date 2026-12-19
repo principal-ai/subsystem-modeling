@@ -18,7 +18,7 @@ import { buildSourceSpan, type SubsystemSourceSpan } from "./declaration-ref";
 import {
 	disposeSpanTreeCache,
 	type SpanTreeCache,
-} from "./span-derivation";
+} from "../../../subsystems-core/src/audit/verify/span";
 import type { GraphifyAuditProvider } from "../../../subsystems-core/src/audit/graphify-provider";
 import {
 	runSubsystemModelAudit,
@@ -29,7 +29,7 @@ import {
 	verifyVerdict,
 	type VerifyComponentDeps,
 } from "../../../subsystems-core/src/audit/verify/component";
-import { createStudioGraphifyAuditProvider } from "./audit-graphify-provider";
+import { createStudioAuditProvider } from "./audit-source-provider";
 import {
 	findAcceptedConstructAugmentation,
 	findAcceptedModuleAugmentation,
@@ -44,7 +44,7 @@ import {
 	referencedFilesClean,
 	type PurlCommit,
 } from "./purl-commits";
-import { resolveCurrentGraphifySlot } from "./graphify-store";
+import { resolveCurrentCheckout } from "./repo-checkout";
 import {
 	declarationForSymbol,
 	enclosingDeclaration,
@@ -146,7 +146,7 @@ export async function verifySubsystemComponent(
 		{
 			dryRun: opts?.dryRun,
 			graphifyProvider:
-				opts?.graphifyProvider ?? createStudioGraphifyAuditProvider(),
+				opts?.graphifyProvider ?? createStudioAuditProvider(),
 			treeCache: opts?.treeCache,
 		},
 		studioVerifyDeps,
@@ -187,7 +187,7 @@ export async function verifySubsystemModel(
 
 	const results: SubsystemModelVerificationSummary["results"] = [];
 	const tally: Record<string, number> = {};
-	const graphifyProvider = opts?.graphifyProvider ?? createStudioGraphifyAuditProvider();
+	const graphifyProvider = opts?.graphifyProvider ?? createStudioAuditProvider();
 	const treeCache: SpanTreeCache = new Map();
 	for (const c of graph.components) {
 		const r = await verifySubsystemComponent(graphId, c.alias, {
@@ -408,7 +408,7 @@ async function runAuditSubsystemModel(
 	| { ok: false; error: string }
 > {
 	const graphifyProvider =
-		graphifyProviderOverride ?? createStudioGraphifyAuditProvider();
+		graphifyProviderOverride ?? createStudioAuditProvider();
 
 	// The audit policy lives in the shared core engine; this host supplies the
 	// concrete adapters (model store, filesystem, Graphify, C4 store, provenance).
@@ -443,11 +443,11 @@ async function runAuditSubsystemModel(
 		enclosingDeclaration,
 		declarationForSymbol,
 		resolveGraphifySlot: async (purl, options) => {
-			const slot = await resolveCurrentGraphifySlot(purl, {
+			const slot = await resolveCurrentCheckout(purl, {
 				repoRoot: options.repoRoot,
 			});
 			if (!slot) return null;
-			return { slotKey: slot.slotKey, builtAt: slot.cached?.meta.builtAt };
+			return { slotKey: slot.slotKey };
 		},
 		persistReport: async (id, report, fingerprint) => {
 			await saveSubsystemModelAudit(id, report, fingerprint);

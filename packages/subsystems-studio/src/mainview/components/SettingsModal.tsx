@@ -49,11 +49,6 @@ const TAB_TOGGLES: Array<{
 		description: "Cached tour library",
 	},
 	{
-		key: "graphify",
-		label: "Graphify",
-		description: "Alexandria repos with Graphify graphs",
-	},
-	{
 		key: "packageLayers",
 		label: "Package Layers",
 		description: "Alexandria repos with package discovery caches",
@@ -142,17 +137,17 @@ const AUTO_FIX_CONDITIONS: Array<{ name: string; detail: string }> = [
 	{
 		name: "Declaration line drifted",
 		detail:
-			"The stored declaration line moved or changed since capture, but Graphify still has an exact symbol match. Applying re-pins the start line and line hash.",
+			"The stored declaration line moved or changed since capture, but the source still has an exact symbol match. Applying re-pins the start line and line hash.",
 	},
 	{
-		name: "Signature empty — Graphify has types",
+		name: "Signature empty — source has types",
 		detail:
-			"The component declares no parameter or return types while Graphify does. Applying fills the declaration bags from Graphify's type edges.",
+			"The component declares no parameter or return types while the source does. Applying fills them from the types the source declares.",
 	},
 	{
-		name: "File missing — unique Graphify relocate",
+		name: "File missing — unique relocate",
 		detail:
-			"The claimed file path is gone and Graphify has a unique definition of the symbol at another path. Applying updates the component's file.",
+			"The claimed file path is gone and exactly one other file in the checkout declares the symbol. Applying updates the component's file.",
 	},
 ];
 
