@@ -88,7 +88,7 @@ export function MaintainerReference() {
             <h3>Issue</h3>
             <p>
               A check failed. The model claim disagrees with what we can see in
-              source or in the graphify cache. Counts toward{' '}
+              source. Counts toward{' '}
               <em>verification failed</em>. Studio Maintain runs a{' '}
               <strong>fixer</strong> (<em>construct-fixer</em>,{' '}
               <em>package-module-fixer</em>) — except trail-step errors, which

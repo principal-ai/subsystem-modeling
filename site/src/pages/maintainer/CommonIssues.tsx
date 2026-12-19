@@ -19,9 +19,10 @@ export function MaintainerCommonIssues() {
           out of primitives.
         </p>
         <p>
-          The running theme: Graphify’s inferred construct is a structural hint,
-          not ground truth. Where it is silent or disagrees, source-reading — an
-          agent, recorded as an accepted augmentation — is the authority.
+          The running theme: the audit reads a declaration’s syntax, and syntax
+          has no word for a role such as a store. Where it is silent or
+          disagrees, an agent’s reading of the source, recorded as an accepted
+          augmentation, is the authority.
         </p>
       </header>
 

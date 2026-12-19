@@ -2,7 +2,7 @@ import {
   AgentCard,
   CaseTable,
   CONSTRUCT_DECLARATION_CASES,
-  GRAPHIFY_CASES,
+  SYMBOL_CASES,
   MAINTENANCE_AGENTS,
   SectionPager,
   SOURCE_CASES,
@@ -23,15 +23,15 @@ export function MaintainerConstruct() {
         </p>
         <CaseTable cases={SOURCE_CASES} />
 
-        <h2 className="maintainer-subhead" id="graphify-checks">
-          Graphify checks
+        <h2 className="maintainer-subhead" id="symbol-checks">
+          Symbol checks
         </h2>
         <p className="maintainer-lede">
-          Preliminary check on construct existence, location, classification,
-          and signature. When Remediation is Apply, the audit finding carries a{' '}
+          Each construct’s file is parsed to check that the symbol is declared
+          there, where, as what kind, and with what signature. When Remediation is Apply, the audit finding carries a{' '}
           <em>fix</em> and the modal offers one-click Apply.
         </p>
-        <CaseTable cases={GRAPHIFY_CASES} />
+        <CaseTable cases={SYMBOL_CASES} />
 
         <h2 className="maintainer-subhead" id="declaration-checks">
           Declaration &amp; identity checks

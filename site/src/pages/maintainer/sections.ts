@@ -28,7 +28,7 @@ export const MAINTAINER_SECTIONS: MaintainerSection[] = [
     label: 'Construct',
     children: [
       { id: 'source-checks', label: 'Source checks' },
-      { id: 'graphify-checks', label: 'Graphify checks' },
+      { id: 'symbol-checks', label: 'Symbol checks' },
       { id: 'declaration-checks', label: 'Declaration & identity' },
       { id: 'construct-agents', label: 'Construct agents' },
     ],
@@ -81,9 +81,9 @@ export const MAINTAINER_SECTIONS: MaintainerSection[] = [
     children: [
       { id: 'store-behind-accessor', label: 'Store behind an accessor' },
       { id: 'store-value-type', label: 'Store value type' },
-      { id: 'graphify-vocabulary', label: 'Graphify vocabulary' },
+      { id: 'syntax-vocabulary', label: 'Syntax vocabulary' },
       { id: 'store-two-nodes', label: 'Class-mediated store' },
-      { id: 'closure-local-anchor', label: 'Non-addressable state' },
+      { id: 'closure-local-anchor', label: 'Closure-local state' },
     ],
   },
 ]

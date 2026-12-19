@@ -85,9 +85,9 @@ export function MaintainerTrail() {
         </h2>
         <p className="maintainer-lede">
           Read findings with <em>subsystem-model audit &lt;id&gt;</em>, which
-          runs the shared audit engine against your local checkout and Graphify
-          cache, with no Studio needed (Studio's audit uses the same engine).
-          A missing checkout or cache shows up as a finding in the report
+          runs the shared audit engine against your local checkout, with no
+          Studio needed (Studio's audit uses the same engine).
+          A missing checkout shows up as a finding in the report
           instead of stopping the command. Step findings carry{' '}
           <em>trailId</em> and <em>step</em>; mechanical site checks also run on
           create/update and write <em>verification</em> on the stored model.

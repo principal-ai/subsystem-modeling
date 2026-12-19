@@ -42,7 +42,7 @@ export const VERDICTS = [
     id: 'unverified',
     label: 'Unverified',
     meaning:
-      'No audit has run yet — or the last report was cleared. Nothing has been checked against source or graphify.',
+      'No audit has run yet — or the last report was cleared. Nothing has been checked against source.',
   },
   {
     id: 'failed',
@@ -60,7 +60,7 @@ export const VERDICTS = [
     id: 'fully',
     label: 'Fully verified',
     meaning:
-      'An audit ran. Nothing failed and no unconfirmed findings remain — including environment gaps such as a repo that is not cloned or a Graphify cache that is unavailable.',
+      'An audit ran. Nothing failed and no unconfirmed findings remain — including environment gaps such as a repo that is not cloned or a file type with no parser.',
   },
 ] as const
 
@@ -74,14 +74,14 @@ export const SOURCE_CASES: AuditCase[] = [
   {
     example: 'file missing (unique relocate)',
     meaning:
-      'Claimed file missing; Graphify has a unique definition of the symbol at another path — Apply updates component.file.',
+      'Claimed file missing; exactly one other file in the checkout declares the symbol — Apply updates component.file.',
     outcome: 'issue',
     remediation: 'deterministic',
   },
   {
     example: 'file missing',
     meaning:
-      'File path not found and Graphify cannot uniquely relocate (ambiguous paths or symbol missing). construct-fixer proposes a path.',
+      'File path not found and the checkout has no single other declaration of the symbol (several, or none). construct-fixer proposes a path.',
     outcome: 'issue',
     remediation: 'construct-fixer',
   },
@@ -100,24 +100,24 @@ export const SOURCE_CASES: AuditCase[] = [
   },
 ]
 
-export const GRAPHIFY_CASES: AuditCase[] = [
+export const SYMBOL_CASES: AuditCase[] = [
   {
     example: 'exact symbol match',
-    meaning: 'Found the symbol’s definition in Graphify.',
+    meaning: 'The claimed file declares the symbol, found by parsing it.',
     outcome: 'pass',
     remediation: 'none',
   },
   {
     example: 'no symbol match',
     meaning:
-      'Symbol’s definition was not in Graphify (symbol_unmatched). A broken claim — no construct or signature check runs.',
+      'The claimed file does not declare the symbol (symbol_unmatched). A broken claim — no construct or signature check runs.',
     outcome: 'issue',
     remediation: 'construct-fixer',
   },
   {
     example: 'symbol ambiguous',
     meaning:
-      'Several Graphify nodes match the symbol (symbol_ambiguous). construct-fixer picks the definition the model means.',
+      'The file declares the symbol more than once (symbol_ambiguous). construct-fixer picks the declaration the model means.',
     outcome: 'issue',
     remediation: 'construct-fixer',
   },
@@ -131,7 +131,7 @@ export const GRAPHIFY_CASES: AuditCase[] = [
   {
     example: 'declaration span moved',
     meaning:
-      'Declaration span no longer matches source (construct_span_stale, info), but the construct only moved: Graphify has an exact match with the same content hash at a different start line — Apply re-pins the span.',
+      'Declaration span no longer matches source (construct_span_stale, info), but the construct only moved: the file still has the declaration with the same content hash at a different start line — Apply re-pins the span.',
     outcome: 'gap',
     remediation: 'deterministic',
   },
@@ -159,48 +159,49 @@ export const GRAPHIFY_CASES: AuditCase[] = [
   {
     example: 'construct matches',
     meaning:
-      'Construct agrees with Graphify structure (class / function / type family).',
+      'Construct agrees with the declaration’s syntax (class / function / method / type family).',
     outcome: 'pass',
     remediation: 'none',
   },
   {
     example: 'construct ≠ inferred',
     meaning:
-      'Graphify structure implies a different construct — a weak hint. Never one-click adopt; construct-fixer judges from source.',
+      'The declaration’s syntax is a different construct. Syntax has no word for a role such as store, so never one-click adopt; construct-fixer judges from source.',
     outcome: 'issue',
     remediation: 'construct-fixer',
   },
   {
     example: 'construct unclassified',
     meaning:
-      'Exact symbol found, but Graphify could not classify the kind (common for interfaces, type aliases, module-level values).',
+      'Exact symbol found, but its syntax does not classify it (a variable or a field, such as module-level state).',
     outcome: 'gap',
     remediation: 'construct-verifier',
   },
   {
     example: 'signature matches',
     meaning:
-      'Params / return types match Graphify type edges (or an accepted signature augmentation).',
+      'Params / return types match the types the source annotates (or an accepted signature augmentation).',
     outcome: 'pass',
     remediation: 'none',
   },
   {
-    example: 'signature empty — Graphify has types',
+    example: 'signature empty — source has types',
     meaning:
-      'Model has no named param/return types; Graphify does — Apply fills declaration bags from Graphify.',
+      'Model has no named param/return types; the source annotates them — Apply fills the declaration from source.',
     outcome: 'issue',
     remediation: 'deterministic',
   },
   {
     example: 'signature mismatch',
     meaning:
-      'Params / return types differ from Graphify while the model already has types. Never auto-adopt; construct-fixer trusts source.',
+      'Params / return types differ from the source’s annotations while the model already has types. Never auto-adopt; construct-fixer reads the declaration.',
     outcome: 'issue',
     remediation: 'construct-fixer',
   },
   {
-    example: 'signature not in cache',
-    meaning: 'No usable signature edges in Graphify for this function/method.',
+    example: 'signature not comparable',
+    meaning:
+      'The source leaves a type to inference, or writes it inline, so there is nothing to compare the claim with.',
     outcome: 'gap',
     remediation: 'construct-verifier',
   },
@@ -212,15 +213,15 @@ export const GRAPHIFY_CASES: AuditCase[] = [
     remediation: 'none',
   },
   {
-    example: 'cache unavailable',
+    example: 'no parser',
     meaning:
-      'Graphify could not be ensured for this repo — symbol / construct / signature checks could not run.',
+      'The component’s file is a type no bundled parser reads — symbol / construct / signature checks could not run.',
     outcome: 'gap',
     remediation: 'none',
   },
   {
     example: 'skipped',
-    meaning: 'Graphify anchoring not applicable (external, no symbol, etc.).',
+    meaning: 'Symbol check not applicable (external, no symbol, etc.).',
     outcome: 'neutral',
     remediation: 'none',
   },
@@ -228,7 +229,7 @@ export const GRAPHIFY_CASES: AuditCase[] = [
 
 /**
  * Construct declaration completeness — the retained-state grain. A store is a
- * state declaration, so it declares the type it holds; Graphify neither checks
+ * state declaration, so it declares the type it holds; the source check neither checks
  * nor requires this, so a missing or drifted store type is a gap the
  * construct-verifier fills from source. `third_party_path` catches a claim
  * anchored into an install root, which has no repo source to verify.
@@ -277,7 +278,7 @@ export const PACKAGE_LAYER_CASES: AuditCase[] = [
   {
     example: 'package cache ready',
     meaning:
-      'Package-layers slot exists for this component’s purl at the current HEAD(+dirty) — same freshness bar as Graphify. Studio Package Layers tab Ensure builds it via codebase-composition. The cache ships today; the audit check is planned.',
+      'Package-layers slot exists for this component’s purl at the current HEAD(+dirty). Studio Package Layers tab Ensure builds it via codebase-composition. The cache ships today; the audit check is planned.',
     outcome: 'pass',
     remediation: 'none',
   },
@@ -362,29 +363,29 @@ export const MAINTENANCE_AGENTS: MaintenanceAgent[] = [
     name: 'construct-fixer',
     runsOn: 'Verification failed',
     summary:
-      'Hard failures only — cases whose Remediation lane is construct-fixer. Investigates source, proposes field corrections (including deprecation when source is genuinely gone); you confirm in Studio. Ignores gaps. Graphify inferred construct/signature is a hint — never auto-adopted.',
+      'Hard failures only — cases whose Remediation lane is construct-fixer. Investigates source, proposes field corrections (including deprecation when source is genuinely gone); you confirm in Studio. Ignores gaps. An inferred construct or signature is never auto-adopted.',
     reviews: [
       {
         tag: 'file missing (ambiguous relocate)',
         meaning:
-          'Claimed file missing and Graphify has the symbol in multiple paths — pick which definition belongs in the model.',
+          'Claimed file missing and several files in the checkout declare the symbol — pick which definition belongs in the model.',
         outcome: 'issue',
       },
       {
         tag: 'file missing',
         meaning:
-          'File path not found and Graphify could not uniquely relocate the symbol (missing entirely).',
+          'File path not found and no other file in the checkout declares the symbol.',
         outcome: 'issue',
       },
       {
         tag: 'no symbol match',
-        meaning: 'Symbol’s definition was not in Graphify.',
+        meaning: 'The claimed file does not declare the symbol.',
         outcome: 'issue',
       },
       {
         tag: 'symbol ambiguous',
         meaning:
-          'Several Graphify nodes match the symbol — pick the definition the model means.',
+          'The file declares the symbol more than once — pick the declaration the model means.',
         outcome: 'issue',
       },
       {
@@ -396,13 +397,13 @@ export const MAINTENANCE_AGENTS: MaintenanceAgent[] = [
       {
         tag: 'construct ≠ inferred',
         meaning:
-          'Graphify structure implies a different construct. Needs source judgment — inferred is a weak hint, not ground truth.',
+          'The declaration’s syntax is a different construct. Needs source judgment — syntax cannot express a role such as store.',
         outcome: 'issue',
       },
       {
         tag: 'signature mismatch',
         meaning:
-          'Params / return types differ from Graphify. Same judgment rule: trust source; do not auto-adopt Graphify bags when the model already has types.',
+          'Params / return types differ from the source’s annotations. Read the declaration; do not auto-adopt inferred types when the model already has types.',
         outcome: 'issue',
       },
     ],
@@ -410,12 +411,12 @@ export const MAINTENANCE_AGENTS: MaintenanceAgent[] = [
       {
         tag: 'file path chosen',
         meaning:
-          'Propose component.file to one of the Graphify candidates (or a path found in the repo). Next audit checks that file.',
+          'Propose component.file to one of the candidate paths (or a path found in the repo). Next audit checks that file.',
       },
       {
         tag: 'construct updated from source',
         meaning:
-          'Only when source shows the model claim is wrong — propose component.construct. If the claim is intentional or Graphify is thin, skip.',
+          'Only when source shows the model claim is wrong — propose component.construct. If the claim is intentional, confirm it with an augmentation instead.',
       },
       {
         tag: 'symbol / file identity fixed',
@@ -444,13 +445,13 @@ export const MAINTENANCE_AGENTS: MaintenanceAgent[] = [
       {
         tag: 'construct unclassified',
         meaning:
-          'Exact symbol found, but Graphify could not classify the kind (common for interfaces, type aliases, and module-level values).',
+          'Exact symbol found, but its syntax does not classify it (a variable or a field, such as module-level state).',
         outcome: 'gap',
       },
       {
         tag: 'signature not in cache',
         meaning:
-          'No usable signature edges in Graphify for this function/method.',
+          'The source leaves a type to inference, or writes it inline, so there is nothing to compare the claim with.',
         outcome: 'gap',
       },
       {

@@ -29,8 +29,8 @@ export function MaintainerStaticTopology() {
           Containment at two grains: <em>purl</em> (repo/package identity from
           discovery) and <em>module</em> (source-file membership, usually equals{' '}
           <em>file</em>). Package-layer cache under{' '}
-          <em>~/.principal/package-layers</em> (Package Layers tab Ensure — same
-          HEAD(+dirty) freshness as Graphify). Unconfirmed when the cache is
+          <em>~/.principal/package-layers</em> (Package Layers tab Ensure, kept per
+          HEAD(+dirty)). Unconfirmed when the cache is
           missing or purl does not match discovery — planned. Module field checks
           are shipped. Multi-repo graphs use purls for package frames;
           single-repo monorepos stay unframed at that level by design.
