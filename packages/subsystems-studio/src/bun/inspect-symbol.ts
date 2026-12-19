@@ -1,115 +1,36 @@
 /**
- * Host-side symbol inspection: resolve one symbol referenced by a declaration
- * against the cached graphify graph for its repo, and return what graphify
- * knows — the definition node, the declaration read from source, and the
- * candidate definitions when the name is ambiguous.
+ * Host-side symbol inspection: find where one symbol referenced by a
+ * declaration is declared in its repository, and return the declaration as the
+ * source writes it, or the candidate files when more than one declares it.
  *
- * Display-only: nothing here writes to the model or the graph. The declaration
- * is read straight from the local checkout at the node's anchor line, so it's
- * the real source text (not a reconstruction from graph edges).
+ * WHY FROM THE CHECKOUT. This used to look the name up in a cached Graphify
+ * graph, so a repository with no graph, or a stale one, had no answer. The
+ * checkout always has one: `git grep` lists the tracked files that mention the
+ * name, and a tree-sitter parse of each says whether it declares it.
+ *
+ * Display-only: nothing here writes to the model.
  */
 
-import { existsSync } from "node:fs";
 import { promises as fs } from "node:fs";
-import { join } from "node:path";
-import { findUniqueDefinitionBySymbol } from "../../../subsystems-core/src/graphify/anchor";
-import { normalizeSourcePath } from "../../../subsystems-core/src/graphify/ids";
-import { createGraphifyTypeResolver } from "../../../subsystems-core/src/graphify/resolve";
-import type { GraphifyNode } from "../../../subsystems-core/src/graphify/types";
+import { declarationForSymbol, safeSource } from "../../../subsystems-core/src/audit/verify/declarations";
+import { findSymbolFiles } from "../../../subsystems-core/src/audit/verify/source-relocate";
 import type {
 	SymbolInspection,
-	SymbolInspectionCandidate,
-	SymbolInspectionResolution,
 	SymbolInspectionSource,
 } from "@principal-ai/subsystems-react";
-import { parseSourceLocation } from "./declaration-ref";
-import { loadGraphifyGraph } from "./graphify-runner";
-import {
-	getCachedGraphifyGraph,
-	resolveRepoRootForPurl,
-} from "./graphify-store";
+import { resolveRepoRootForPurl } from "./graphify-store";
 import { purlRepoKey } from "./subsystem-model-store";
 
-/**
- * Extract a declaration's text from source, starting at `startLine` (1-based).
- * Balanced braces/parens/brackets bound the span; for braceless declarations
- * (`type X = A | B;`, Python `def f():`) the first line terminates it. Caps at
- * 200 lines so a malformed start can't run away.
- */
-function extractDeclarationText(
-	lines: string[],
-	startLine: number,
-): string | null {
-	const start = startLine - 1;
-	if (start < 0 || start >= lines.length) return null;
-	const out: string[] = [];
-	let depth = 0;
-	let sawOpen = false;
-	const max = Math.min(lines.length, start + 200);
-	for (let i = start; i < max; i++) {
-		const line = lines[i] ?? "";
-		out.push(line);
-		for (const ch of line) {
-			if (ch === "{" || ch === "(" || ch === "[") {
-				depth += 1;
-				sawOpen = true;
-			} else if (ch === "}" || ch === ")" || ch === "]") {
-				depth -= 1;
-			}
-		}
-		if (sawOpen && depth <= 0) break;
-		if (!sawOpen) {
-			const trimmed = line.trimEnd();
-			if (trimmed.endsWith(";") || trimmed.endsWith("=>")) break;
-			if (i === start && trimmed.endsWith(":")) break;
-		}
-	}
-	return out.join("\n").replace(/\s+$/, "");
-}
-
-function nodeInfo(
-	node: GraphifyNode,
-): NonNullable<SymbolInspection["node"]> {
-	const info: NonNullable<SymbolInspection["node"]> = {
-		nodeId: String(node.id),
-		label: String(node.label ?? ""),
-	};
-	if (node.source_file) {
-		info.sourceFile = normalizeSourcePath(String(node.source_file));
-	}
-	if (node.source_location) info.sourceLocation = String(node.source_location);
-	if (node.file_type) info.fileType = String(node.file_type);
-	if (node.community_name) info.community = String(node.community_name);
-	return info;
-}
-
-function candidateInfos(
-	nodes: readonly GraphifyNode[],
-): SymbolInspectionCandidate[] {
-	// Deterministic: by source file path, then node id — graphify's node order
-	// is not stable across rebuilds.
-	return [...nodes]
-		.sort((a, b) => {
-			const fa = a.source_file ? normalizeSourcePath(String(a.source_file)) : "";
-			const fb = b.source_file ? normalizeSourcePath(String(b.source_file)) : "";
-			if (fa !== fb) return fa.localeCompare(fb);
-			return String(a.id).localeCompare(String(b.id));
-		})
-		.slice(0, 8)
-		.map((n) => {
-			const c: SymbolInspectionCandidate = {
-				nodeId: String(n.id),
-				label: String(n.label ?? ""),
-			};
-			if (n.source_file) c.sourceFile = normalizeSourcePath(String(n.source_file));
-			return c;
-		});
-}
+/** Lines of one declaration shown in the card. A longer one is cut here. */
+const MAX_DECLARATION_LINES = 200;
+/** Candidate files listed when a name is declared in several. */
+const MAX_CANDIDATES = 8;
 
 export async function inspectSubsystemSymbol(input: {
 	purl: string;
 	file?: string;
 	symbol: string;
+	/** A Graphify node id from an older stored reference. No longer consulted. */
 	nodeId?: string;
 }): Promise<SymbolInspection> {
 	const symbol = input.symbol.trim();
@@ -124,86 +45,61 @@ export async function inspectSubsystemSymbol(input: {
 	}
 
 	const repoRoot = resolveRepoRootForPurl(purlKey);
-	const cached = await getCachedGraphifyGraph(purlKey, {
-		repoRoot: repoRoot ?? undefined,
-	});
-	if (!cached) {
+	if (!repoRoot) return { ...empty, reason: "no local checkout for this repo" };
+
+	// Never anchor to the *referencing* component's file: that is a different
+	// symbol's file. The whole checkout is searched for the name.
+	const files = await findSymbolFiles({ repoRoot, symbol });
+	if (files === null) {
 		return {
 			...empty,
-			reason: repoRoot
-				? "no graphify cache for this repo — run graphify"
-				: "no local checkout for this repo",
+			reason: "this name is in too many files of the checkout to look for a declaration",
+		};
+	}
+	if (files.length === 0) {
+		return { ...empty, reason: "not declared in this repository's checkout" };
+	}
+	if (files.length > 1) {
+		return {
+			symbol,
+			purl: purlKey,
+			resolution: "ambiguous",
+			candidates: files.slice(0, MAX_CANDIDATES).map((found) => ({
+				nodeId: found.nodeId,
+				label: found.label,
+				sourceFile: found.file,
+			})),
+			reason: "multiple definitions match",
 		};
 	}
 
-	const smoke = loadGraphifyGraph(cached.path);
-	const nodes = (smoke.nodes ?? []) as GraphifyNode[];
-
-	// Resolve the symbol. A reference that carried a graphify node id is exact;
-	// otherwise look the name up corpus-wide (never anchor to the *referencing*
-	// component's file — that's a different symbol's file).
-	let resolution: SymbolInspectionResolution = "missing";
-	let node: GraphifyNode | null = null;
-	let candidates: GraphifyNode[] = [];
-
-	if (input.nodeId) {
-		const r = createGraphifyTypeResolver(nodes).resolve(input.nodeId, symbol);
-		resolution = r.status;
-		node = r.node;
-		candidates = r.candidates;
-	} else {
-		const u = findUniqueDefinitionBySymbol(nodes, symbol);
-		if (u.status === "unique") {
-			resolution = "resolved";
-			node = u.node;
-		} else if (u.status === "ambiguous") {
-			resolution = "ambiguous";
-			candidates = u.candidates;
-		}
-	}
-
-	// Declaration: read the real source at the node's anchor line.
+	const found = files[0]!;
 	let source: SymbolInspectionSource | undefined;
-	const startLine = parseSourceLocation(node?.source_location ?? undefined);
-	if (
-		resolution === "resolved" &&
-		node &&
-		repoRoot &&
-		node.source_file &&
-		startLine != null
-	) {
-		const rel = normalizeSourcePath(String(node.source_file));
-		const abs = join(repoRoot, rel);
-		if (existsSync(abs)) {
-			try {
-				const content = await fs.readFile(abs, "utf8");
-				const text = extractDeclarationText(content.split(/\r?\n/), startLine);
-				if (text) source = { file: rel, startLine, text };
-			} catch {
-				/* unreadable — fall through to the status message */
-			}
+	let startLine: number | undefined;
+	try {
+		const declaration = await declarationForSymbol({ repoRoot, file: found.file, symbol });
+		if (declaration) {
+			startLine = declaration.startLine;
+			const lines = (await safeSource(await fs.realpath(repoRoot), found.file)).split(/\r?\n/);
+			const end = Math.min(declaration.endLine, declaration.startLine + MAX_DECLARATION_LINES - 1);
+			const text = lines.slice(declaration.startLine - 1, end).join("\n").replace(/\s+$/, "");
+			if (text) source = { file: found.file, startLine, text };
 		}
-	}
-
-	let reason: string | undefined;
-	if (resolution === "ambiguous") reason = "multiple definitions match";
-	else if (resolution === "unresolved") {
-		reason = "referenced but not defined in this corpus";
-	} else if (resolution === "missing") {
-		reason = "no matching definition in the cached graph";
-	} else if (resolution === "resolved" && !source) {
-		reason = repoRoot
-			? "declaration source not readable"
-			: "no local checkout for this repo";
+	} catch {
+		/* unreadable: fall through to the status message */
 	}
 
 	return {
 		symbol,
 		purl: purlKey,
-		resolution,
-		...(node ? { node: nodeInfo(node) } : {}),
-		...(source ? { source } : {}),
-		...(candidates.length ? { candidates: candidateInfos(candidates) } : {}),
-		...(reason ? { reason } : {}),
+		resolution: "resolved",
+		node: {
+			nodeId: found.nodeId,
+			label: found.label,
+			sourceFile: found.file,
+			...(startLine ? { sourceLocation: `L${startLine}` } : {}),
+			fileType: "code",
+		},
+		...(source ? { source } : { reason: "declaration source not readable" }),
 	};
 }
