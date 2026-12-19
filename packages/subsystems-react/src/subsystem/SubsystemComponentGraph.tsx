@@ -261,6 +261,22 @@ function regionTouchesTrailAliases(
   return false;
 }
 
+/** A view of the host's own in the sidebar, chosen from the header's view switch. */
+export interface SubsystemSidebarView {
+  id: string;
+  /** What its option in the switch says. */
+  label: string;
+  /** Drawn before the label, at the size the built-in options use (14px). */
+  icon?: ReactNode;
+  /** Tooltip on the option. */
+  title?: string;
+  /**
+   * What the sidebar shows while this view is chosen, in place of the
+   * description and the trails or files. It stays mounted while another view
+   * is chosen, so it keeps its state.
+   */
+  content: ReactNode;
+}
 /** What `renderCanvasOverlay` is told. */
 export interface CanvasOverlayContext {
   /** The trail step in focus, or `null` when none is. */
@@ -760,6 +776,13 @@ export interface SubsystemComponentGraphProps {
    */
   renderCanvasOverlay?: (ctx: CanvasOverlayContext) => ReactNode;
   /**
+   * Views of the host's own, listed first in the header's view switch (before
+   * Containers / Trails / Files). The chosen one takes the whole sidebar.
+   */
+  sidebarViews?: readonly SubsystemSidebarView[];
+  /** Told which host view is chosen: its id, or `null` for a built-in view. */
+  onSidebarViewChange?: (id: string | null) => void;
+  /**
    * Called when a source file is opened (repo-root-relative path).
    */
   onFileSelect?: (file: string) => void;
@@ -932,9 +955,11 @@ interface InnerProps extends SubsystemComponentGraphProps {
   containersActive: boolean;
   sidebarScope: TrailSidebarScope;
   onSidebarTrailChange: (trailId: string | null) => void;
+  /** The host view chosen in the switch, or `null`. */
+  hostSidebarViewId: string | null;
 }
 
-function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, trailChanges, stepChanges, componentChanges, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onOpenExternal, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, stepOpensDrawer = true, drawerPlacement = 'auto', renderCanvasOverlay, persistKey, liveEvents, agentsPanel }: InnerProps) {
+function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, trailChanges, stepChanges, componentChanges, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onOpenExternal, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, stepOpensDrawer = true, drawerPlacement = 'auto', renderCanvasOverlay, sidebarViews, hostSidebarViewId, persistKey, liveEvents, agentsPanel }: InnerProps) {
   const { theme } = useTheme();
   const { fitView, fitBounds, setViewport } = useReactFlow();
   const flowWidth = useStore((state) => state.width);
@@ -4030,6 +4055,23 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       activeTab={diagnosticsTab}
       onTabChange={(id) => setDiagnosticsTab(id as 'issues' | 'agents')}
       sidebarBody={sidebarBody}
+      cover={sidebarViews?.map((view) => (
+        <div
+          key={view.id}
+          data-sidebar-view={view.id}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 2,
+            display: view.id === hostSidebarViewId ? 'flex' : 'none',
+            flexDirection: 'column',
+            minHeight: 0,
+            background: theme.colors.backgroundSecondary,
+          }}
+        >
+          {view.content}
+        </div>
+      ))}
       tabListLabel={issuesActive ? 'Diagnostics view' : 'Sidebar view'}
       defaultWidth={persisted.sidebarWidth ?? 450}
       minWidth={240}
@@ -4689,7 +4731,16 @@ export function SubsystemComponentGraph(props: SubsystemComponentGraphProps) {
   const issuesActive = hasIssues && issuesRequested;
   const filesActive = filesOpen && hasFiles && !issuesActive;
   const containersActive = containersOpen && containerCount > 0 && !issuesActive && !filesActive;
+  const [hostViewId, setHostViewId] = useState<string | null>(null);
+  // A host view that is no longer offered gives the sidebar back.
+  const hostSidebarViewId = props.sidebarViews?.some((view) => view.id === hostViewId) ? hostViewId : null;
+  const chooseHostView = (id: string | null) => {
+    if (id === hostSidebarViewId) return;
+    setHostViewId(id);
+    props.onSidebarViewChange?.(id);
+  };
   const selectSidebarView = (view: 'trails' | 'files' | 'containers' | 'issues') => {
+    chooseHostView(null);
     const nextIssuesActive = view === 'issues';
     setFilesOpen(view === 'files');
     setContainersOpen(view === 'containers');
@@ -4777,11 +4828,23 @@ export function SubsystemComponentGraph(props: SubsystemComponentGraphProps) {
                 borderRadius: 6,
               }}
             >
+              {props.sidebarViews?.map((view) => (
+                <SidebarViewOption
+                  key={view.id}
+                  ariaLabel={view.label}
+                  title={view.title}
+                  active={view.id === hostSidebarViewId}
+                  onClick={() => chooseHostView(view.id)}
+                >
+                  {view.icon}
+                  <span>{view.label}</span>
+                </SidebarViewOption>
+              ))}
               {containerCount > 0 && (
                 <SidebarViewOption
                   ariaLabel={`Containers (${containerCount} ${containerCount === 1 ? 'container' : 'containers'})`}
                   title="Show containers"
-                  active={containersActive}
+                  active={containersActive && hostSidebarViewId == null}
                   onClick={() => selectSidebarView('containers')}
                 >
                   <Boxes size={14} aria-hidden />
@@ -4791,7 +4854,7 @@ export function SubsystemComponentGraph(props: SubsystemComponentGraphProps) {
               )}
               <SidebarViewOption
                 ariaLabel={sidebarScope.trail ? 'Trail' : `Trails (${trailCount} ${trailCount === 1 ? 'trail' : 'trails'})`}
-                active={!filesActive && !containersActive && !issuesActive}
+                active={!filesActive && !containersActive && !issuesActive && hostSidebarViewId == null}
                 onClick={() => selectSidebarView('trails')}
               >
                 <Route size={14} aria-hidden />
@@ -4802,7 +4865,7 @@ export function SubsystemComponentGraph(props: SubsystemComponentGraphProps) {
                 <SidebarViewOption
                   ariaLabel={`Files (${fileCount} files)`}
                   title="Show files"
-                  active={filesActive}
+                  active={filesActive && hostSidebarViewId == null}
                   onClick={() => selectSidebarView('files')}
                 >
                   <Files size={14} aria-hidden />
@@ -4846,7 +4909,7 @@ export function SubsystemComponentGraph(props: SubsystemComponentGraphProps) {
         ) : (
           <ReactFlowProvider>
             <Inner {...props} showIssues={issuesActive} filesActive={filesActive} containersActive={containersActive} measured={size}
-              sidebarScope={sidebarScope} onSidebarTrailChange={setSidebarTrailId} />
+              sidebarScope={sidebarScope} onSidebarTrailChange={setSidebarTrailId} hostSidebarViewId={hostSidebarViewId} />
           </ReactFlowProvider>
         )}
       </div>

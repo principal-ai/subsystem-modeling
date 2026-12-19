@@ -38,6 +38,18 @@ function renderGraph(props: Partial<SubsystemComponentGraphProps> = {}) {
 }
 
 describe('subsystem graph sidebar', () => {
+  test('lists a host view first in the view switch and keeps its content mounted but hidden', () => {
+    const body = renderGraph({
+      sidebarViews: [{ id: 'chat', label: 'Chat', content: createElement('p', null, 'Ask here') }],
+    });
+    const options = body.querySelectorAll('header [aria-label="Sidebar view"] button');
+    expect(options[0]?.textContent).toBe('Chat');
+    expect(options[0]?.getAttribute('aria-pressed')).toBe('false');
+    const view = body.querySelector('[data-sidebar-view="chat"]');
+    expect(view?.textContent).toBe('Ask here');
+    expect(view?.getAttribute('style')).toContain('display:none');
+  });
+
   test('puts host actions on the right of the header, not above the description', () => {
     const body = renderGraph({
       headerActions: createElement('button', { type: 'button' }, 'C4 view'),

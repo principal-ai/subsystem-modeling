@@ -48,6 +48,9 @@ export interface GraphSidebarProps {
   sidebarBody?: ReactNode;
   /** Pinned footer of the lower panel, beneath its scrollable body. */
   footer?: ReactNode;
+  /** Drawn inside the column over everything else in it: for content that
+   *  takes the whole sidebar while the header and body wait underneath. */
+  cover?: ReactNode;
   /** Hide the sidebar entirely (and the resize handle); nothing renders. */
   hidden?: boolean;
   /** Hide the lower panel so only the header shows. */
@@ -99,6 +102,7 @@ export function GraphSidebar({
   onTabChange,
   sidebarBody,
   footer,
+  cover,
   hidden = false,
   bodyHidden = false,
   stretchHeader = false,
@@ -202,9 +206,11 @@ export function GraphSidebar({
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
+          position: 'relative',
           userSelect: dragging ? 'none' : undefined,
         }}
       >
+        {cover}
         {header != null && (
           <div
             style={{
