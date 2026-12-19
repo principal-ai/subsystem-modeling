@@ -1915,8 +1915,13 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
 
   // Shared edge-selection logic used by both React Flow's onEdgeClick and the
   // clickable edge label (SUBSYSTEM_CALLBACKS.onEdgeSelect).
+  // Set further down, once trail focus exists: focuses the step an edge draws.
+  const focusStepOfEdgeRef = useRef<((edgeId: string) => boolean) | null>(null);
   const selectEdge = useCallback(
     (edgeId: string) => {
+      // A line of the trail in focus is one of its steps: pressing it focuses
+      // that step, rather than dropping the trail for a bare edge selection.
+      if (focusStepOfEdgeRef.current?.(edgeId)) return;
       if (selectedEdgeIdRef.current === edgeId) {
         setSelectedEdgeId(null);
         return;
@@ -3338,6 +3343,29 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       variationEdgeIdsByTrail,
     ],
   );
+
+  focusStepOfEdgeRef.current = (edgeId: string) => {
+    if (focusedTrailId == null) return false;
+    const tl = layoutTrails.find((t) => t.id === focusedTrailId);
+    if (!tl) return false;
+    const focused = focusedStepIndex != null ? tl.steps[focusedStepIndex] : undefined;
+    // Two steps can share a line; the one already in focus keeps it.
+    const at =
+      focused && trailStepGraphEdgeId(focused) === edgeId
+        ? focusedStepIndex!
+        : tl.steps.findIndex((s) => trailStepGraphEdgeId(s) === edgeId);
+    if (at < 0) return false;
+    focusTrailStep(tl, at, true, { allowToggle: false });
+    return true;
+  };
+
+  // A click on the canvas (a node, another edge, the background) drops trail
+  // focus without going through the Trails panel: tell the host that too.
+  const hadTrailFocusRef = useRef(false);
+  useEffect(() => {
+    if (focusedTrailId == null && hadTrailFocusRef.current) onTrailSelect?.(null);
+    hadTrailFocusRef.current = focusedTrailId != null;
+  }, [focusedTrailId, onTrailSelect]);
 
   // The focused step's code, asked for by the host's own control.
   const openStepCode = useCallback(() => {
