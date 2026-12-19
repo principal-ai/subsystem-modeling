@@ -34,6 +34,8 @@ import {
 import { purlRepoKey } from '../paths'
 import type { AuditComponentVerification } from '../verification'
 import { constructOfDeclaration, resolveSourceAnchor } from './source-anchor'
+import { findSymbolFiles } from './source-relocate'
+import { compareSourceSignature } from './source-signature'
 import { deriveSpan, type SpanTreeCache } from './span'
 
 export interface VerifyComponentSpanClaim {
@@ -317,13 +319,35 @@ async function finalizeResult(
   return declaration ? { ...result, declaration } : result
 }
 
+/** The signature a function or method component claims, if it claims one. */
+function claimedSignature(
+  component: SubsystemComponent,
+): { parameters?: Array<{ name?: string; type: string }>; returnType?: string } | undefined {
+  const declaration = component.declaration
+  if (
+    !declaration ||
+    (declaration.kind !== 'function' && declaration.kind !== 'method')
+  )
+    return undefined
+  return {
+    parameters:
+      'parameters' in declaration
+        ? (declaration.parameters as Array<{ name?: string; type: string }>)
+        : undefined,
+    returnType:
+      'returnType' in declaration
+        ? (declaration.returnType as string | undefined)
+        : undefined,
+  }
+}
+
 /**
  * Verify a component with no Graphify graph, from a parse of its claimed file.
  *
- * Checks what one file can answer: that the symbol is declared there, what kind
- * of declaration it is, and whether its span is still fresh. A signature is not
- * checked, and a missing file is not looked for elsewhere: both need a graph.
- * `unverified` is returned as it is when the file cannot be read or parsed.
+ * Checks that the symbol is declared in its file, what kind of declaration it
+ * is, whether its span is still fresh, and whether its signature is the one
+ * claimed. When the file is gone, the checkout is searched for the symbol.
+ * `unverified` is returned as it is when the file has no grammar to parse it.
  */
 async function verifyFromSource(
   graphId: string,
@@ -336,7 +360,27 @@ async function verifyFromSource(
   deps: VerifyComponentDeps,
 ): Promise<AuditComponentVerification> {
   const symbol = typeof component.symbol === 'string' ? component.symbol.trim() : ''
-  if (!fileContent || !component.file || !symbol) return unverified
+  if (!component.file || !symbol) return unverified
+
+  // The claimed file is gone: look for the symbol in the rest of the checkout.
+  const repoRoot = unverified.file?.repoRoot
+  if (!fileContent) {
+    if (unverified.file?.exists !== false || !repoRoot) return unverified
+    const elsewhere = await findSymbolFiles({
+      repoRoot,
+      symbol,
+      construct: component.construct,
+      exceptFile: component.file,
+    })
+    if (!elsewhere) return unverified
+    return {
+      ...unverified,
+      file: { ...unverified.file, symbolDeclared: false },
+      anchor: { resolution: 'missing', source: 'source', candidates: [] },
+      ...(elsewhere.length === 1 ? { fileSuggest: elsewhere[0] } : {}),
+      ...(elsewhere.length > 1 ? { fileCandidates: elsewhere } : {}),
+    }
+  }
 
   const sourced = await resolveSourceAnchor({
     file: component.file,
@@ -346,7 +390,7 @@ async function verifyFromSource(
     storedSpan: component.declarationSpan,
   })
   if (!sourced) return unverified
-  const { anchor, declaration } = sourced
+  const { anchor, declaration, overloads } = sourced
 
   const base: AuditComponentVerification = {
     ...unverified,
@@ -411,11 +455,54 @@ async function verifyFromSource(
       construct,
     })
   }
-  return finalize({
+  const confirmed: AuditComponentVerification = {
     ...base,
     construct,
     ...(storeTypeUndeclared(component) ? { storeTypeUndeclared: true } : {}),
-  })
+  }
+  if (claimed !== 'function' && claimed !== 'method') return finalize(confirmed)
+
+  // The declaration's own annotations, and those of its overloads: a claim may
+  // describe any one of them.
+  const declared = [declaration, ...overloads].flatMap((d) =>
+    d.signature ? [d.signature] : [],
+  )
+  // A component that states no signature makes no claim to check. With one
+  // stated, every annotated type in the source is compared.
+  const claim = claimedSignature(component)
+  let signature = claim ? compareSourceSignature(claim, declared) : null
+  if (!signature) return finalize(confirmed)
+
+  // Where the source leaves a type to inference there is nothing to compare,
+  // and an accepted, agent-extracted signature is the confirmation.
+  if (signature.skipped) {
+    const accepted = await deps.findAcceptedSignatureAugmentation({
+      purl: purlKey,
+      file: component.file,
+      symbol,
+    })
+    if (accepted?.claims.signature) {
+      signature = {
+        match: true,
+        skipped: false,
+        reason: 'augmented signature (agent-extracted, human-confirmed)',
+        claimed: signature.claimed,
+        inferred: signature.inferred,
+        augmented: accepted.claims.signature,
+      }
+    }
+  }
+  if (!signature.match && !signature.skipped) {
+    return finalize({
+      ...base,
+      construct,
+      ok: false,
+      code: 'signature_mismatch',
+      error: `signature mismatch: ${signature.reason ?? 'types differ'} (claimed params [${signature.claimed.parameterTypes.join(', ')}] vs source [${signature.inferred.parameterTypes.join(', ')}]; return [${signature.claimed.returnTypes.join(', ')}] vs source [${signature.inferred.returnTypes.join(', ')}])`,
+      signature,
+    })
+  }
+  return finalize({ ...confirmed, signature })
 }
 
 export async function verifySubsystemComponent(
@@ -718,24 +805,7 @@ export async function verifySubsystemComponent(
     edges,
     nodesById,
   )
-  const claimedForCompare =
-    component.declaration &&
-    (component.declaration.kind === 'function' ||
-      component.declaration.kind === 'method')
-      ? {
-          parameters:
-            'parameters' in component.declaration
-              ? (component.declaration.parameters as Array<{
-                  name?: string
-                  type: string
-                }>)
-              : undefined,
-          returnType:
-            'returnType' in component.declaration
-              ? (component.declaration.returnType as string | undefined)
-              : undefined,
-        }
-      : undefined
+  const claimedForCompare = claimedSignature(component)
 
   const sig = compareSignatures(claimedForCompare, inferredSig)
   let signature: NonNullable<AuditComponentVerification['signature']> = {

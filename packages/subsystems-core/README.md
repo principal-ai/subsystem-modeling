@@ -27,6 +27,13 @@ can substitute a build-capable provider or a future MCP daemon without changing
 the engine. Pure verdict/fix/verification rules stay browser-safe via
 `./audit/pure` (re-exported from the main entry).
 
+A graph is not required. When none is ready for a repository, the verifier
+answers the same questions from the checkout (`audit/verify/source-*.ts`): a
+tree-sitter parse of the claimed file gives the symbol's declaration, its kind,
+its span and its annotated signature, and `git grep` finds a symbol whose file
+has moved. A result checked this way carries `anchor.source: 'source'`. Only a
+file with no grammar is left unchecked without a graph.
+
 Studio and the CLI therefore run one audit implementation. Studio keeps its own
 Graphify adapter (it can build caches); the CLI reads caches read-only and
 reports missing checkouts/caches as explicit unavailable results.

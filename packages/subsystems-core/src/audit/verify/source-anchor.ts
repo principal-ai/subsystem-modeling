@@ -27,6 +27,8 @@ export interface SourceAnchor {
   anchor: ComponentAnchorResult
   /** The declaration the anchor resolved to, when it is exact. */
   declaration: ParsedDeclaration | null
+  /** The overload signatures that declaration is the body of, if any. */
+  overloads: ParsedDeclaration[]
 }
 
 /** A signature with no body: a TypeScript overload, an abstract method. */
@@ -120,6 +122,16 @@ export async function resolveSourceAnchor(input: {
     if (ofKind.length === 1) matches = ofKind
   }
 
+  const overloads =
+    matches.length === 1
+      ? parsed.declarations.filter(
+          (d) =>
+            d !== matches[0] &&
+            d.symbol === matches[0]!.symbol &&
+            BODILESS.has(d.nodeType),
+        )
+      : []
+
   const node = (d: ParsedDeclaration) =>
     nodeFor(input.file, d, anchorLine(d, input.storedSpan?.startLine))
 
@@ -133,6 +145,7 @@ export async function resolveSourceAnchor(input: {
         triedIds: [],
       },
       declaration,
+      overloads,
     }
   }
   if (matches.length > 1) {
@@ -144,6 +157,7 @@ export async function resolveSourceAnchor(input: {
         triedIds: [],
       },
       declaration: null,
+      overloads: [],
     }
   }
   return {
@@ -154,6 +168,7 @@ export async function resolveSourceAnchor(input: {
       triedIds: [],
     },
     declaration: null,
+    overloads: [],
   }
 }
 

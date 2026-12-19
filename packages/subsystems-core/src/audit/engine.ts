@@ -442,6 +442,7 @@ export async function runSubsystemModelAudit(
       const anchored =
         !!r.anchor?.resolution && (r.cache?.status === 'ready' || fromSource)
       const anchoredBy = fromSource ? 'source' : 'Graphify'
+      const foundBy = fromSource ? 'the checkout declares' : 'Graphify has'
 
       if (!r.file?.repoRoot) {
         const purl = (c.purl || '').trim()
@@ -480,9 +481,9 @@ export async function runSubsystemModelAudit(
           componentAlias: c.alias,
           componentName: c.name,
           message: fix
-            ? `File not found: ${c.file} — Graphify has ${c.symbol} at ${fix.file} (deterministic update available)`
+            ? `File not found: ${c.file} — ${foundBy} ${c.symbol} at ${fix.file} (deterministic update available)`
             : candidates.length > 1
-              ? `File not found: ${c.file} — Graphify has ${c.symbol} at multiple paths: ${candidates.join(', ')} (agent judgment required)`
+              ? `File not found: ${c.file} — ${foundBy} ${c.symbol} at multiple paths: ${candidates.join(', ')} (agent judgment required)`
               : `File not found: ${c.file}`,
           fix,
         })
@@ -657,7 +658,7 @@ export async function runSubsystemModelAudit(
           componentAlias: c.alias,
           componentName: c.name,
           message: fix
-            ? `${r.error ?? 'Signature mismatch'} — model has no named types; graphify does (deterministic fill available)`
+            ? `${r.error ?? 'Signature mismatch'} — model has no named types; ${fromSource ? 'the source' : 'graphify'} does (deterministic fill available)`
             : (r.error ?? 'Signature mismatch'),
           fix,
         })
@@ -670,31 +671,20 @@ export async function runSubsystemModelAudit(
       const resolution = r.anchor?.resolution
       if (anchored && resolution) {
         check.anchor = resolution
-        if (fromSource && r.cache) {
-          // Anchored without a graph: say so once per repository, and say what
-          // a parse of one file leaves unchecked.
-          const purl = r.cache.purl
-          if (purl && !cacheUnavailablePurls.has(purl)) {
-            cacheUnavailablePurls.add(purl)
-            findings.push({
-              kind: 'graphify_unavailable',
-              severity: 'info',
-              purl,
-              message: `Graphify cache ${r.cache.status} for ${purl} — symbols, constructs and spans were checked from source; signatures were not, and a missing file was not looked for elsewhere`,
-            })
-            unresolved++
-          }
-        }
+        // Anchored from source, nothing is left unchecked for want of a graph,
+        // so a missing graph is not a finding here.
         if (!hasClaimedSymbol) {
           check.graphify = 'skipped'
           check.note = 'graphify anchor skipped - no symbol claimed'
         } else if (check.fileExists === false) {
           check.graphify = 'unavailable'
           check.note = r.fileSuggest
-            ? `claimed file missing — Graphify has symbol at ${r.fileSuggest.file}`
+            ? `claimed file missing — ${foundBy} the symbol at ${r.fileSuggest.file}`
             : r.fileCandidates && r.fileCandidates.length > 1
-              ? `claimed file missing — Graphify has symbol at ${r.fileCandidates.map((x) => x.file).join(', ')}`
-              : 'graphify anchor skipped - source file missing'
+              ? `claimed file missing — ${foundBy} the symbol at ${r.fileCandidates.map((x) => x.file).join(', ')}`
+              : fromSource
+                ? 'source file missing — the checkout declares the symbol nowhere else'
+                : 'graphify anchor skipped - source file missing'
         } else if (resolution === 'exact') {
           anchorsExact++
           // `graphify` reports Graphify's own confirmation, so it stays

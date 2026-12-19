@@ -18,6 +18,7 @@ export {
   safeSource,
   type ParsedDeclaration,
   type ParsedDeclarations,
+  type ParsedSignature,
   type ResolvedConstructDeclaration,
 } from './declarations'
 export {
@@ -26,6 +27,8 @@ export {
   resolveSourceAnchor,
   type SourceAnchor,
 } from './source-anchor'
+export { findSymbolFiles, type SymbolFile } from './source-relocate'
+export { NO_SOURCE_TYPES, compareSourceSignature } from './source-signature'
 export {
   GATE_LABELS,
   deriveSpan,

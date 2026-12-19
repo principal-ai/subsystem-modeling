@@ -13,6 +13,14 @@ import type { Node as SyntaxNode } from 'web-tree-sitter'
 import { normalizeDeclarationLine } from '../hash'
 import { sharedParserFor, parseWith } from './parser'
 
+/** A callable's declared types, as the source writes them. */
+export interface ParsedSignature {
+  /** One entry per parameter; `type` is absent where none is annotated. */
+  parameters: Array<{ name?: string; type?: string }>
+  /** Absent when the return type is left to inference. */
+  returnType?: string
+}
+
 export interface ParsedDeclaration {
   name: string
   symbol: string
@@ -25,6 +33,8 @@ export interface ParsedDeclaration {
   anchorEnd: number
   hasError: boolean
   contentHash: string
+  /** Present for a function or a method. */
+  signature?: ParsedSignature
 }
 
 const kinds: Record<string, string> = {
@@ -92,6 +102,48 @@ function declarationName(node: SyntaxNode): string | undefined {
   )
     return undefined
   return name.text.trim() || undefined
+}
+
+/** A type as written, without the `:` or `->` that introduces it. */
+function typeText(node: SyntaxNode | null): string | undefined {
+  const text = node?.text.replace(/^\s*(:|->)\s*/, '').trim()
+  return text || undefined
+}
+
+/**
+ * The parameter and return types a callable declares. Read off the syntax:
+ * nothing is resolved, so a type is the text of its annotation.
+ */
+function signatureOf(node: SyntaxNode): ParsedSignature {
+  const callable =
+    node.type === 'variable_declarator'
+      ? (node.childForFieldName('value') ?? node)
+      : node
+  const parameters: ParsedSignature['parameters'] = []
+  const list = callable.childForFieldName('parameters')
+  if (list) {
+    for (const parameter of list.namedChildren) {
+      if (!parameter || parameter.type === 'comment') continue
+      const name =
+        parameter.childForFieldName('pattern') ??
+        parameter.childForFieldName('name')
+      parameters.push({
+        name: (name ?? (parameter.type === 'identifier' ? parameter : null))?.text,
+        type: typeText(parameter.childForFieldName('type')),
+      })
+    }
+  } else {
+    // An arrow function of one bare parameter: `x => …`.
+    const only = callable.childForFieldName('parameter')
+    if (only) parameters.push({ name: only.text })
+  }
+  return {
+    parameters,
+    returnType: typeText(
+      callable.childForFieldName('return_type') ??
+        callable.childForFieldName('result'),
+    ),
+  }
 }
 
 function receiverName(node: SyntaxNode): string | undefined {
@@ -178,6 +230,9 @@ export async function parseDeclarations(
             .update(lines.slice(startLine - 1, endLine).join('\n'))
             .digest('hex')
             .slice(0, 32),
+          ...(construct === 'function' || construct === 'method'
+            ? { signature: signatureOf(node) }
+            : {}),
         })
         if (
           ['class', 'function', 'method', 'module', 'type'].includes(construct)

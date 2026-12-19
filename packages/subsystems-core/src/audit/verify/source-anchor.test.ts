@@ -167,6 +167,7 @@ describe('verifySubsystemComponent with no graph', () => {
     expect(r.anchor).toMatchObject({ resolution: 'exact', source: 'source' })
     expect(r.file?.symbolDeclared).toBe(true)
     expect(r.construct).toMatchObject({ inferred: 'function', match: true })
+    // No signature is claimed, so none is checked.
     expect(r.signature).toBeUndefined()
     expect(r.declaration?.freshness).toBe('unanchored')
     expect(r.declaration?.derivation).toMatchObject({ class: 'trivial', endLine: 11 })
