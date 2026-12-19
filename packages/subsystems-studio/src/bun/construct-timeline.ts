@@ -16,16 +16,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { GraphifyNode } from "../../../subsystems-core/src/graphify/types";
 import {
 	CONSTRUCT_TIMELINE_ANALYZER, CONSTRUCT_TIMELINE_MAX_COMMITS, selectTimelineExtensionCommits,
 	type ConstructTimeline, type ConstructTimelineEvent, type ConstructTimelineIdentity,
 	type ConstructTimelineMeta, type ConstructTimelineOptions, type ConstructTimelineSpan,
 	type ConstructTimelineFileSnapshot, type ConstructTimelineCommit, timelineFileCoverage, timelineFileStatus,
 } from "../shared/construct-timeline";
-import { verifyGraphConstructs } from "./graph-constructs";
+import { listSourceConstructs, type SourceConstructCache, type SourceConstructInventory } from "./source-constructs";
 import { resolveRepoRootForPurl } from "./graphify-store";
-import { graphifyFailureReason, resolveGraphifyBin, runGraphifyExtract, type RunGraphifyExtractOptions, type GraphifyExtractOutcome } from "./graphify-runner";
 import { isRepoPurl, purlRepoKey } from "./subsystem-model-store";
 
 const ROOT = join(homedir(), ".principal", "construct-timeline");
@@ -37,8 +35,8 @@ interface CommitEntry { sha: string; committedAt: string; subject: string }
 export interface ConstructTimelineDependencies {
 	storeRoot?: string;
 	resolveRepo?: (purl: string) => string | null;
-	extract?: (opts: RunGraphifyExtractOptions) => Promise<GraphifyExtractOutcome>;
-	bin?: string;
+	/** Lists a checkout's declarations. Defaults to a parse of its tracked source. */
+	scan?: (opts: { repoRoot: string; purl: string; signal?: AbortSignal; cache?: SourceConstructCache }) => Promise<SourceConstructInventory>;
 }
 
 interface ActiveTimeline {
@@ -328,9 +326,6 @@ export class ConstructTimelineService {
 	private async startExtension(key: string, options: ConstructTimelineOptions): Promise<ConstructTimelineMeta> {
 		const source = (this.dependencies.resolveRepo ?? resolveRepoRootForPurl)(key);
 		if (!source) throw new Error("No local checkout is registered for this repository.");
-		if (!this.dependencies.extract && !resolveGraphifyBin(this.dependencies.bin)) {
-			throw new Error("Install Graphify before extending the timeline.");
-		}
 		const meta = await this.loadOrCreateMeta(key);
 		if (meta.analyzerVersion !== CONSTRUCT_TIMELINE_ANALYZER) {
 			throw new Error("This timeline uses an incompatible analyzer (older events may lack source spans). It remains readable; a new timeline store is required to analyze spans from the epoch. Existing data was not changed.");
@@ -430,24 +425,25 @@ export class ConstructTimelineService {
 				baseline = saved.identities;
 			}
 			const pending = selectTimelineExtensionCommits(selected, options);
+			const cache: SourceConstructCache = new Map();
 			for (const commit of pending) {
 				signal.throwIfAborted();
 				active.processing = { sha: commit.sha, committedAt: commit.committedAt };
 				const commitStart = performance.now();
 				await git(["-C", paths.clone, "checkout", "--force", "--detach", commit.sha, "--"], signal);
 				const checkoutMs = performance.now() - commitStart;
-				await fs.rm(paths.output, { recursive: true, force: true });
-				const extraction = await (this.dependencies.extract ?? runGraphifyExtract)({
-					repoRoot: paths.clone, outDir: paths.output, codeOnly: true, bin: this.dependencies.bin, signal, isolatedOutput: true, allowEmptyCode: true,
-				});
-				signal.throwIfAborted();
-				if (!extraction.ok) {
-					throw new Error(`${graphifyFailureReason(extraction)} at commit ${commit.sha.slice(0, 12)}. No partial commit was recorded.`);
+				const scanStart = performance.now();
+				let inventory: SourceConstructInventory;
+				try {
+					inventory = await (this.dependencies.scan ?? listSourceConstructs)({ repoRoot: paths.clone, purl: meta.purl, signal, cache });
+				} catch (error) {
+					signal.throwIfAborted();
+					// The cause is not copied: it may quote source text or paths.
+					throw new Error(`Could not read the source at commit ${commit.sha.slice(0, 12)}. No partial commit was recorded.`, { cause: error });
 				}
+				signal.throwIfAborted();
+				const scanMs = performance.now() - scanStart;
 				const matchStart = performance.now();
-				const inventory = await verifyGraphConstructs({
-					repoRoot: paths.clone, purl: meta.purl, nodes: extraction.graph.nodes as GraphifyNode[], signal,
-				});
 				const next: IdentityMap = new Map();
 				for (const row of inventory.constructs) {
 					if (row.verification.status !== "verified" || !row.span) continue;
@@ -459,8 +455,8 @@ export class ConstructTimelineService {
 				const event: ConstructTimelineEvent = {
 					sha: commit.sha, committedAt: commit.committedAt, subject: commit.subject,
 					...transitions, constructs: next.size, coverage: inventory.coverage, files: timelineFileCoverage(inventory.constructs),
-					...(extraction.emptyCode ? { extraction: { status: "no-supported-code" as const, ...extraction.emptyCode } } : {}),
-					timing: { checkoutMs, extractMs: extraction.durationMs, matchMs: performance.now() - matchStart, totalMs: performance.now() - commitStart },
+					...(inventory.files.parsed === 0 ? { extraction: { status: "no-supported-code" as const, unclassifiedFiles: inventory.files.other, sensitiveFiles: 0 } } : {}),
+					timing: { checkoutMs, extractMs: scanMs, matchMs: performance.now() - matchStart, totalMs: performance.now() - commitStart },
 				};
 				await fs.appendFile(paths.events, `${JSON.stringify(event)}\n`, { mode: 0o600 });
 				baseline = next;
@@ -472,7 +468,6 @@ export class ConstructTimelineService {
 				meta.elapsedMs = previousElapsed + (performance.now() - started);
 				await this.saveMeta(meta);
 				active.processing = undefined;
-				await fs.rm(paths.output, { recursive: true, force: true });
 			}
 			meta.status = active.reason === "cancelled" ? "interrupted" : "idle";
 			meta.error = active.reason === "cancelled" ? "Cancelled. Extend the timeline to continue from the cursor." : undefined;

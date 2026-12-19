@@ -10,7 +10,7 @@
 
 import { constructFileSupport } from "./construct-support";
 
-export const CONSTRUCT_TIMELINE_ANALYZER = "construct-timeline-v2";
+export const CONSTRUCT_TIMELINE_ANALYZER = "construct-timeline-v3";
 export const CONSTRUCT_TIMELINE_DEFAULT_COMMITS = 50;
 export const CONSTRUCT_TIMELINE_MAX_COMMITS = 100_000;
 

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type RunGraphifyExtractOptions, type RunGraphifyExtractResult } from "./graphify-runner";
+import { listSourceConstructs } from "./source-constructs";
 import { ConstructTimelineService, diffTimelineIdentities, parseTimelineLog } from "./construct-timeline";
 import { summarizeConstructTimeline, timelineFileCoverage, timelineFileStatus } from "../shared/construct-timeline";
 
@@ -52,30 +52,10 @@ async function makeRepo(name: string, steps: Array<Record<string, string | null>
 	return { repo, shas, run };
 }
 
-async function extract(opts: RunGraphifyExtractOptions): Promise<RunGraphifyExtractResult> {
-	const names = (await fs.readdir(opts.repoRoot)).filter((name) => name.endsWith(".ts"));
-	const nodes = [];
-	for (const name of names) {
-		const content = await fs.readFile(join(opts.repoRoot, name), "utf8");
-		const symbol = content.match(/function (\w+)/)![1]!;
-		nodes.push({
-			id: `${name.slice(0, -3)}_${symbol}`, label: `${symbol}()`, source_file: name,
-			source_location: `L${content.slice(0, content.indexOf("export function")).split("\n").length}`, file_type: "code",
-		});
-	}
-	const graph = { nodes, links: [] };
-	const output = join(opts.outDir!, "graphify-out");
-	await fs.mkdir(output, { recursive: true });
-	const graphJsonPath = join(output, "graph.json");
-	await fs.writeFile(graphJsonPath, JSON.stringify(graph));
-	return {
-		ok: true, repoRoot: opts.repoRoot, outDir: opts.outDir!, graphifyOut: output, graphJsonPath,
-		graph, nodeCount: nodes.length, edgeCount: 0, usedTempOut: false, durationMs: 1, stdout: "", stderr: "",
-	};
-}
+const extract = listSourceConstructs;
 
 function service(name: string, repo: string) {
-	return new ConstructTimelineService({ storeRoot: join(root, name), resolveRepo: () => repo, extract });
+	return new ConstructTimelineService({ storeRoot: join(root, name), resolveRepo: () => repo, scan: extract });
 }
 
 describe("cumulative construct timeline", () => {
@@ -108,7 +88,7 @@ describe("cumulative construct timeline", () => {
 		const started = new Promise<void>((resolve) => { entered = resolve; });
 		const gate = new Promise<void>((resolve) => { release = resolve; });
 		const timeline = new ConstructTimelineService({ storeRoot: join(root, "runtime-preset-store"), resolveRepo: () => repo,
-			extract: async (options) => { entered(); await gate; return extract(options); } });
+			scan: async (options) => { entered(); await gate; return extract(options); } });
 		const deadlines = spyOn(globalThis, "setTimeout");
 		try {
 			await timeline.extend(purl, { maxMinutes: 60 });
@@ -206,7 +186,7 @@ describe("cumulative construct timeline", () => {
 		let index = 0;
 		const timeline = new ConstructTimelineService({
 			storeRoot, resolveRepo: () => repo,
-			extract: async (options) => {
+			scan: async (options) => {
 				const step = steps[index++]!;
 				step.entered();
 				await step.gate;
@@ -505,10 +485,14 @@ describe("cumulative construct timeline", () => {
 		const storeRoot = join(root, "declaration-outcomes");
 		const timeline = new ConstructTimelineService({
 			storeRoot, resolveRepo: () => repo,
-			extract: async (options) => {
+			scan: async (options) => {
 				const result = await extract(options);
-				result.graph.nodes.push({ id: "unmatched", label: "missing()", source_file: "a.ts", source_location: "L1", file_type: "code" });
-				result.nodeCount++;
+				const known = result.constructs.find((row) => row.file === "a.ts");
+				if (known) {
+					result.constructs.push({ ...known, id: "a.ts\0missing", name: "missing", symbol: "missing", construct: "unknown", span: undefined, graphStartLine: 1,
+						verification: { ...known.verification, status: "unresolved", evidence: "The graph anchor and name do not identify one supported source declaration." } });
+					result.coverage.unresolved++;
+				}
 				return result;
 			},
 		});
@@ -570,7 +554,7 @@ describe("cumulative construct timeline", () => {
 		await timeline.extend(purl, { maxCommits: 1, maxMinutes: 1 });
 		await timeline.wait(purl);
 		const restarted = (await timeline.get(purl))!;
-		expect(restarted.meta.analyzerVersion).toBe("construct-timeline-v2");
+		expect(restarted.meta.analyzerVersion).toBe("construct-timeline-v3");
 		expect(restarted.events.map((event) => event.sha)).toEqual([shas[0]!]);
 		expect(restarted.meta.cursor?.sha).toBe(shas[0]!);
 	});
@@ -583,7 +567,7 @@ describe("cumulative construct timeline", () => {
 		const gate = new Promise<void>((resolve) => { release = resolve; });
 		const timeline = new ConstructTimelineService({
 			storeRoot: join(root, "reset-active"), resolveRepo: () => repo,
-			extract: async (options) => { entered(); await gate; return extract(options); },
+			scan: async (options) => { entered(); await gate; return extract(options); },
 		});
 		const starting = timeline.extend(purl, { maxCommits: 10 });
 		await expect(timeline.reset(purl)).rejects.toThrow("busy");
@@ -634,10 +618,8 @@ describe("cumulative construct timeline", () => {
 		const { repo, shas } = await makeRepo("empty-epoch-repo", [{ "flake.nix": "{}" }, { "a.ts": f(1) }]);
 		const timeline = new ConstructTimelineService({
 			storeRoot: join(root, "empty-epoch"), resolveRepo: () => repo,
-			extract: async (options) => {
-				expect(options.allowEmptyCode).toBe(true);
-				const result = await extract(options);
-				return result.nodeCount ? result : { ...result, emptyCode: { unclassifiedFiles: 1, sensitiveFiles: 0 } };
+			scan: async (options) => {
+				return extract(options);
 			},
 		});
 		await timeline.extend(purl, { maxCommits: 1, maxMinutes: 1 });
@@ -664,9 +646,9 @@ describe("cumulative construct timeline", () => {
 		let calls = 0;
 		const timeline = new ConstructTimelineService({
 			storeRoot: join(root, "cli-failure"), resolveRepo: () => repo,
-			extract: async (options) => ++calls === 1 ? extract(options) : {
-				ok: false, error: "graphify extract exited 1", exitCode: 1,
-				stderr: "ModuleNotFoundError: No module named 'tree_sitter_zig'", durationMs: 1,
+			scan: async (options) => {
+				if (++calls === 1) return extract(options);
+				throw new Error("parser failed on secret source text");
 			},
 		});
 		await timeline.extend(purl, { maxMinutes: 1 });
@@ -675,7 +657,8 @@ describe("cumulative construct timeline", () => {
 		expect(stored.meta.status).toBe("failed");
 		expect(stored.meta.cursor?.sha).toBe(shas[0]);
 		expect(stored.events).toHaveLength(1);
-		expect(stored.meta.error).toContain("tree_sitter_zig");
+		expect(stored.meta.error).toContain("Could not read the source");
+		expect(stored.meta.error).not.toContain("secret");
 		expect(stored.meta.error).toContain(shas[1]!.slice(0, 12));
 		expect(stored.meta.error).toContain("No partial commit was recorded");
 	});

@@ -54,9 +54,9 @@ changes and relocations and remove exits to reconstruct verified spans at any
 analyzed commit. Unchanged spans carry forward; their evidence SHA remains a
 revision where the span was verified.
 
-The analyzer is now `construct-timeline-v2`. Legacy v1 timelines remain readable
-but cannot be extended with v2 events, because their historical spans are
-missing. They are not silently upgraded or deleted. A new timeline store is
+The analyzer is now `construct-timeline-v3`, which lists declarations from source.
+Timelines from v1 (no spans) and v2 (candidates from Graphify) remain readable
+but cannot be extended, because their counted set differs. They are not silently upgraded or deleted. A new timeline store is
 required to analyze spans from the epoch; use the confirmed Reset timeline action
 to discard the old analysis before starting again. There is no automatic migration.
 Missing, invalid or cursor-mismatched v2 baselines fail instead of comparing
@@ -71,11 +71,13 @@ read nor deleted. There is no automatic migration into the timeline.
 2. Read HEAD's first-parent log.
 3. With no cursor, start at the oldest commit. With a cursor, take the oldest
    commits newer than that cursor.
-4. For each commit: check out detached in the clone, run Graphify `--code-only`,
-   source-verify candidate declarations and spans, then compare the verified
-   identity set and content hashes against the previous baseline.
+4. For each commit: check out detached in the clone, parse its tracked source
+   files (a file whose blob is unchanged since the previous commit is not parsed
+   again), then compare the verified identity set and content hashes against the
+   previous baseline. No graph is built and Graphify is not needed. Functions,
+   classes, types, methods and modules are counted, at most one level inside
+   another declaration; local variables and fields are not.
 5. Append the event, save the new baseline, and update the cursor/metadata.
-   Remove the temporary graph output after processing.
 
 With no options, a call defaults to 50 commits with **no time limit**. Commit-count
 and history-period runs do not install a runtime deadline. Explicit runtime
@@ -85,22 +87,18 @@ implicit 50-commit cap. Later calls continue the remaining work.
 cursor has reached HEAD. Cancellation/time limits leave an `interrupted`
 checkpoint; extraction errors produce `failed`.
 
-The timeline explicitly accepts Graphify's known empty-corpus exit only when
-the code-only scan reports **zero code files**, exit status is 1, and stderr
-contains only the expected empty-graph diagnostic. A missing scan summary,
-supported code with no nodes, additional errors, or other exit statuses still
-fail. Other graph consumers do not opt into this behavior.
+A commit with no tracked file that has a bundled parser is recorded, not failed.
 
 Such a snapshot records zero verified constructs and an `extraction` marker:
-`{ status: "no-supported-code", unclassifiedFiles, sensitiveFiles }`. These are
+`{ status: "no-supported-code", unclassifiedFiles, sensitiveFiles }`
+(`unclassifiedFiles` is the number of tracked files; `sensitiveFiles` is always 0 now). These are
 file counts, separate from declaration-level verification coverage. Zero
 verified constructs does not prove zero source declarations; unsupported files,
 sensitive-file exclusions and uninitialized submodules remain outside coverage.
 Later commits can introduce verified declarations normally.
 
-Failures report the failing commit, exit status and a controlled CLI diagnostic
-(for example an empty graph or missing Python module). Arbitrary CLI output is
-not copied into persisted errors because it may contain source text or secrets.
+Failures report the failing commit. The underlying error is not copied into
+persisted errors because it may contain source text or secrets.
 The failed commit is not appended, and the previous cursor remains resumable.
 
 If the cursor is no longer in HEAD's first-parent log, extension fails rather
