@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SubsystemComponent } from '../../types/subsystem-model'
-import type { GraphifyAuditProvider } from '../graphify-provider'
+import type { AuditCheckoutProvider } from '../checkout-provider'
 import { verifySubsystemComponent, type VerifyComponentDeps } from './component'
 import { resolveSourceAnchor } from './source-anchor'
 import { findSymbolFiles } from './source-relocate'
@@ -181,15 +181,13 @@ describe('findSymbolFiles', () => {
   })
 })
 
-describe('verifySubsystemComponent with no graph', () => {
-  const noGraph = (): GraphifyAuditProvider => ({
-    ensureCurrent: async () => ({ ensured: [], failed: [] }),
+describe('verifySubsystemComponent', () => {
+  const checkouts = (): AuditCheckoutProvider => ({
     readiness: async () => ({
-      status: 'not_ready',
-      purls: [{ purl: PURL, status: 'missing', repoRoot: root }],
+      status: 'possible',
+      purls: [{ purl: PURL, status: 'ready', repoRoot: root }],
     }),
     resolveRepoRoot: () => root,
-    loadGraph: async () => null,
   })
   const verify = (over: Partial<SubsystemComponent>) => {
     const c = {
@@ -205,7 +203,7 @@ describe('verifySubsystemComponent with no graph', () => {
       findAcceptedConstructAugmentation: async () => null,
       findAcceptedSignatureAugmentation: async () => null,
     }
-    return verifySubsystemComponent('m', 'c', { dryRun: true, graphifyProvider: noGraph() }, deps)
+    return verifySubsystemComponent('m', 'c', { dryRun: true, checkouts: checkouts() }, deps)
   }
   const declaration = (types: string[], returnType?: string) => ({
     kind: 'function',

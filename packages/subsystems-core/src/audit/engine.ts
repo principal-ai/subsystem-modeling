@@ -4,7 +4,7 @@
  * The engine owns the audit pass: per-component verification, boundary and
  * trail checks, report assembly, fingerprinting, persistence, and provenance
  * stamping. Hosts (Studio, the CLI, a future MCP daemon) supply the concrete
- * adapters for the model store, Graphify, source access, C4 evidence,
+ * adapters for the model store, checkouts, source access, C4 evidence,
  * augmentations, and persistence.
  */
 
@@ -31,9 +31,9 @@ import {
   verificationUnavailableFinding,
 } from './fixes'
 import type {
-  GraphifyAuditProvider,
-  GraphifyAuditReadiness,
-} from './graphify-provider'
+  AuditCheckoutProvider,
+  AuditCheckoutReadiness,
+} from './checkout-provider'
 import { hashContentRange } from './hash'
 import { isRepoPurl, purlRepoKey } from './paths'
 import { classifyAuditReport } from './report-logic'
@@ -67,9 +67,9 @@ export interface AuditCallSiteClaim {
   contentHash: string
 }
 
-export interface AuditGraphifySlot {
+/** A checkout's identity for staleness: its commit plus local changes. */
+export interface AuditCheckoutSlot {
   slotKey: string
-  builtAt?: string
 }
 
 /**
@@ -77,7 +77,7 @@ export interface AuditGraphifySlot {
  * the audit policy.
  */
 export interface AuditEngineDeps {
-  graphifyProvider: GraphifyAuditProvider
+  checkouts: AuditCheckoutProvider
 
   /** Load the stored model, or null when the id is unknown. */
   loadModel(graphId: string): Promise<AuditModel | null>
@@ -85,11 +85,11 @@ export interface AuditEngineDeps {
   /** Mechanical file-presence check for the whole model. */
   verifyModelFiles(model: AuditModel): Promise<AuditModelFileCheck>
 
-  /** Verify one component. The host owns filesystem/Graphify/tree-sitter. */
+  /** Verify one component. The host owns the filesystem and the parser. */
   verifyComponent(
     graphId: string,
     componentAlias: string,
-    options: { graphifyProvider: GraphifyAuditProvider; treeCache: unknown },
+    options: { checkouts: AuditCheckoutProvider; treeCache: unknown },
   ): Promise<AuditComponentVerification>
 
   /** One parse cache per audit pass, opaque to the engine. */
@@ -134,11 +134,11 @@ export interface AuditEngineDeps {
     symbol: string
   }): Promise<{ startLine: number; endLine: number } | null>
 
-  /** Current HEAD(+dirty) graphify slot identity for fingerprinting. */
-  resolveGraphifySlot(
+  /** The checkout's commit and local changes, for fingerprinting. */
+  resolveCheckoutSlot(
     purl: string,
     options: { repoRoot?: string },
-  ): Promise<AuditGraphifySlot | null>
+  ): Promise<AuditCheckoutSlot | null>
 
   /** Persist the report (and its fingerprint). */
   persistReport(
@@ -176,13 +176,15 @@ export type AuditEngineResult =
   | { ok: false; error: string }
 
 /**
- * Stable fingerprint of model claims + current checkout graphify slot.
- * Changes when the model is edited, HEAD/dirty moves, or the exact slot rebuilds.
+ * Stable fingerprint of model claims + each checkout's commit and local
+ * changes. Changes when the model is edited or HEAD/dirty moves. The
+ * `graphify=` key and the trailing colon are kept so fingerprints saved by
+ * earlier versions of the same checkout state still compare.
  */
 export async function buildAuditFingerprint(
   model: AuditModel,
-  graphify: GraphifyAuditReadiness | undefined,
-  resolveSlot: AuditEngineDeps['resolveGraphifySlot'],
+  checkouts: AuditCheckoutReadiness | undefined,
+  resolveSlot: AuditEngineDeps['resolveCheckoutSlot'],
 ): Promise<string> {
   const claims = [...model.components]
     .map((c) =>
@@ -199,11 +201,10 @@ export async function buildAuditFingerprint(
 
   const graphifyParts = (
     await Promise.all(
-      (graphify?.purls ?? []).map(async (p) => {
+      (checkouts?.purls ?? []).map(async (p) => {
         const current = await resolveSlot(p.purl, { repoRoot: p.repoRoot })
         if (!current) return `${p.purl}:${p.status}:`
-        const builtAt = current.builtAt ?? ''
-        return `${p.purl}:${p.status}:${current.slotKey}:${builtAt}`
+        return `${p.purl}:${p.status}:${current.slotKey}:`
       }),
     )
   )
@@ -227,7 +228,7 @@ export async function runSubsystemModelAudit(
   try {
     const model = await deps.loadModel(graphId)
     if (!model) return { ok: false, error: `unknown graph: ${graphId}` }
-    const graphifyProvider = deps.graphifyProvider
+    const checkouts = deps.checkouts
 
     // No graph is built for an audit: components are verified from the
     // checkout, and a graph is read only where one already exists and the
@@ -252,8 +253,7 @@ export async function runSubsystemModelAudit(
     const treeCache = deps.createSpanTreeCache()
 
     // missing_file findings are attached in the per-component loop so we can
-    // include a deterministic Graphify file-relocate fix when available.
-    // Symbol presence is graphify-only (exact anchor).
+    // include a deterministic file-relocate fix when available.
 
     let unresolved = 0
     let staleDeclarations = 0
@@ -267,8 +267,8 @@ export async function runSubsystemModelAudit(
     let constructsMatched = 0
     let signaturesMatched = 0
     let anchorsExact = 0
-    // Exact anchors Graphify itself resolved; a source anchor is not one.
-    let graphifyConfirmed = 0
+    // A field of saved reports: anchors a Graphify graph confirmed. Always 0.
+    const graphifyConfirmed = 0
     let externalsSkipped = 0
     let proposedSkipped = 0
     let missingSymbols = 0
@@ -404,7 +404,7 @@ export async function runSubsystemModelAudit(
       let r: AuditComponentVerification
       try {
         r = await deps.verifyComponent(graphId, c.alias, {
-          graphifyProvider,
+          checkouts,
           treeCache,
         })
       } catch (err) {
@@ -425,12 +425,10 @@ export async function runSubsystemModelAudit(
         continue
       }
       let issue = seenComponentIssue.has(c.alias)
-      // With no Graphify graph the verifier anchors from a parse of the file.
-      const fromSource = r.anchor?.source === 'source'
-      const anchored =
-        !!r.anchor?.resolution && (r.cache?.status === 'ready' || fromSource)
-      const anchoredBy = fromSource ? 'source' : 'Graphify'
-      const foundBy = fromSource ? 'the checkout declares' : 'Graphify has'
+      // Every anchor comes from a parse of the component's own file.
+      const anchored = !!r.anchor?.resolution
+      const anchoredBy = 'source'
+      const foundBy = 'the checkout declares'
 
       if (!r.file?.repoRoot) {
         const purl = (c.purl || '').trim()
@@ -646,7 +644,7 @@ export async function runSubsystemModelAudit(
           componentAlias: c.alias,
           componentName: c.name,
           message: fix
-            ? `${r.error ?? 'Signature mismatch'} — model has no named types; ${fromSource ? 'the source' : 'graphify'} does (deterministic fill available)`
+            ? `${r.error ?? 'Signature mismatch'} — model has no named types; the source does (deterministic fill available)`
             : (r.error ?? 'Signature mismatch'),
           fix,
         })
@@ -663,24 +661,21 @@ export async function runSubsystemModelAudit(
         // so a missing graph is not a finding here.
         if (!hasClaimedSymbol) {
           check.graphify = 'skipped'
-          check.note = 'graphify anchor skipped - no symbol claimed'
+          check.note = 'no symbol claimed'
         } else if (check.fileExists === false) {
           check.graphify = 'unavailable'
           check.note = r.fileSuggest
             ? `claimed file missing — ${foundBy} the symbol at ${r.fileSuggest.file}`
             : r.fileCandidates && r.fileCandidates.length > 1
               ? `claimed file missing — ${foundBy} the symbol at ${r.fileCandidates.map((x) => x.file).join(', ')}`
-              : fromSource
-                ? 'source file missing — the checkout declares the symbol nowhere else'
-                : 'graphify anchor skipped - source file missing'
+              : 'source file missing — the checkout declares the symbol nowhere else'
         } else if (resolution === 'exact') {
           anchorsExact++
-          // `graphify` reports Graphify's own confirmation: it was not asked
-          // when the anchor came from source.
-          check.graphify = fromSource ? 'skipped' : 'confirmed'
-          if (!fromSource) graphifyConfirmed++
+          // `graphify` is a field of saved reports. No graph is consulted, so
+          // it is always `skipped` or `unavailable` now.
+          check.graphify = 'skipped'
         } else {
-          check.graphify = fromSource ? 'skipped' : 'weak'
+          check.graphify = 'skipped'
           const base = { componentAlias: c.alias, componentName: c.name }
           if (resolution === 'ambiguous') {
             issue = true
@@ -688,9 +683,7 @@ export async function runSubsystemModelAudit(
               ...base,
               kind: 'symbol_ambiguous',
               severity: 'error',
-              message: fromSource
-                ? `${c.file} declares ${c.symbol} more than once (${r.anchor?.candidates?.length ?? 0} declarations)`
-                : `Multiple Graphify nodes match ${c.symbol} (${r.anchor?.candidates?.length ?? 0} candidates)`,
+              message: `${c.file} declares ${c.symbol} more than once (${r.anchor?.candidates?.length ?? 0} declarations)`,
             })
             seenComponentIssue.add(c.alias)
           } else {
@@ -700,29 +693,33 @@ export async function runSubsystemModelAudit(
               ...base,
               kind: 'symbol_unmatched',
               severity: 'error',
-              message: fromSource
-                ? `${c.file} does not declare ${c.symbol}`
-                : `No Graphify node matches symbol ${c.symbol} in ${c.file}`,
+              message: `${c.file} does not declare ${c.symbol}`,
             })
             seenComponentIssue.add(c.alias)
           }
           weakAnchors++
         }
-      } else if (r.cache && r.cache.status !== 'ready') {
+      } else if (r.unverifiable === 'no_parser') {
         check.anchor = 'n/a'
         check.graphify = 'unavailable'
-        check.note = `Graphify cache ${r.cache.status}`
-        const purl = r.cache.purl
+        check.note = 'no bundled parser for this file type'
+        // One finding a repository, not one a file. The kind keeps its older
+        // name because saved reports and their consumers key on it.
+        const purl = purlRepoKey(c.purl) ?? ''
         if (purl && !cacheUnavailablePurls.has(purl)) {
           cacheUnavailablePurls.add(purl)
           findings.push({
             kind: 'graphify_unavailable',
             severity: 'info',
             purl,
-            message: `Graphify cache ${r.cache.status} for ${purl} — build it to verify constructs and anchors`,
+            message: `Some components of ${purl} are in files with no bundled parser (first: ${c.file}), so their symbols and constructs cannot be verified from source`,
           })
           unresolved++
         }
+      } else if (r.unverifiable === 'no_symbol') {
+        check.anchor = 'n/a'
+        check.graphify = 'skipped'
+        check.note = 'no symbol claimed'
       } else {
         check.graphify = 'unavailable'
       }
@@ -825,7 +822,7 @@ export async function runSubsystemModelAudit(
         const stepPurl = step.purl?.trim()
         if (!stepPurl || !isRepoPurl(stepPurl)) continue
 
-        const repoRoot = graphifyProvider.resolveRepoRoot(stepPurl)
+        const repoRoot = checkouts.resolveRepoRoot(stepPurl)
         if (!repoRoot) continue
 
         // Prefer the step's own span; fall back to the accepted call-site
@@ -957,7 +954,7 @@ export async function runSubsystemModelAudit(
           if (step.target) {
             const target = step.target
             const targetRoot = target.purl?.trim()
-              ? graphifyProvider.resolveRepoRoot(target.purl)
+              ? checkouts.resolveRepoRoot(target.purl)
               : null
             if (targetRoot) {
               try {
@@ -1066,11 +1063,11 @@ export async function runSubsystemModelAudit(
       findings,
     }
 
-    const graphify = await graphifyProvider.readiness(model)
+    const readiness = await checkouts.readiness(model)
     const fingerprint = await buildAuditFingerprint(
       model,
-      graphify,
-      deps.resolveGraphifySlot,
+      readiness,
+      deps.resolveCheckoutSlot,
     )
     try {
       await deps.persistReport(graphId, report, fingerprint)

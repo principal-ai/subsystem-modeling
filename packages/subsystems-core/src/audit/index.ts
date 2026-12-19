@@ -12,7 +12,7 @@ export {
   type AuditCallSiteClaim,
   type AuditEngineDeps,
   type AuditEngineResult,
-  type AuditGraphifySlot,
+  type AuditCheckoutSlot,
   type AuditModel,
   type AuditModelFileCheck,
 } from './engine'
@@ -25,10 +25,9 @@ export {
 export * from './verify'
 export {
   cacheSlotKey,
-  createLocalGraphifyAuditProvider,
-  LocalGraphifyCache,
-  localGraphifyStoreRoot,
+  createLocalAuditCheckoutProvider,
+  LocalCheckouts,
   sanitizePurlDirName,
-  type CurrentLocalGraphifySlot,
-  type LocalGraphifyConfig,
-} from './local-graphify'
+  type CurrentLocalCheckout,
+  type LocalCheckoutConfig,
+} from './local-checkout'

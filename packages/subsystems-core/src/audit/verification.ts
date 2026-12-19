@@ -97,11 +97,20 @@ export interface AuditComponentVerification {
   file?: AuditFileCheck
   fileSuggest?: AuditFileSuggestion
   fileCandidates?: AuditFileSuggestion[]
+  /**
+   * Set to `unavailable` when the component cannot be verified from source.
+   * The field and its other values date from the Graphify graph cache.
+   */
   cache?: {
     status: 'ready' | 'missing' | 'unavailable'
     purl: string
     repoRoot?: string
   }
+  /**
+   * Why there is no anchor: the component claims no symbol, its file is not
+   * in the checkout, or no bundled parser reads that file type.
+   */
+  unverifiable?: 'no_symbol' | 'no_file' | 'no_parser'
   anchor?: AuditAnchorCheck
   construct?: AuditConstructCheck
   signature?: AuditSignatureCheck

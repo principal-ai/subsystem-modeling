@@ -3,30 +3,17 @@
  *
  * A component is verified from the checkout: its file is parsed with
  * tree-sitter and the claim is compared with the declaration found there. A
- * Graphify graph is read only for a file no grammar can parse, and only when
- * one is already there. The model store, accepted augmentations, and span
- * promotion are injected by the host, so Studio and the CLI run one policy.
+ * file no bundled grammar can parse is reported as unverifiable. The model
+ * store, accepted augmentations, and span promotion are injected by the host,
+ * so Studio and the CLI run one policy.
  */
 
-import { existsSync, promises as fs } from 'node:fs'
+import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
-import {
-  findUniqueDefinitionBySymbol,
-  resolveComponentAnchor,
-  type ComponentAnchorResult,
-} from '../../graphify/anchor'
-import { normalizeSourcePath } from '../../graphify/ids'
-import {
-  inferConstructFromGraphify,
-  resolveConstructMatch,
-} from '../../graphify/construct'
-import {
-  compareSignatures,
-  extractGraphifySignature,
-} from '../../graphify/signature'
-import type { GraphifyEdge, GraphifyNode } from '../../graphify/types'
+import type { ComponentAnchorResult } from '../../graphify/anchor'
+import { resolveConstructMatch } from '../../graphify/construct'
 import type { SubsystemComponent } from '../../types/subsystem-model'
-import type { GraphifyAuditProvider } from '../graphify-provider'
+import type { AuditCheckoutProvider } from '../checkout-provider'
 import { storeTypeUndeclared } from '../fixes'
 import {
   buildSourceSpan,
@@ -94,7 +81,7 @@ export interface VerifyComponentDeps {
 
 export interface VerifyComponentOptions {
   dryRun?: boolean
-  graphifyProvider: GraphifyAuditProvider
+  checkouts: AuditCheckoutProvider
   treeCache?: SpanTreeCache
 }
 
@@ -513,7 +500,6 @@ export async function verifySubsystemComponent(
   opts: VerifyComponentOptions,
   deps: VerifyComponentDeps,
 ): Promise<AuditComponentVerification> {
-  const graphifyProvider = opts.graphifyProvider
   const graph = await deps.loadModel(graphId)
   if (!graph) {
     return { ok: false, error: `unknown graph: ${graphId}` }
@@ -524,7 +510,7 @@ export async function verifySubsystemComponent(
   }
 
   const purlKey = purlRepoKey(component.purl)
-  const repoRoot = purlKey ? graphifyProvider.resolveRepoRoot(purlKey) : null
+  const repoRoot = purlKey ? opts.checkouts.resolveRepoRoot(purlKey) : null
 
   const fileResult: NonNullable<AuditComponentVerification['file']> = {
     exists: false,
@@ -538,7 +524,6 @@ export async function verifySubsystemComponent(
       await fs.access(abs)
       fileResult.exists = true
       fileContent = await fs.readFile(abs, 'utf8')
-      // Symbol presence is graphify's job (exact anchor). No text-regex check.
     } catch {
       fileResult.exists = false
     }
@@ -553,8 +538,6 @@ export async function verifySubsystemComponent(
     }
   }
 
-  // The source answers first. A graph is consulted only for what a parse of
-  // the checkout cannot reach: a file with no grammar.
   const sourced = await verifyFromSource(
     graphId,
     graph.components,
@@ -567,307 +550,15 @@ export async function verifySubsystemComponent(
   )
   if (sourced.anchor) return sourced
 
-  const readiness = await graphifyProvider.readiness({
-    components: [{ purl: purlKey }],
-  })
-  const purlStatus = readiness.purls[0]?.status ?? 'unavailable'
-  const cacheStatus =
-    purlStatus === 'ready'
-      ? 'ready'
-      : purlStatus === 'missing' || purlStatus === 'building'
-        ? 'missing'
-        : 'unavailable'
-
-  const cache: NonNullable<AuditComponentVerification['cache']> = {
-    status: cacheStatus,
-    purl: purlKey,
-    repoRoot: readiness.purls[0]?.repoRoot ?? repoRoot ?? undefined,
+  // Nothing to anchor: say why, so the audit reports the right thing.
+  const symbol = typeof component.symbol === 'string' ? component.symbol.trim() : ''
+  if (!component.file || !symbol) return { ...sourced, unverifiable: 'no_symbol' }
+  if (fileContent === null) return { ...sourced, unverifiable: 'no_file' }
+  return {
+    ...sourced,
+    unverifiable: 'no_parser',
+    cache: { status: 'unavailable', purl: purlKey, repoRoot: repoRoot ?? undefined },
   }
-
-  if (cacheStatus !== 'ready') {
-    return { ok: true, componentAlias, file: fileResult, cache }
-  }
-
-  const bundle = await graphifyProvider.loadGraph(purlKey, {
-    repoRoot: cache.repoRoot,
-  })
-  if (!bundle) {
-    return {
-      ok: true,
-      componentAlias,
-      file: fileResult,
-      cache: { ...cache, status: 'missing' },
-    }
-  }
-
-  const nodes = bundle.nodes as GraphifyNode[]
-  const edges = bundle.edges as GraphifyEdge[]
-  const anchor = resolveComponentAnchor(nodes, {
-    file: component.file,
-    symbol: component.symbol,
-    purl: purlKey,
-  })
-
-  // Symbol presence comes from graphify anchor, not a text regex.
-  const claimedSymbol =
-    typeof component.symbol === 'string' && component.symbol.trim().length > 0
-  if (claimedSymbol) {
-    fileResult.symbolDeclared = anchor.resolution === 'exact'
-  }
-
-  let fileSuggest: AuditComponentVerification['fileSuggest']
-  let fileCandidates: AuditComponentVerification['fileCandidates']
-  if (
-    fileResult.exists === false &&
-    claimedSymbol &&
-    repoRoot &&
-    typeof component.symbol === 'string'
-  ) {
-    const hit = findUniqueDefinitionBySymbol(nodes, component.symbol)
-    if (hit.status === 'unique') {
-      const suggested = normalizeSourcePath(
-        String(hit.node.source_file ?? ''),
-      )
-      const claimed = component.file
-        ? normalizeSourcePath(component.file)
-        : ''
-      if (
-        suggested &&
-        suggested !== claimed &&
-        existsSync(join(repoRoot, suggested))
-      ) {
-        fileSuggest = {
-          file: suggested,
-          nodeId: String(hit.node.id),
-          label: String(hit.node.label ?? ''),
-        }
-      }
-    } else if (hit.status === 'ambiguous') {
-      const seen = new Set<string>()
-      const list: NonNullable<AuditComponentVerification['fileCandidates']> = []
-      for (const node of hit.candidates) {
-        const file = normalizeSourcePath(String(node.source_file ?? ''))
-        if (!file || seen.has(file)) continue
-        if (!existsSync(join(repoRoot, file))) continue
-        seen.add(file)
-        list.push({
-          file,
-          nodeId: String(node.id),
-          label: String(node.label ?? ''),
-        })
-      }
-      if (list.length > 1) fileCandidates = list
-      else if (list.length === 1) {
-        // Only one candidate still on disk — treat as unique suggest.
-        fileSuggest = list[0]
-      }
-    }
-  }
-
-  const base: AuditComponentVerification = {
-    ok: true,
-    componentAlias,
-    file: fileResult,
-    cache,
-    anchor: mapAnchor(anchor),
-    fileSuggest,
-    fileCandidates,
-  }
-
-  // Kind check only after exact anchor; external claims skip.
-  if (anchor.resolution !== 'exact' || !anchor.node) {
-    return finalizeResult(
-      graphId,
-      graph.components,
-      component,
-      anchor,
-      fileContent,
-      base,
-      opts,
-      deps,
-    )
-  }
-  if (component.construct === 'external') {
-    return finalizeResult(
-      graphId,
-      graph.components,
-      component,
-      anchor,
-      fileContent,
-      base,
-      opts,
-      deps,
-    )
-  }
-
-  const inferred = inferConstructFromGraphify(anchor.node, edges)
-  const claimed = String(component.construct ?? '')
-
-  // Accepted, agent-confirmed construct for this file+symbol, if any. Graphify's
-  // inferred construct is a structural hint, not ground truth — an augmentation
-  // can confirm the claim when Graphify is silent (`unknown`) *or* disagrees
-  // (its vocabulary has no `store`/`custom_entity`, and a call-style accessor
-  // label biases it to `function`).
-  const aug =
-    claimed && component.file && component.symbol
-      ? await deps.findAcceptedConstructAugmentation({
-          purl: purlKey,
-          file: component.file,
-          symbol: component.symbol,
-        })
-      : null
-  const augConstruct = aug?.claims.construct?.trim()
-
-  const outcome = resolveConstructMatch(
-    claimed,
-    inferred.construct,
-    augConstruct,
-  )
-  const augmentedEvidence = outcome.augmentedBy
-    ? [
-        `augmented construct ${outcome.augmentedBy} (agent-confirmed, graphify inferred ${inferred.construct})`,
-        ...(aug?.evidence ?? []),
-      ]
-    : []
-  const construct: NonNullable<AuditComponentVerification['construct']> = {
-    claimed,
-    inferred: inferred.construct,
-    match: outcome.match,
-    evidence: [...inferred.evidence, ...augmentedEvidence],
-    ...(outcome.augmentedBy ? { augmented: outcome.augmentedBy } : {}),
-  }
-
-  if (outcome.match === null) {
-    return finalizeResult(
-      graphId,
-      graph.components,
-      component,
-      anchor,
-      fileContent,
-      {
-        ...base,
-        ok: true,
-        code: 'construct_unconfirmed',
-        construct,
-      },
-      opts,
-      deps,
-    )
-  }
-  if (outcome.match === false) {
-    return finalizeResult(
-      graphId,
-      graph.components,
-      component,
-      anchor,
-      fileContent,
-      {
-        ...base,
-        ok: false,
-        code: 'construct_mismatch',
-        error: `construct mismatch: claimed ${claimed}, inferred ${inferred.construct}`,
-        construct,
-      },
-      opts,
-      deps,
-    )
-  }
-
-  const withKind: AuditComponentVerification = { ...base, construct }
-
-  // Store completeness — an in-memory store declares the type it holds, the
-  // way every other declaration declares its signature. A gap, never a hard
-  // failure: the agent reads the declaration and authors `declaration.valueType`.
-  const withStoreType: AuditComponentVerification = {
-    ...withKind,
-    ...(storeTypeUndeclared(component) ? { storeTypeUndeclared: true } : {}),
-  }
-
-  // Signature / params — function & method only, after kind ok.
-  if (claimed !== 'function' && claimed !== 'method') {
-    return finalizeResult(
-      graphId,
-      graph.components,
-      component,
-      anchor,
-      fileContent,
-      withStoreType,
-      opts,
-      deps,
-    )
-  }
-
-  const nodesById = new Map(nodes.map((n) => [String(n.id), n]))
-  const inferredSig = extractGraphifySignature(
-    String(anchor.node.id),
-    edges,
-    nodesById,
-  )
-  const claimedForCompare = claimedSignature(component)
-
-  const sig = compareSignatures(claimedForCompare, inferredSig)
-  let signature: NonNullable<AuditComponentVerification['signature']> = {
-    match: sig.match,
-    skipped: sig.skipped,
-    reason: sig.reason,
-    skipCode: sig.skipCode,
-    claimed: sig.claimed,
-    inferred: sig.inferred,
-  }
-
-  // Graphify has no usable signature edges. An accepted, agent-extracted
-  // augmentation IS the confirmation — there is nothing deterministic to
-  // compare against: Graphify is silent, and comparing to the model's own
-  // declaration would be circular. Trust it, and label it as agent-confirmed
-  // so it is never mistaken for a Graphify-verified match.
-  if (sig.skipped && component.file && component.symbol) {
-    const aug = await deps.findAcceptedSignatureAugmentation({
-      purl: purlKey,
-      file: component.file,
-      symbol: component.symbol,
-    })
-    const augSig = aug?.claims.signature
-    if (augSig) {
-      signature = {
-        match: true,
-        skipped: false,
-        reason: 'augmented signature (agent-extracted, human-confirmed)',
-        claimed: sig.claimed,
-        inferred: sig.inferred,
-        augmented: augSig,
-      }
-    }
-  }
-
-  if (!signature.match && !signature.skipped) {
-    return finalizeResult(
-      graphId,
-      graph.components,
-      component,
-      anchor,
-      fileContent,
-      {
-        ...withKind,
-        ok: false,
-        code: 'signature_mismatch',
-        error: `signature mismatch: ${sig.reason ?? 'types differ'} (claimed params [${sig.claimed.parameterTypes.join(', ')}] vs [${sig.inferred.parameterTypes.join(', ')}]; return [${sig.claimed.returnTypes.join(', ')}] vs [${sig.inferred.returnTypes.join(', ')}])`,
-        signature,
-      },
-      opts,
-      deps,
-    )
-  }
-
-  return finalizeResult(
-    graphId,
-    graph.components,
-    component,
-    anchor,
-    fileContent,
-    { ...withStoreType, signature },
-    opts,
-    deps,
-  )
 }
 
 /** Verdict category for a single component verification result. */
@@ -876,8 +567,8 @@ export function verifyVerdict(r: AuditComponentVerification): {
   detail?: string
 } {
   if (!r.ok) {
-    if (r.cache && r.cache.status !== 'ready' && r.anchor?.source !== 'source') {
-      return { category: `cache_${r.cache.status}`, detail: r.cache.purl }
+    if (r.unverifiable === 'no_parser') {
+      return { category: 'cache_unavailable', detail: r.cache?.purl }
     }
     switch (r.code) {
       case 'construct_mismatch':
@@ -903,14 +594,14 @@ export function verifyVerdict(r: AuditComponentVerification): {
   if (r.construct?.augmented) {
     return {
       category: 'construct_augmented',
-      detail: `claimed ${r.construct.claimed}, graphify inferred ${r.construct.inferred}, agent-confirmed`,
+      detail: `claimed ${r.construct.claimed}, source parsed as ${r.construct.inferred}, agent-confirmed`,
     }
   }
   if (r.storeTypeUndeclared) {
     return { category: 'store_type_undeclared' }
   }
-  if (r.cache && r.cache.status !== 'ready' && r.anchor?.source !== 'source') {
-    return { category: `cache_${r.cache.status}`, detail: r.cache.purl }
+  if (r.unverifiable === 'no_parser' || (r.cache && r.cache.status !== 'ready' && !r.anchor)) {
+    return { category: 'cache_unavailable', detail: r.cache?.purl }
   }
   if (!r.anchor || r.anchor.resolution !== 'exact') {
     return {

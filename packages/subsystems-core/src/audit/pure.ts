@@ -7,15 +7,12 @@
  * bundle. Node consumers use `./audit` for the full surface.
  */
 
-export {
-  cacheGraphifyAuditProvider,
-  type GraphifyAuditModel,
-  type GraphifyAuditEnsureResult,
-  type GraphifyAuditPurlReadiness,
-  type GraphifyAuditReadiness,
-  type GraphifyAuditSnapshot,
-  type GraphifyAuditProvider,
-} from './graphify-provider'
+export type {
+  AuditCheckoutModel,
+  AuditCheckoutPurlReadiness,
+  AuditCheckoutReadiness,
+  AuditCheckoutProvider,
+} from './checkout-provider'
 export type {
   AuditSpanFreshness,
   SubsystemModelAuditFindingKind,

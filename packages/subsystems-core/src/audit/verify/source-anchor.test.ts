@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SubsystemComponent } from '../../types/subsystem-model'
-import type { GraphifyAuditProvider } from '../graphify-provider'
+import type { AuditCheckoutProvider } from '../checkout-provider'
 import { hashContentRange } from '../hash'
 import {
   verifySubsystemComponent,
@@ -121,19 +121,13 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-/** A provider that knows the checkout and has no graph for it. */
-const noGraph = (): GraphifyAuditProvider => ({
-  ensureCurrent: async () => {
-    throw new Error('no graph is built for an audit')
-  },
+/** A provider that knows only where the repository is checked out. */
+const checkouts = (): AuditCheckoutProvider => ({
   readiness: async () => ({
-    status: 'not_ready',
-    purls: [{ purl: PURL, status: 'missing', repoRoot: root }],
+    status: 'possible',
+    purls: [{ purl: PURL, status: 'ready', repoRoot: root }],
   }),
   resolveRepoRoot: () => root,
-  loadGraph: async () => {
-    throw new Error('no graph is read when none is ready')
-  },
 })
 
 const component = (over: Partial<SubsystemComponent>): SubsystemComponent =>
@@ -156,12 +150,12 @@ const verify = (c: SubsystemComponent) => {
   return verifySubsystemComponent(
     'm',
     c.alias,
-    { dryRun: true, graphifyProvider: noGraph() },
+    { dryRun: true, checkouts: checkouts() },
     deps,
   )
 }
 
-describe('verifySubsystemComponent with no graph', () => {
+describe('verifySubsystemComponent from source', () => {
   test('a true claim is anchored, classified and offered a span', async () => {
     const r = await verify(component({ symbol: 'load', construct: 'function' }))
     expect(r.ok).toBe(true)
@@ -228,7 +222,8 @@ describe('verifySubsystemComponent with no graph', () => {
     const r = await verify(component({ symbol: 'load', file: 'src/moved.ts' }))
     expect(r.file?.exists).toBe(false)
     expect(r.anchor).toBeUndefined()
-    expect(verifyVerdict(r).category).toBe('cache_missing')
+    expect(r.unverifiable).toBe('no_file')
+    expect(verifyVerdict(r).category).toBe('anchor_missing')
   })
 })
 
@@ -274,41 +269,20 @@ describe('a type and a function of one name', () => {
   })
 })
 
-describe('a graph that is ready is not what answers', () => {
-  test('the source is asked first, and the graph is never loaded', async () => {
-    const c = component({ symbol: 'Feed', construct: 'class' })
-    let asked = 0
-    const ready: GraphifyAuditProvider = {
-      ...noGraph(),
-      readiness: async () => {
-        asked++
-        return { status: 'possible', purls: [{ purl: PURL, status: 'ready', repoRoot: root }] }
-      },
-      loadGraph: async () => {
-        asked++
-        return { nodes: [], edges: [] }
-      },
-    }
-    const r = await verifySubsystemComponent(
-      'm',
-      c.alias,
-      { dryRun: true, graphifyProvider: ready },
-      {
-        loadModel: async () => ({ id: 'm', components: [c] }),
-        findAcceptedSpanAugmentation: async () => null,
-        findAcceptedConstructAugmentation: async () => null,
-        findAcceptedSignatureAugmentation: async () => null,
-      },
-    )
-    expect(r.anchor).toMatchObject({ resolution: 'exact', source: 'source' })
-    expect(asked).toBe(0)
+describe('what cannot be anchored says why', () => {
+  test('a file with no bundled parser is unverifiable, not looked up elsewhere', async () => {
+    writeFileSync(join(root, 'src/feed.zig'), 'pub fn load() void {}\n')
+    const r = await verify(component({ symbol: 'load', file: 'src/feed.zig' }))
+    expect(r.anchor).toBeUndefined()
+    expect(r.unverifiable).toBe('no_parser')
+    expect(r.cache?.status).toBe('unavailable')
+    expect(verifyVerdict(r).category).toBe('cache_unavailable')
   })
 
-  test('a file with no grammar still falls back to the graph', async () => {
-    writeFileSync(join(root, 'src/feed.zig'), 'pub fn load() void {}\n')
-    const c = component({ symbol: 'load', file: 'src/feed.zig' })
-    const r = await verify(c)
+  test('a component that claims no symbol is not a parser gap', async () => {
+    const r = await verify(component({ symbol: undefined }))
     expect(r.anchor).toBeUndefined()
-    expect(r.cache?.status).toBe('missing')
+    expect(r.unverifiable).toBe('no_symbol')
+    expect(r.cache).toBeUndefined()
   })
 })
