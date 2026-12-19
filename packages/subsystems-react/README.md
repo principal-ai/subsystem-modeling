@@ -13,8 +13,7 @@ Peer dependency: `@principal-ai/subsystems-core` (>= 0.29.0), plus React 18/19.
 ## Main exports
 
 - `SubsystemComponentGraph` — interactive subsystem model graph
-- `SymbolFocusedView` — one graphify symbol and its radius-1 neighborhood on the same canvas
 - Pierre wrappers — `PierreFileView`, `PierreSnippetView`, `PierreTrailCodeView`
-- Graphify helpers — anchor/signature/kind utilities, plus `toSymbolFocusedView` for the symbol-focus projection
+- Declaration types — `GraphifyComponentDetail` and its parts, the shapes a model stores for a component's declaration (the name is historical; nothing here reads a Graphify graph)
 - `SessionEventFeed` / `SessionEventFeedGrouped` — agent session event feeds
 - ELK layout helpers — `computeElkLayout`, `useElkLayout`

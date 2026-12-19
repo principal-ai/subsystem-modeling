@@ -58,24 +58,6 @@ export type {
   GraphifyTypeRefStatus,
   GraphifyTypeRefResolution,
 } from './graphify';
-export {
-  normalizeGraphifyLabel,
-  createGraphifyTypeResolver,
-  resolveGraphifyTypeRef,
-  normalizeGraphifyId,
-  makeGraphifyId,
-  graphifyFileStem,
-  normalizeSourcePath,
-  resolveComponentAnchor,
-  symbolLabelVariants,
-  inferConstructFromGraphify,
-  constructsMatch,
-  resolveConstructMatch,
-  extractNamedTypes,
-  extractGraphifySignature,
-  compareSignatures,
-  toSymbolFocusedView,
-} from './graphify';
 export type {
   ComponentAnchorInput,
   ComponentAnchorResult,
@@ -84,9 +66,6 @@ export type {
   GraphifyInferredSignature,
   ClaimedSignature,
   SignatureCompareResult,
-  SymbolFocusedViewInput,
-  SymbolFocusedViewOptions,
-  SymbolFocusedViewGraph,
 } from './graphify';
 
 // ELK layout utilities
@@ -105,8 +84,6 @@ export type { UseElkLayoutOptions, UseElkLayoutResult } from './hooks/useElkLayo
 // Subsystem component graph
 export { SubsystemComponentGraph } from './subsystem/SubsystemComponentGraph';
 export type { SubsystemComponentGraphProps, SubsystemNodeRect, SubsystemTrailStepHistory, TrailViewerContext, CanvasOverlayContext, SubsystemSidebarView } from './subsystem/SubsystemComponentGraph';
-export { SymbolFocusedView } from './subsystem/SymbolFocusedView';
-export type { SymbolFocusedViewProps } from './subsystem/SymbolFocusedView';
 export { SubsystemModelTransition } from './subsystem/SubsystemModelTransition';
 export type {
   SubsystemModelTransitionProps,

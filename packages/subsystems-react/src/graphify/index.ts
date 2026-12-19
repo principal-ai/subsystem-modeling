@@ -1,8 +1,10 @@
 /**
  * Graphify integration types.
  *
- * Type-compatible view of graphify's graph.json data model for consuming
- * graphify output (nodes, links, hyperedges) inside this library.
+ * Types only. The declaration shapes a model stores (`GraphifyComponentDetail`
+ * and its parts) keep these names from when Graphify produced them. The
+ * functions that read a Graphify graph are no longer exported: verification
+ * reads source, in `@principal-ai/subsystems-core`.
  */
 
 export type {
@@ -39,48 +41,17 @@ export type {
   GraphifyTypeRefStatus,
   GraphifyTypeRefResolution,
 } from './resolve';
-export {
-  normalizeGraphifyLabel,
-  createGraphifyTypeResolver,
-  resolveGraphifyTypeRef,
-} from './resolve';
-export {
-  normalizeGraphifyId,
-  makeGraphifyId,
-  graphifyFileStem,
-  normalizeSourcePath,
-} from './ids';
 export type {
   ComponentAnchorInput,
   ComponentAnchorResult,
-} from './anchor';
-export {
-  resolveComponentAnchor,
-  symbolLabelVariants,
 } from './anchor';
 export type {
 	InferredGraphifyConstruct,
 	InferConstructFromGraphifyResult,
 	ConstructCheckOutcome,
 } from './construct';
-export {
-	inferConstructFromGraphify,
-	constructsMatch,
-	resolveConstructMatch,
-} from './construct';
 export type {
   GraphifyInferredSignature,
   ClaimedSignature,
   SignatureCompareResult,
 } from './signature';
-export {
-  extractNamedTypes,
-  extractGraphifySignature,
-  compareSignatures,
-} from './signature';
-export type {
-  SymbolFocusedViewInput,
-  SymbolFocusedViewOptions,
-  SymbolFocusedViewGraph,
-} from './symbolFocus';
-export { toSymbolFocusedView } from './symbolFocus';
