@@ -1,16 +1,13 @@
 /**
- * Graphify integration types and pure resolution helpers.
+ * Declaration shapes a model stores, and the construct and named-type rules
+ * the audit compares claims with. Runtime-neutral (no filesystem, no React).
  *
- * Type-compatible view of graphify's graph.json data model plus the
- * deterministic anchor / construct / signature rules the audit uses. These are
- * runtime-neutral (no filesystem, no React) so the browser-safe package entry
- * and Node hosts can share them.
+ * The module and many of its type names date from when a Graphify graph
+ * supplied this data. Nothing here reads a graph any more.
  */
 
 export * from './types'
 export * from './consolidated'
-export * from './resolve'
-export * from './ids'
 export * from './anchor'
 export * from './construct'
 export * from './signature'
