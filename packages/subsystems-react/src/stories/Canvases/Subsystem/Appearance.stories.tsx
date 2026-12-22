@@ -39,6 +39,24 @@ export const NarrowMaxWidth: Story = {
   ),
 };
 
+/**
+ * A long title beside a host's view in the switch. Seen at a phone's width, the switch goes under
+ * the title and the title keeps the full width.
+ */
+export const LongTitleNarrowHeader: Story = {
+  render: () => (
+    <div style={{ width: '100%', height: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <SubsystemComponentGraph
+        components={investigateOnlyComponents}
+        trails={investigateOnlyTrails}
+        title="A chat on a retired model resolves to its successor instead of falling back to the default"
+        initialTrailId={investigateOnlyTrails[0]?.id ?? null}
+        sidebarViews={[{ id: 'chat', label: 'Chat', content: <div style={{ padding: 16 }}>Chat</div> }]}
+      />
+    </div>
+  ),
+};
+
 // ---------------------------------------------------------------------------
 // Naming-convention wrap check — one node per common symbol convention.
 // ---------------------------------------------------------------------------

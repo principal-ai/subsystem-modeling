@@ -4819,7 +4819,9 @@ export function SubsystemComponentGraph(props: SubsystemComponentGraphProps) {
             flexShrink: 0,
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
+            // On a narrow screen the view switch goes under the title rather than squeezing it to a letter's width.
+            flexWrap: 'wrap',
+            gap: '8px 12px',
             padding: '12px 16px',
             background: theme.colors.background,
             borderBottom: `1px solid ${theme.colors.border}`,
@@ -4829,6 +4831,7 @@ export function SubsystemComponentGraph(props: SubsystemComponentGraphProps) {
             <h2
               style={{
                 margin: 0,
+                flex: '1 1 220px',
                 minWidth: 0,
                 fontSize: theme.fontSizes[2],
                 fontWeight: 600,
