@@ -57,6 +57,28 @@ export const LongTitleNarrowHeader: Story = {
   ),
 };
 
+/**
+ * The layout for a phone: the graph across the top and, under it, the trail one stop at a time.
+ * A host's view (Chat here) and the file list go under a shorter graph. Seen at a phone's width.
+ */
+export const StackedOnAPhone: Story = {
+  render: () => (
+    <div style={{ width: '100%', height: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <SubsystemComponentGraph
+        components={investigateOnlyComponents}
+        trails={investigateOnlyTrails}
+        title="A chat on a retired model resolves to its successor instead of falling back to the default"
+        description="Each model entry can list the aliases it replaced, so a stored selection resolves through its successor."
+        initialTrailId={investigateOnlyTrails[0]?.id ?? null}
+        defaultLayoutDirection="vertical"
+        stepOpensDrawer={false}
+        stacked
+        sidebarViews={[{ id: 'chat', label: 'Chat', content: <div style={{ padding: 16 }}>Chat</div> }]}
+      />
+    </div>
+  ),
+};
+
 // ---------------------------------------------------------------------------
 // Naming-convention wrap check — one node per common symbol convention.
 // ---------------------------------------------------------------------------

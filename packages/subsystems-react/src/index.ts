@@ -316,6 +316,8 @@ export { GraphSidebar } from './subsystem/GraphSidebar';
 export type { GraphSidebarProps, GraphSidebarTab } from './subsystem/GraphSidebar';
 export { GraphWithSidebar } from './subsystem/GraphWithSidebar';
 export type { GraphWithSidebarProps } from './subsystem/GraphWithSidebar';
+export { StackedTrailPanel } from './subsystem/StackedTrailPanel';
+export type { StackedTrailPanelProps } from './subsystem/StackedTrailPanel';
 export { C4NodeCard, nodeStyle, nodeSubtitle, nodeTag, nodeKindIcon, nodeTopLabel, nodeShape, nodeSize, nodeMissing, NODE_W, NODE_H, COMPONENT_SIZE, COMPONENT_W, COMPONENT_H, COMPONENT_ASPECT } from './subsystem/C4NodeCard';
 export { TechMark, technologyBrand, TECH_BRANDS } from './subsystem/techIcons';
 export type { TechBrand } from './subsystem/techIcons';

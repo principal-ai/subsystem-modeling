@@ -104,6 +104,7 @@ import type { ComponentVerificationState } from './ComponentDeclaration';
 import type { DeclarationSymbolRef, SymbolInspection } from './symbolRefs';
 import { FileDrawer, FILE_DRAWER_HEIGHT_MS } from './FileDrawer';
 import { GraphWithSidebar } from './GraphWithSidebar';
+import { StackedTrailPanel } from './StackedTrailPanel';
 import { ShareButton } from './ShareButton';
 import { DescriptionOverlay } from './DescriptionOverlay';
 import { DescriptionPreview } from './DescriptionPreview';
@@ -770,6 +771,15 @@ export interface SubsystemComponentGraphProps {
    */
   drawerPlacement?: 'auto' | 'left' | 'bottom';
   /**
+   * For a screen too narrow to hold a sidebar beside the graph. The graph takes
+   * the full width, and what the sidebar would show goes under it: for a trail,
+   * one stop at a time with Previous and Next (see `StackedTrailPanel`); for a
+   * host's view, the files or the issues, the list itself under a shorter graph.
+   * The code drawer comes up from the bottom whatever `drawerPlacement` says.
+   * Ignored with `hideSidebar`.
+   */
+  stacked?: boolean;
+  /**
    * Like `canvasOverlay`, but told what is in focus and handed the way to open
    * the focused step's code — for a host that sets `stepOpensDrawer={false}`
    * and offers the code from a control of its own. Drawn after `canvasOverlay`.
@@ -959,7 +969,7 @@ interface InnerProps extends SubsystemComponentGraphProps {
   hostSidebarViewId: string | null;
 }
 
-function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, trailChanges, stepChanges, componentChanges, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onOpenExternal, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, stepOpensDrawer = true, drawerPlacement = 'auto', renderCanvasOverlay, sidebarViews, hostSidebarViewId, persistKey, liveEvents, agentsPanel }: InnerProps) {
+function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirection: layoutDirectionProp, defaultLayoutDirection = 'horizontal', onLayoutDirectionChange, hideLayoutToggle = false, refocusOnLayoutFlip = true, initialTrailId, onTrailSelect, focusedTrailStep, proposedTrailIds, proposedStepKeys, stepChange, stepNumberLabels: hostStepNumberLabels, stepHistory, proposedStep, focusedVariationStepIndexes, proposedComponentAliases, workingComponentAliases, removedComponentAliases, onTrailStepHover, onTrailHover, highlightedTrailIds, trailChanges, stepChanges, componentChanges, onReorderTrails, stepEmphasis, onRemoveStepEmphasis, onSelect, onOpenExternal, onEdgeSelect, measured: _measured, maxNodeWidth, showEdgeLabels, showSingletonFrames = true, moduleNesting, edgeView, hideSidebar, trailStepMode = 'focus', autoPlayTrails = false, trailAutoPlayIntervalMs = TRAIL_PLAY_PAUSE_MS, onAutoPlayStep, zoomOnTrailFocus = true, trailFocusDurationMs = 300, focusVerticalBiasPx = 0, graphTitle, showTrailTitle = false, description, notes, canvasOverlay, interactive = true, canvasBackground = 'theme', onLayoutReady, onNodeRects, sidebarExtra, sidebarAfterDescription, issues, showIssues, filesActive, sidebarScope, onSidebarTrailChange, focusIssueCategory, laneStatus, onSelectIssue, onApplyIssueFix, onHoverIssue, renderFileViewer, renderTrailViewer, onFileSelect, componentVerification, onInspectSymbol, boundaryColors, codeProcessKeys, regionDetails, defaultFramesCollapsed, containersActive, hideDrawer = false, stepOpensDrawer = true, drawerPlacement = 'auto', stacked: stackedProp = false, renderCanvasOverlay, sidebarViews, hostSidebarViewId, persistKey, liveEvents, agentsPanel }: InnerProps) {
   const { theme } = useTheme();
   const { fitView, fitBounds, setViewport } = useReactFlow();
   const flowWidth = useStore((state) => state.width);
@@ -2888,8 +2898,11 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     setDrawerTarget(null);
   }, []);
 
+  const stacked = stackedProp && !hideSidebar;
   const drawerSide: 'left' | 'bottom' =
-    drawerPlacement === 'auto'
+    stacked
+      ? 'bottom'
+      : drawerPlacement === 'auto'
       ? committedDirection === 'vertical'
         ? 'left'
         : 'bottom'
@@ -4074,39 +4087,18 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
     </div>
   );
 
-  return (
-    <GraphWithSidebar
-      hidden={!sidebarVisible}
-      bodyHidden={!sidebarBodyVisible}
-      header={sidebarHeader}
-      tabs={sidebarTabs}
-      activeTab={diagnosticsTab}
-      onTabChange={(id) => setDiagnosticsTab(id as 'issues' | 'agents')}
-      sidebarBody={sidebarBody}
-      cover={sidebarViews?.map((view) => (
-        <div
-          key={view.id}
-          data-sidebar-view={view.id}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 2,
-            display: view.id === hostSidebarViewId ? 'flex' : 'none',
-            flexDirection: 'column',
-            minHeight: 0,
-            background: theme.colors.backgroundSecondary,
-          }}
-        >
-          {view.content}
-        </div>
-      ))}
-      tabListLabel={issuesActive ? 'Diagnostics view' : 'Sidebar view'}
-      defaultWidth={persisted.sidebarWidth ?? 450}
-      minWidth={240}
-      maxWidth={sidebarMaxWidth}
-      persistKey={persistKey}
-      onResizeEnd={() => requestAnimationFrame(() => fitView())}
-    >
+  // Stacked, the graph is shorter under a list than under a trail. Going from one to the other
+  // resizes it, so what it showed is brought back into view.
+  const stackedListShown =
+    stacked && (hostSidebarViewId != null || filesActive || containersActive || issuesActive || !hasTrails);
+  useEffect(() => {
+    if (!stacked) return;
+    const frame = requestAnimationFrame(() => fitView());
+    return () => cancelAnimationFrame(frame);
+  }, [stacked, stackedListShown, fitView]);
+
+  const graphArea = (
+    <>
       {!hideSidebar && hasNotes && descriptionOpen && (
         <DescriptionOverlay
           description={extendedNotes ?? ''}
@@ -4653,6 +4645,134 @@ function Inner({ components, trails, graphifyRelations, orderByLine, layoutDirec
       })}
       {liveEvents ? <MaintainLivePanel {...liveEvents} /> : null}
       </div>
+    </>
+  );
+
+  if (stacked) {
+    // Under the graph: a host's view (kept mounted, as beside the graph), a list
+    // (files, containers, issues), or the trail one stop at a time.
+    const listShown = stackedListShown;
+    return (
+      <div style={{ width: '100%', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        <div
+          style={{
+            // A list wants the room, so the graph gives way to it; a trail is read on the graph.
+            flex: listShown ? '0 0 34%' : 1,
+            minHeight: 0,
+            minWidth: 0,
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          {graphArea}
+        </div>
+        <div
+          data-stacked-panel
+          style={{
+            // A fixed share for the trail, so the graph is not resized from one step to the next.
+            flex: listShown ? 1 : '0 0 clamp(220px, 42%, 320px)',
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            borderTop: `1px solid ${theme.colors.border}`,
+            background: theme.colors.backgroundSecondary,
+          }}
+        >
+          {sidebarViews?.map((view) => (
+            <div
+              key={view.id}
+              data-sidebar-view={view.id}
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: view.id === hostSidebarViewId ? 'flex' : 'none',
+                flexDirection: 'column',
+              }}
+            >
+              {view.content}
+            </div>
+          ))}
+          {hostSidebarViewId == null &&
+            (listShown ? (
+              <>
+                {(sidebarExtra || descriptionPreview || sidebarAfterDescription) && (
+                  <div
+                    style={{
+                      flex: '0 0 auto',
+                      maxHeight: '40%',
+                      boxSizing: 'border-box',
+                      overflowY: 'auto',
+                      padding: 16,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                      borderBottom: `1px solid ${theme.colors.border}`,
+                    }}
+                  >
+                    {sidebarHeader}
+                  </div>
+                )}
+                {/* A column of a known height, as the sidebar gives its body: the file tree fills it. */}
+                <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                  {sidebarPanel}
+                </div>
+              </>
+            ) : (
+              <>
+                {sidebarExtra}
+                <StackedTrailPanel
+                  trails={trails ?? []}
+                  trailId={focusedTrailId ?? sidebarTrail?.id ?? null}
+                  stepIndex={focusedTrailId != null ? focusedStepIndex : null}
+                  description={descriptionPreview}
+                  componentByAlias={componentByAlias}
+                  onShowTrail={(tl) => focusTrailEdges(tl)}
+                  onShowStep={(tl, index) => focusTrailStep(tl, index, true, { allowToggle: false })}
+                />
+                {sidebarAfterDescription}
+              </>
+            ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <GraphWithSidebar
+      hidden={!sidebarVisible}
+      bodyHidden={!sidebarBodyVisible}
+      header={sidebarHeader}
+      tabs={sidebarTabs}
+      activeTab={diagnosticsTab}
+      onTabChange={(id) => setDiagnosticsTab(id as 'issues' | 'agents')}
+      sidebarBody={sidebarBody}
+      cover={sidebarViews?.map((view) => (
+        <div
+          key={view.id}
+          data-sidebar-view={view.id}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 2,
+            display: view.id === hostSidebarViewId ? 'flex' : 'none',
+            flexDirection: 'column',
+            minHeight: 0,
+            background: theme.colors.backgroundSecondary,
+          }}
+        >
+          {view.content}
+        </div>
+      ))}
+      tabListLabel={issuesActive ? 'Diagnostics view' : 'Sidebar view'}
+      defaultWidth={persisted.sidebarWidth ?? 450}
+      minWidth={240}
+      maxWidth={sidebarMaxWidth}
+      persistKey={persistKey}
+      onResizeEnd={() => requestAnimationFrame(() => fitView())}
+    >
+      {graphArea}
     </GraphWithSidebar>
   );
 }
